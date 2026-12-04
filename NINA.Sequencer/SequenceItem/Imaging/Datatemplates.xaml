@@ -52,7 +52,7 @@
         <ComboBox
             Margin="5,0,0,0"
             DisplayMemberPath="Name"
-            ItemsSource="{Binding Source={StaticResource CameraInfo}, Path=Data.BinningModes, Converter={StaticResource DefaultBinningModesConverter}}"
+            ItemsSource="{Binding CameraInfo.BinningModes, Converter={StaticResource DefaultBinningModesConverter}}"
             SelectedItem="{Binding Binning, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
             SelectedValuePath="Name" />
 
@@ -79,7 +79,7 @@
             <ComboBox
                 Margin="5,0,0,0"
                 DisplayMemberPath="Text"
-                IsSynchronizedWithCurrentItem="True"
+                IsSynchronizedWithCurrentItem="False"
                 SelectedValuePath="Text">
                 <ComboBox.ItemsSource>
                     <CompositeCollection>

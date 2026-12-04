@@ -13,6 +13,9 @@
 #endregion "copyright"
 
 using FluentAssertions;
+using NINA.Core.Enum;
+using NINA.Core.Model.Equipment;
+using NINA.Core.Utility;
 using NINA.Sequencer.Container;
 using NINA.Sequencer.SequenceItem.Imaging;
 using NINA.Test.Sequencer.Editing;
@@ -585,6 +588,100 @@ namespace NINA.Test.Sequencer.View {
                 }
                 return editors;
             }
+        }
+
+        [Test]
+        public void DisconnectingSmartExposureHeader_PreservesSelectedBinning() {
+            using var scope = new CoreEditorTestScope();
+            var smart = (SmartExposure)scope.Create(typeof(SmartExposure));
+            var exposure = smart.GetTakeExposure();
+            var binning = new BinningMode(2, 2);
+            exposure.CameraInfo.BinningModes = new AsyncObservableCollection<BinningMode> {
+                new(1, 1), new(1, 2), new(2, 1), binning
+            };
+            scope.Root.Add(smart);
+
+            var header = new DeferredSequenceHeader {
+                Content = smart,
+                ContentTemplate = (DataTemplate)Application.Current.FindResource(new DataTemplateKey(typeof(SmartExposure)))
+            };
+            Show(scope, header);
+            Settle(scope);
+            var editor = FindBinningEditor();
+            editor.SetCurrentValue(Selector.SelectedItemProperty, binning);
+            exposure.Binning.Should().Be(binning);
+
+            smart.Status = SequenceEntityStatus.RUNNING;
+            exposure.Status = SequenceEntityStatus.RUNNING;
+
+            // WPF assigns this value when it clears a virtualized item container.
+            header.Content = BindingOperations.DisconnectedSource;
+            Settle(scope);
+            exposure.Binning.Should().Be(binning, "the virtualized editor must preserve the instruction's binning when it disconnects");
+
+            header.Content = smart;
+            Settle(scope);
+            var recreatedEditor = FindBinningEditor();
+            recreatedEditor.Should().NotBeSameAs(editor);
+            recreatedEditor.SelectedItem.Should().Be(binning);
+
+            ComboBox FindBinningEditor() => Descendants<ComboBox>(header).Single(combo => {
+                var binding = combo.GetBindingExpression(Selector.SelectedItemProperty);
+                return ReferenceEquals(binding?.ResolvedSource, exposure) && binding?.ResolvedSourcePropertyName == nameof(TakeExposure.Binning);
+            });
+        }
+
+        [TestCase(typeof(SmartExposure), 2)]
+        [TestCase(typeof(TakeExposure), 2)]
+        [TestCase(typeof(TakeManyExposures), 2)]
+        [TestCase(typeof(TakeSubframeExposure), 2)]
+        [TestCase(typeof(SmartExposure), 0)]
+        [TestCase(typeof(TakeSubframeExposure), 0)]
+        public void DisconnectingExposureHeader_PreservesGainSelection(Type instructionType, int gainIndex) {
+            using var scope = new CoreEditorTestScope();
+            var instruction = (NINA.Sequencer.SequenceItem.ISequenceItem)scope.Create(instructionType);
+            scope.Root.Add(instruction);
+
+            var header = new DeferredSequenceHeader {
+                Content = instruction,
+                ContentTemplate = (DataTemplate)Application.Current.FindResource(new DataTemplateKey(instructionType))
+            };
+            Show(scope, header);
+            Settle(scope);
+
+            var editor = FindGainEditor();
+            var expression = GainBinding(editor)!.ResolvedSource switch {
+                TakeExposure exposure => exposure.GainExpression,
+                TakeSubframeExposure exposure => exposure.GainExpression,
+                _ => throw new AssertionException("Expected the dropdown to edit an exposure's gain")
+            };
+
+            editor.SetCurrentValue(Selector.SelectedIndexProperty, 2);
+            expression.Definition.Should().Be("200");
+            editor.SetCurrentValue(Selector.SelectedIndexProperty, gainIndex);
+            string definition = expression.Definition;
+            if (gainIndex == 0) {
+                definition.Should().BeOneOf("", "-1");
+            }
+
+            instruction.Status = SequenceEntityStatus.RUNNING;
+            header.Content = BindingOperations.DisconnectedSource;
+            Settle(scope);
+            expression.Definition.Should().Be(definition);
+
+            header.Content = instruction;
+            Settle(scope);
+            var recreatedEditor = FindGainEditor();
+            recreatedEditor.Should().NotBeSameAs(editor);
+            expression.Definition.Should().Be(definition);
+            if (gainIndex != 0) {
+                recreatedEditor.SelectedValue.Should().Be("200");
+            }
+
+            ComboBox FindGainEditor() => Descendants<ComboBox>(header).Single(combo => GainBinding(combo) != null);
+            static BindingExpression? GainBinding(ComboBox combo) =>
+                BindingOperations.GetMultiBindingExpression(combo, Selector.SelectedValueProperty)?.BindingExpressions
+                    .OfType<BindingExpression>().SingleOrDefault(binding => binding.ResolvedSourcePropertyName == nameof(TakeExposure.Gain));
         }
 
         [TestCase(false)]
