@@ -16,6 +16,7 @@ using FluentAssertions;
 using Moq;
 using NINA.Equipment.Equipment.MyFocuser;
 using NINA.Core.Model;
+using NINA.Sequencer.Container;
 using NINA.Sequencer.SequenceItem.Focuser;
 using NINA.Equipment.Interfaces.Mediator;
 using NUnit.Framework;
@@ -36,22 +37,39 @@ namespace NINA.Test.Sequencer.SequenceItem.Focuser {
             focuserMediatorMock = new Mock<IFocuserMediator>();
         }
 
-        [Test]
-        public void Clone_ItemClonedProperly() {
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Clone_ItemClonedProperly(bool absolute) {
             var sut = new MoveFocuserByTemperature(focuserMediatorMock.Object);
             sut.Name = "SomeName";
             sut.Description = "SomeDescription";
             sut.Icon = new System.Windows.Media.GeometryGroup();
+            sut.Absolute = absolute;
             sut.Slope = 12234;
             sut.Intercept = 99802;
+
             var item2 = (MoveFocuserByTemperature)sut.Clone();
 
             item2.Should().NotBeSameAs(sut);
             item2.Name.Should().BeSameAs(sut.Name);
             item2.Description.Should().BeSameAs(sut.Description);
             item2.Icon.Should().BeSameAs(sut.Icon);
+            item2.Absolute.Should().Be(absolute);
             item2.Slope.Should().Be(sut.Slope);
             item2.Intercept.Should().Be(sut.Intercept);
+        }
+
+        [Test]
+        public async Task Execute_CopiedSequenceInRelativeMode_RequestsRelativeMove() {
+            focuserMediatorMock.Setup(x => x.GetInfo()).Returns(new FocuserInfo { Connected = true, Temperature = 10 });
+            var sequence = new SequentialContainer();
+            sequence.Add(new MoveFocuserByTemperature(focuserMediatorMock.Object) { Absolute = false, Slope = 25 });
+
+            var copy = (SequentialContainer)sequence.Clone();
+            await copy.Run(default, CancellationToken.None);
+
+            focuserMediatorMock.Verify(x => x.MoveFocuserByTemperatureRelative(10, 25, It.IsAny<CancellationToken>()), Times.Once);
+            focuserMediatorMock.Verify(x => x.MoveFocuser(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Test]
