@@ -12,12 +12,12 @@
 
 #endregion "copyright"
 
-using Ionic.Zlib;
 using K4os.Compression.LZ4;
 using NINA.Core.Enum;
 using NINA.Core.Utility;
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -172,7 +172,13 @@ namespace NINA.Image.FileFormat.XISF {
                         CompressionName = "zlib";
                     }
 
-                    outArray = ZlibStream.CompressBuffer(byteArray);
+                    using var compressed = new MemoryStream();
+
+                    using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal)) {
+                        zlib.Write(byteArray, 0, byteArray.Length);
+                    }
+
+                    outArray = compressed.ToArray();
                 } else if (CompressionType == XISFCompressionTypeEnum.ZSTD) {
                     if (ByteShuffling) {
                         CompressionName = "zstd+sh";

@@ -310,6 +310,79 @@ namespace NINA.Test {
         }
 
         [Test]
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task XISFZLibRoundTripTest(bool byteShuffling) {
+            const int imgSize = 64;
+            var props = new ImageProperties(width: imgSize, height: imgSize, bitDepth: 16, isBayered: false, gain: 0, offset: 0);
+            var data = new ushort[imgSize * imgSize];
+            var random = new Random(416);
+
+            for (var i = 0; i < data.Length; i++) {
+                data[i] = (ushort)(1000 + random.Next(0, 64));
+            }
+
+            var fileSaveInfo = new FileSaveInfo {
+                FilePath = string.Empty,
+                FilePattern = "TestFile",
+                FileType = NINA.Core.Enum.FileTypeEnum.XISF,
+                XISFCompressionType = NINA.Core.Enum.XISFCompressionTypeEnum.ZLIB,
+                XISFByteShuffling = byteShuffling
+            };
+
+            var header = new XISFHeader();
+            header.AddImageMetaData(props, "LIGHT");
+            var sut = new XISF(header);
+            sut.AddAttachedImage(data, fileSaveInfo);
+
+            var file = Path.Combine(TestContext.CurrentContext.TestDirectory, $"zlib-roundtrip-{byteShuffling}.xisf");
+
+            using (var s = new System.IO.FileStream(file, System.IO.FileMode.Create)) {
+                sut.Save(s);
+            }
+
+            var loaded = await XISF.Load(new Uri(file), false, dataFactoryUtility.ImageDataFactory, new CancellationToken());
+
+            var length = data.Length * sizeof(ushort);
+
+            sut.Header.Image.Should().HaveAttribute("compression", byteShuffling ? $"zlib+sh:{length}:{sizeof(ushort)}" : $"zlib:{length}");
+            sut.Data.Data[0].Should().Be(0x78);
+            ((sut.Data.Data[0] << 8 | sut.Data.Data[1]) % 31).Should().Be(0);
+            loaded.Data.FlatArray.Should().BeEquivalentTo(data, o => o.WithStrictOrdering());
+            File.Delete(file);
+        }
+
+        private const string ZLibXisfWrittenByIonicEncoder =
+            "WElTRjAxMDDjAgAAAAAAADw/eG1sIHZlcnNpb249IjEuMCIgZW5jb2Rpbmc9InV0Zi04Ij8+Cjx4aXNmIHZlcnNpb249IjEuMCIg" +
+            "eG1sbnM9Imh0dHA6Ly93d3cucGl4aW5zaWdodC5jb20veGlzZiIgeG1sbnM6eHNpPSJodHRwOi8vd3d3LnczLm9yZy8yMDAxL1hN" +
+            "TFNjaGVtYS1pbnN0YW5jZSIgeHNpOnNjaGVtYUxvY2F0aW9uPSJodHRwOi8vd3d3LnBpeGluc2lnaHQuY29tL3hpc2YgaHR0cDov" +
+            "L3BpeGluc2lnaHQuY29tL3hpc2YveGlzZi0xLjAueHNkIj4KICA8TWV0YWRhdGE+CiAgICA8UHJvcGVydHkgaWQ9IlhJU0Y6Q3Jl" +
+            "YXRpb25UaW1lIiB0eXBlPSJUaW1lUG9pbnQiIGNvbW1lbnQ9IiIgdmFsdWU9IjIwMjYtMTEtMzBUMDc6MTE6MDAuMjg3Mjk0NVoi" +
+            "IC8+CiAgICA8UHJvcGVydHkgaWQ9IlhJU0Y6Q3JlYXRvckFwcGxpY2F0aW9uIiB0eXBlPSJTdHJpbmciIGNvbW1lbnQ9IiI+Ti5J" +
+            "Lk4uQS4gLSBOaWdodHRpbWUgSW1hZ2luZyAnTicgQXN0cm9ub215PC9Qcm9wZXJ0eT4KICA8L01ldGFkYXRhPgogIDxJbWFnZSBn" +
+            "ZW9tZXRyeT0iODo4OjEiIHNhbXBsZUZvcm1hdD0iVUludDE2IiBpbWFnZVR5cGU9IkxJR0hUIiBjb2xvclNwYWNlPSJHcmF5IiBs" +
+            "b2NhdGlvbj0iYXR0YWNobWVudDoxMDI0Ojg1IiBjb21wcmVzc2lvbj0iemxpYitzaDoxMjg6MiI+CiAgICA8RklUU0tleXdvcmQg" +
+            "bmFtZT0iSU1BR0VUWVAiIHZhbHVlPSInTElHSFQnIiBjb21tZW50PSJUeXBlIG9mIGV4cG9zdXJlIiAvPgogIDwvSW1hZ2U+Cjwv" +
+            "eGlzZj4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" +
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHjae8H7SfyPIttrga9S/1U43wn/kGVS5/ko" +
+            "9luB9RX/F8l/yhxvhb7LMKpxfxD9Jc/yku+zxF8l9jeC36QZVLnei/yUY2ZmAUEWJIqFhRQhAAr6Gsk=";
+
+        [Test]
+        public async Task XISFLoadZLibWrittenByIonicEncoderTest() {
+            var expected = Enumerable.Range(0, 64).Select(i => (ushort)(1000 + i * 37 % 64)).ToArray();
+            var file = Path.Combine(TestContext.CurrentContext.TestDirectory, "zlib-ionic.xisf");
+
+            File.WriteAllBytes(file, Convert.FromBase64String(ZLibXisfWrittenByIonicEncoder));
+
+            var loaded = await XISF.Load(new Uri(file), false, dataFactoryUtility.ImageDataFactory, new CancellationToken());
+
+            loaded.Data.FlatArray.Should().BeEquivalentTo(expected, o => o.WithStrictOrdering());
+            File.Delete(file);
+        }
+
+        [Test]
         public void XISFCompressZStdTest() {
             const int imgSize = 128;
             var props = new ImageProperties(width: imgSize, height: imgSize, bitDepth: 16, isBayered: false, gain: 0, offset: 0);
