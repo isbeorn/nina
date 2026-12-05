@@ -356,6 +356,8 @@ namespace NINA.Sequencer.Container {
                 Name = Name,
                 Category = Category,
                 Description = Description,
+                Attempts = Attempts,
+                ErrorBehavior = ErrorBehavior,
                 IsExpanded = IsExpanded,
                 TemplateReference = TemplateReference?.Clone() ?? new TemplateReference(),
                 TargetOverride = TargetOverride?.Clone(),

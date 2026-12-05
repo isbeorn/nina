@@ -50,7 +50,7 @@ namespace NINA.Sequencer.SequenceItem.Focuser {
         }
 
         partial void AfterClone(MoveFocuserByTemperature clone) {
-            Absolute = Absolute;
+            clone.Absolute = Absolute;
         }
 
         private IFocuserMediator focuserMediator;

@@ -247,6 +247,28 @@ namespace NINA.Test.Sequencer.Container {
             sut.ExposureInfoList.Should().BeEmpty();
         }
 
+        [Test]
+        public void Clone_PreservesFailureSettingsOnEachInstructionSet() {
+            var target = CreateSut();
+            target.Attempts = 4;
+            target.ErrorBehavior = InstructionErrorBehavior.AbortOnError;
+            target.Add(new SequentialContainer());
+            target.Add(new ParallelContainer());
+            target.Add(new LinkedTemplateContainer(new TemplateLinkResolver()));
+
+            foreach (var child in target.Items) {
+                child.Attempts = 2;
+                child.ErrorBehavior = InstructionErrorBehavior.SkipInstructionSetOnError;
+            }
+
+            var clone = (DeepSkyObjectContainer)target.Clone();
+
+            clone.Attempts.Should().Be(4);
+            clone.ErrorBehavior.Should().Be(InstructionErrorBehavior.AbortOnError);
+            clone.Items.Should().HaveCount(3).And.OnlyContain(child =>
+                child.Attempts == 2 && child.ErrorBehavior == InstructionErrorBehavior.SkipInstructionSetOnError);
+        }
+
         /// <summary>
         /// Verifies the Clone Copies Target Exposure Info And Reparents Children scenario for the sequencer behavior under test.
         /// </summary>
