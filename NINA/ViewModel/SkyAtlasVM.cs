@@ -767,6 +767,9 @@ namespace NINA.ViewModel {
             SizesFrom.Add(new KeyValuePair<string, string>("600", "10 " + Loc.Instance["LblArcmin"]));
             SizesFrom.Add(new KeyValuePair<string, string>("1800", "30 " + Loc.Instance["LblArcmin"]));
             SizesFrom.Add(new KeyValuePair<string, string>("3600", "1 " + Loc.Instance["LblDegree"]));
+            SizesFrom.Add(new KeyValuePair<string, string>("7200", "2 " + Loc.Instance["LblDegree"]));
+            SizesFrom.Add(new KeyValuePair<string, string>("10800", "3 " + Loc.Instance["LblDegree"]));
+            SizesFrom.Add(new KeyValuePair<string, string>("14400", "4 " + Loc.Instance["LblDegree"]));
             SizesFrom.Add(new KeyValuePair<string, string>("18000", "5 " + Loc.Instance["LblDegree"]));
             SizesFrom.Add(new KeyValuePair<string, string>("36000", "10 " + Loc.Instance["LblDegree"]));
 
