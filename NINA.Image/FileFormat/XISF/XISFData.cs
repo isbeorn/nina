@@ -174,7 +174,7 @@ namespace NINA.Image.FileFormat.XISF {
 
                     using var compressed = new MemoryStream();
 
-                    using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal)) {
+                    using (var zlib = new ZLibStream(compressed, CompressionLevel.SmallestSize)) {
                         zlib.Write(byteArray, 0, byteArray.Length);
                     }
 
