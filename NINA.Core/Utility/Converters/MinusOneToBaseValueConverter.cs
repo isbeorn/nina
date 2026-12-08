@@ -45,6 +45,10 @@ namespace NINA.Core.Utility.Converters {
         }
 
         public object[] ConvertBack(object value, Type[] targetType, object parameter, CultureInfo culture) {
+            if (value is null || value == DependencyProperty.UnsetValue || value == Binding.DoNothing) {
+                return new object[] { Binding.DoNothing };
+            }
+
             var param = new object[] { value.ToString(), null };
             var parsed = (bool)targetType[0]
                 .GetMethod("TryParse", new[] { typeof(string), targetType[0].MakeByRefType() })
