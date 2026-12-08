@@ -15,9 +15,11 @@
 using FluentAssertions;
 using Moq;
 using NINA.Core.Enum;
+using NINA.Core.Interfaces;
 using NINA.Core.Utility;
 using NINA.Equipment.Equipment.MyCamera;
 using NINA.Equipment.Interfaces.Mediator;
+using NINA.Image.ImageAnalysis;
 using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using NINA.Profile.Interfaces;
@@ -120,7 +122,8 @@ namespace NINA.Test.ViewModel {
                 cameraMediator.Object,
                 Mock.Of<ITelescopeMediator>(),
                 Mock.Of<IImagingMediator>(),
-                Mock.Of<IApplicationStatusMediator>());
+                Mock.Of<IApplicationStatusMediator>(),
+                Mock.Of<IPluggableBehaviorSelector<IStarDetection>>());
 
             cameraMediator.Verify(x => x.RegisterConsumer(imageControl), Times.Once);
             return (imageControl, cameraMediator);

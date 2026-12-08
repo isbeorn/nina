@@ -115,6 +115,7 @@ This allows you to safely return to a stable release if needed.
 - Plugins that register sequencer symbol functions must now use `ISymbolFunctionArguments`. Use `Count` to inspect the argument count and `Evaluate(index)` to lazily evaluate an argument. This NINA-owned contract prevents future NCalc upgrades from changing the plugin API directly.
 
 ## Features
+- Added a single-frame Tilt Inspector (F4) to the Image panel. It shows regional star diameters, the corner HFD spread, the ASTAP grade and the detector used.
 
 ### **Sequencer Expressions**
 - **Expression support for sequence items**
