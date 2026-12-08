@@ -8430,4 +8430,40 @@ This is useful when a built-in trigger has the timing you need, but you want cus
   <data name="LblFLIFlatFlood" xml:space="preserve">
     <value>Flood for flat frames</value>
   </data>
+  <data name="LblTiltInspector" xml:space="preserve">
+    <value>Tilt Inspector</value>
+  </data>
+  <data name="LblTiltInspectorTip" xml:space="preserve">
+    <value>Tilt Inspector (F4). Compare median star diameters across the image. Grades use the ASTAP single-frame scale.</value>
+  </data>
+  <data name="LblTiltMeasuring" xml:space="preserve">
+    <value>Measuring stars across the image…</value>
+  </data>
+  <data name="LblTiltSummary" xml:space="preserve">
+    <value>{4}   ·   Median HFD {0}   ·   Corner HFD spread {1}   ·   Stars {2}   ·   Off-axis ΔHFD {3}</value>
+  </data>
+  <data name="LblTiltSparse" xml:space="preserve">
+    <value>Each measurement needs at least {0} stars per contributing region.</value>
+  </data>
+  <data name="LblTiltFailed" xml:space="preserve">
+    <value>Tilt analysis failed. {0}</value>
+  </data>
+  <data name="LblTiltGradeNone" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="LblTiltGradeAlmostNone" xml:space="preserve">
+    <value>almost none</value>
+  </data>
+  <data name="LblTiltGradeMild" xml:space="preserve">
+    <value>mild</value>
+  </data>
+  <data name="LblTiltGradeModerate" xml:space="preserve">
+    <value>moderate</value>
+  </data>
+  <data name="LblTiltGradeSevere" xml:space="preserve">
+    <value>severe</value>
+  </data>
+  <data name="LblTiltGradeExtreme" xml:space="preserve">
+    <value>extreme</value>
+  </data>
 </root>
