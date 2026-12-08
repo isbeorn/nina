@@ -260,19 +260,6 @@
                         <ColumnDefinition Width="Auto" SharedSizeGroup="Column2" />
                         <ColumnDefinition Width="Auto" SharedSizeGroup="Column3" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="Iconic.Zlib.Netstandard" />
-                    <TextBlock Grid.Column="1" Margin="5,0,0,0"><Hyperlink NavigateUri="https://github.com/HelloKitty/Iconic.Zlib.Netstandard  ">https://github.com/HelloKitty/Iconic.Zlib.Netstandard</Hyperlink></TextBlock>
-                    <TextBlock Grid.Column="2" Margin="5,0,0,0"><Hyperlink NavigateUri="https://opensource.org/licenses/Zlib">zlib License</Hyperlink></TextBlock>
-                </Grid>
-                <Grid Margin="5,5,5,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition
-                            Width="Auto"
-                            MinWidth="150"
-                            SharedSizeGroup="Column1" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Column2" />
-                        <ColumnDefinition Width="Auto" SharedSizeGroup="Column3" />
-                    </Grid.ColumnDefinitions>
                     <TextBlock Text="K4os.Compression.LZ4   " />
                     <TextBlock Grid.Column="1" Margin="5,0,0,0"><Hyperlink NavigateUri="https://github.com/MiloszKrajewski/K4os.Compression.LZ4  ">https://github.com/MiloszKrajewski/K4os.Compression.LZ4</Hyperlink></TextBlock>
                     <TextBlock Grid.Column="2" Margin="5,0,0,0"><Hyperlink NavigateUri="https://opensource.org/licenses/MIT">The MIT License</Hyperlink></TextBlock>

@@ -12,7 +12,6 @@
 
 #endregion "copyright"
 
-using Ionic.Zlib;
 using K4os.Compression.LZ4;
 using NINA.Core.Enum;
 using NINA.Core.Locale;
@@ -25,6 +24,7 @@ using NINA.Image.Interfaces;
 using NINA.Profile.Interfaces;
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -438,9 +438,14 @@ namespace NINA.Image.FileFormat.XISF {
 
                             break;
 
-                        case XISFCompressionTypeEnum.ZLIB:
-                            outArray = ZlibStream.UncompressBuffer(raw);
+                        case XISFCompressionTypeEnum.ZLIB: {
+                            using var zlib = new ZLibStream(new MemoryStream(raw), CompressionMode.Decompress);
+                            using var decompressed = new MemoryStream(compressionInfo.UncompressedSize);
+
+                            zlib.CopyTo(decompressed);
+                            outArray = decompressed.ToArray();
                             break;
+                        }
                         case XISFCompressionTypeEnum.ZSTD: {
                             using var decompressor = new ZstdSharp.Decompressor();
                             outArray = decompressor.Unwrap(raw).ToArray();
