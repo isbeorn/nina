@@ -17,6 +17,7 @@ using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Security;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -32,36 +33,73 @@ namespace NINA.Core.Utility.WindowService {
         protected Dispatcher dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
         protected CustomWindow window;
 
+        private int showRequestId;
+        private int closedRequestId;
+
         public void Show(object content, string title = "", ResizeMode resizeMode = ResizeMode.NoResize, WindowStyle windowStyle = WindowStyle.None) {
-            dispatcher.Invoke(DispatcherPriority.Normal, new Action(() => {
+            int requestId = Interlocked.Increment(ref showRequestId);
+
+            void ShowOnDispatcher() {
                 try {
+                    if (Volatile.Read(ref closedRequestId) >= requestId) {
+                        return;
+                    }
+
                     window = GenerateWindow(content, title, resizeMode, windowStyle, null);
                     window.Show();
                 } catch (Exception ex) {
                     Logger.Error(ex);
                 }
-            }));
+            }
+
+            if (dispatcher.CheckAccess()) {
+                ShowOnDispatcher();
+            } else {
+                dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(ShowOnDispatcher));
+            }
         }
 
         public void DelayedClose(TimeSpan t) {
+            int targetRequestId = Volatile.Read(ref showRequestId);
+
             _ = Task.Run(async () => {
                 try {
                     await CoreUtil.Wait(t);
-                    await this.Close();
+                    await CloseRequest(targetRequestId);
                 } catch (Exception ex) {
                     Logger.Error(ex);
                 }
             });
         }
 
-        public async Task Close() {
+        public Task Close() {
+            return CloseRequest(Volatile.Read(ref showRequestId));
+        }
+
+        private async Task CloseRequest(int targetRequestId) {
+            MarkClosedUpTo(targetRequestId);
+
             await dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => {
-                try { 
-                    window?.Close(); 
-                } catch (Exception e) { 
-                    Logger.Error(e); 
+                try {
+                    if (Volatile.Read(ref showRequestId) > targetRequestId) {
+                        return;
+                    }
+
+                    window?.Close();
+                } catch (Exception e) {
+                    Logger.Error(e);
                 }
             }));
+        }
+
+        private void MarkClosedUpTo(int targetRequestId) {
+            int current;
+            do {
+                current = Volatile.Read(ref closedRequestId);
+                if (current >= targetRequestId) {
+                    return;
+                }
+            } while (Interlocked.CompareExchange(ref closedRequestId, targetRequestId, current) != current);
         }
 
         private CustomWindow GenerateWindow(object content, string title, ResizeMode resizeMode, WindowStyle windowStyle, ICommand closeCommand) {
@@ -101,8 +139,14 @@ namespace NINA.Core.Utility.WindowService {
         }
 
         public IDispatcherOperationWrapper ShowDialog(object content, string title = "", ResizeMode resizeMode = ResizeMode.NoResize, WindowStyle windowStyle = WindowStyle.None, ICommand closeCommand = null) {
+            int requestId = Interlocked.Increment(ref showRequestId);
+
             return new DispatcherOperationWrapper(dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => {
                 try {
+                    if (Volatile.Read(ref closedRequestId) >= requestId) {
+                        return;
+                    }
+
                     window = GenerateWindow(content, title, resizeMode, windowStyle, closeCommand);
 
                     Application.Current.MainWindow.Opacity = 0.8;
