@@ -22,6 +22,7 @@ This allows you to safely return to a stable release if needed.
 - The application now runs on .NET 10, bringing performance improvements and access to the latest runtime features.
 
 ## Bugfixes
+- Autofocus duration estimation now uses the configured autofocus filter's exposure time when filter offsets are enabled, preventing false meridian flip proximity blocks on filters with longer autofocus exposure times.
 - Copying a sequence now preserves relative or absolute mode in Move Focuser by Temp.
 - Copied Sequential, Parallel, Deep Sky Object and Linked Template instruction sets now retain their retry count and error behavior.
 - Fixed successful autofocus runs being reported as failures when HFR History was cleared with a specific filter selected.
