@@ -118,14 +118,21 @@ namespace NINA.Sequencer.SequenceItem.Autofocus {
         }
 
         public override TimeSpan GetEstimatedDuration() {
-            var filter = filterWheelMediator.GetInfo()?.SelectedFilter;
-
             var focuserSettings = profileService.ActiveProfile.FocuserSettings;
-
             var exposureTime = focuserSettings.AutoFocusExposureTime;
-            if (filter != null) {
-                var filterTime = profileService.ActiveProfile.FilterWheelSettings.FilterWheelFilters[filter.Position].AutoFocusExposureTime;
-                exposureTime = filterTime > 0 ? filterTime : exposureTime;
+            var selectedFilter = filterWheelMediator.GetInfo()?.SelectedFilter;
+
+            if (selectedFilter != null) {
+                var filters = profileService.ActiveProfile.FilterWheelSettings.FilterWheelFilters;
+                var filter = focuserSettings.UseFilterWheelOffsets
+                    ? filters?.FirstOrDefault(x => x.AutoFocusFilter)
+                    : null;
+
+                filter ??= filters?.FirstOrDefault(x => x.Position == selectedFilter.Position);
+
+                if (filter != null && filter.AutoFocusExposureTime > 0) {
+                    exposureTime = filter.AutoFocusExposureTime;
+                }
             }
 
             // + 2 because the autofocus will take an initial exposure and a final exposure to evaluate the run
