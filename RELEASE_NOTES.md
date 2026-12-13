@@ -22,7 +22,6 @@ This allows you to safely return to a stable release if needed.
 - The application now runs on .NET 10, bringing performance improvements and access to the latest runtime features.
 
 ## Bugfixes
-- Set Variable now escapes quotes, backslashes and control characters when assigning string values, and failed expressions now clear stale evaluated results instead of retaining previous values.
 - Copying a sequence now preserves relative or absolute mode in Move Focuser by Temp.
 - Copied Sequential, Parallel, Deep Sky Object and Linked Template instruction sets now retain their retry count and error behavior.
 - Fixed successful autofocus runs being reported as failures when HFR History was cleared with a specific filter selected.
