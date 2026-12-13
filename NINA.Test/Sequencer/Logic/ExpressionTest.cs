@@ -902,5 +902,41 @@ namespace NINA.Test.Sequencer.Logic {
             expr.StringValue.Should().BeNull();
             expr.HasEvaluatedResult.Should().BeTrue();
         }
+
+        [Test]
+        public void Expression_IsSyntaxError_ResetsWhenRecoveringToNumericEmptyOrValidExpression() {
+            Expression expr = CreateExpression("1 +");
+
+            expr.IsSyntaxError.Should().BeTrue();
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+
+            expr.Definition = "42";
+
+            expr.IsSyntaxError.Should().BeFalse();
+            expr.Error.Should().BeNull();
+            expr.Value.Should().Be(42);
+
+            expr.Definition = "1 +";
+
+            expr.IsSyntaxError.Should().BeTrue();
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+
+            expr.Definition = "";
+
+            expr.IsSyntaxError.Should().BeFalse();
+            expr.Error.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+
+            expr.Definition = "1 +";
+
+            expr.IsSyntaxError.Should().BeTrue();
+
+            expr.Definition = "2 + 3";
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.IsSyntaxError.Should().BeFalse();
+            expr.Error.Should().BeNull();
+            expr.Value.Should().Be(5);
+        }
     }
 }

@@ -133,6 +133,7 @@ namespace NINA.Sequencer.Logic {
             set {
                 if (value == null) return;
                 value = value.Trim();
+                IsSyntaxError = false;
 
                 if (value.Length == 0) {
                     lock (this) {
@@ -203,7 +204,6 @@ namespace NINA.Sequencer.Logic {
 
                     // Evaluate just so that we can parse the expression
                     NCalc.Expression e = NCalcExpressionAdapter.Create(value);
-                    IsSyntaxError = false;
                     try {
                         e.Evaluate();
                     } catch (NCalc.Exceptions.NCalcParserException) {
@@ -701,6 +701,7 @@ namespace NINA.Sequencer.Logic {
                     // HasErrors reparses the text, discarding any restored qualified names.
                     if (e.LogicalExpression == null && e.HasErrors()) {
                         ClearEvaluatedResultNoLock();
+                        IsSyntaxError = true;
                         Error = Loc.Instance["LblSyntaxError"];
                         RaisePropertyChanged(nameof(Value));
                         RaisePropertyChanged(nameof(ValueString));
@@ -708,6 +709,7 @@ namespace NINA.Sequencer.Logic {
                         return;
                     }
 
+                    IsSyntaxError = false;
                     Error = null;
                     try {
                         if (parameters.Count != references.Count) {
@@ -789,6 +791,7 @@ namespace NINA.Sequencer.Logic {
                         return;
                     } catch (NCalc.Exceptions.NCalcParserException) {
                         ClearEvaluatedResultNoLock();
+                        IsSyntaxError = true;
                         Error = Loc.Instance["LblSyntaxError"];
                         RaisePropertyChanged(nameof(Value));
                         RaisePropertyChanged(nameof(ValueString));
