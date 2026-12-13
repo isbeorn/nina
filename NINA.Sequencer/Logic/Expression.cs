@@ -138,6 +138,7 @@ namespace NINA.Sequencer.Logic {
                     lock (this) {
                         ReleaseConsumersNoLock();
                         IsExpression = false;
+                        StringValue = null;
                         if (!double.IsNaN(Default)) {
                             Value = Default;
                         } else {
@@ -151,14 +152,16 @@ namespace NINA.Sequencer.Logic {
                         ForceAnnotated = false;
                     }
                     RaisePropertyChanged(nameof(Error));
+                    RaisePropertyChanged(nameof(StringValue));
                     RaisePropertyChanged(nameof(IsAnnotated));
                     RaisePropertyChanged(nameof(DefaultString));
                     return;
                 }
 
                 Double result;
+                bool definitionChanged = value != field;
 
-                if (value != field && IsExpression) {
+                if (definitionChanged && IsExpression) {
                     // The value has changed.  Clear what we had...
                     lock (this) {
                         ReleaseConsumersNoLock();
@@ -173,6 +176,7 @@ namespace NINA.Sequencer.Logic {
                     field = String.Format(CultureInfo.InvariantCulture, "{0:0.#######}", result);
                     Error = null;
                     IsExpression = false;
+                    StringValue = null;
 
                     // Add range check here...
                     if (Range != null) {
@@ -204,7 +208,26 @@ namespace NINA.Sequencer.Logic {
                         e.Evaluate();
                     } catch (NCalc.Exceptions.NCalcParserException) {
                         // We need to report syntax error
+                        lock (this) {
+                            ReleaseConsumersNoLock();
+                            references.Clear();
+                            ClearEvaluatedResultNoLock();
+                        }
+
+                        IsSyntaxError = true;
                         Error = Loc.Instance["LblSyntaxError"];
+
+                        if (Symbol != null) {
+                            UserSymbol.SymbolDirty(Symbol);
+                            Symbol.Validate();
+                        }
+
+                        RaisePropertyChanged(nameof(Definition));
+                        RaisePropertyChanged(nameof(Value));
+                        RaisePropertyChanged(nameof(ValueString));
+                        RaisePropertyChanged(nameof(StringValue));
+                        RaisePropertyChanged(nameof(IsAnnotated));
+                        RaisePropertyChanged(nameof(DefaultString));
                         return;
                     } catch (Exception) {
                         // That's ok, because we just want to find the symbol references
@@ -221,6 +244,9 @@ namespace NINA.Sequencer.Logic {
                     lock (this) {
                         ReleaseConsumersNoLock();
                         parameters.Clear();
+                        if (definitionChanged) {
+                            ClearEvaluatedResultNoLock();
+                        }
                     }
                     Evaluate();
                     if (Symbol != null) {
@@ -355,7 +381,7 @@ namespace NINA.Sequencer.Logic {
         public bool HasEvaluatedResult {
             get {
                 lock (this) {
-                    return StringValue != null || !double.IsNaN(Value);
+                    return StringValue != null || !double.IsNaN(evaluatedValue);
                 }
             }
         }
@@ -644,7 +670,12 @@ namespace NINA.Sequencer.Logic {
                                             sb.Append("; ");
                                         }
                                     }
+
+                                    ClearEvaluatedResultNoLock();
                                     Error = sb.ToString();
+                                    RaisePropertyChanged(nameof(Value));
+                                    RaisePropertyChanged(nameof(ValueString));
+                                    RaisePropertyChanged(nameof(StringValue));
                                     return;
                                 }
                             } else if (Context != null && Context.Parent is not IImmutableContainer) {
@@ -669,13 +700,18 @@ namespace NINA.Sequencer.Logic {
 
                     // HasErrors reparses the text, discarding any restored qualified names.
                     if (e.LogicalExpression == null && e.HasErrors()) {
+                        ClearEvaluatedResultNoLock();
                         Error = Loc.Instance["LblSyntaxError"];
+                        RaisePropertyChanged(nameof(Value));
+                        RaisePropertyChanged(nameof(ValueString));
+                        RaisePropertyChanged(nameof(StringValue));
                         return;
                     }
 
                     Error = null;
                     try {
                         if (parameters.Count != references.Count) {
+                            ClearEvaluatedResultNoLock();
                             foreach (string r in References) {
                                 string symReference = r;
                                 if (!parameters.ContainsKey(symReference)) {
@@ -722,10 +758,12 @@ namespace NINA.Sequencer.Logic {
                                             StringValue = str;
                                             Value = double.NegativeInfinity;
                                         } else {
+                                            ClearEvaluatedResultNoLock();
                                             Error = Loc.Instance["LblSyntaxError"];
                                         }
                                     } else {
                                         // This can't happen as we allow strings.  Don't localize.  But don't delete the if just in case...
+                                        ClearEvaluatedResultNoLock();
                                         Error = (str != null) ? "Strings are now allowed as values" : Loc.Instance["LblSyntaxError"];
                                     }
                                 }
@@ -737,16 +775,32 @@ namespace NINA.Sequencer.Logic {
                         }
 
                     } catch (NCalc.Exceptions.NCalcParameterNotDefinedException ex) {
+                        ClearEvaluatedResultNoLock();
                         Error = Loc.Instance["LblUndefined"] + ": " + ex.ParameterName;
+                        RaisePropertyChanged(nameof(Value));
+                        RaisePropertyChanged(nameof(ValueString));
+                        RaisePropertyChanged(nameof(StringValue));
                     } catch (NCalc.Exceptions.NCalcEvaluationException ex) {
+                        ClearEvaluatedResultNoLock();
                         Error = ex.Message;
+                        RaisePropertyChanged(nameof(Value));
+                        RaisePropertyChanged(nameof(ValueString));
+                        RaisePropertyChanged(nameof(StringValue));
                         return;
                     } catch (NCalc.Exceptions.NCalcParserException) {
+                        ClearEvaluatedResultNoLock();
                         Error = Loc.Instance["LblSyntaxError"];
+                        RaisePropertyChanged(nameof(Value));
+                        RaisePropertyChanged(nameof(ValueString));
+                        RaisePropertyChanged(nameof(StringValue));
                         return;
                     } catch (Exception ex) {
+                        ClearEvaluatedResultNoLock();
                         Error = Loc.Instance["LblError"] + ": " + ex.Message;
                         Logger.Error("Exception evaluating " + Definition + ": " + ex.Message);
+                        RaisePropertyChanged(nameof(Value));
+                        RaisePropertyChanged(nameof(ValueString));
+                        RaisePropertyChanged(nameof(StringValue));
                     }
                     Dirty = false;
                 } finally {
@@ -818,6 +872,11 @@ namespace NINA.Sequencer.Logic {
             if (resolved.Remove(identifier, out UserSymbol symbol) && symbol != null) {
                 symbol.RemoveConsumer(this);
             }
+        }
+
+        private void ClearEvaluatedResultNoLock() {
+            StringValue = null;
+            evaluatedValue = double.NaN;
         }
 
         private void ReleaseConsumersNoLock() {

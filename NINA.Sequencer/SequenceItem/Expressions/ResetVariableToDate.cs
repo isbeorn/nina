@@ -138,7 +138,7 @@ namespace NINA.Sequencer.SequenceItem.Expressions {
 
             if (Expr.StringValue != null) {
                 sym.Expr.Error = null;
-                sym.Expr.Definition = "'" + Expr.StringValue + "'";
+                sym.Expr.Definition = NCalcExpressionAdapter.QuoteStringLiteral(Expr.StringValue);
             } else {
                 sym.Expr.Definition = Expr.Value.ToString(CultureInfo.InvariantCulture);
             }

@@ -15,6 +15,8 @@
 using NCalc;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace NINA.Sequencer.Logic {
@@ -30,6 +32,52 @@ namespace NINA.Sequencer.Logic {
             | (?<![\w.])(?<name>[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*)(?![\w.])
             """,
             RegexOptions.Compiled | RegexOptions.IgnorePatternWhitespace | RegexOptions.Singleline);
+
+        internal static string QuoteStringLiteral(string value) {
+            if (value == null) {
+                throw new ArgumentNullException(nameof(value));
+            }
+
+            StringBuilder sb = new StringBuilder(value.Length + 2);
+            sb.Append('\'');
+
+            foreach (char c in value) {
+                switch (c) {
+                    case '\\':
+                        sb.Append(@"\\");
+                        break;
+                    case '\'':
+                        sb.Append(@"\'");
+                        break;
+                    case '\r':
+                        sb.Append(@"\r");
+                        break;
+                    case '\n':
+                        sb.Append(@"\n");
+                        break;
+                    case '\t':
+                        sb.Append(@"\t");
+                        break;
+                    case '\b':
+                        sb.Append(@"\b");
+                        break;
+                    case '\f':
+                        sb.Append(@"\f");
+                        break;
+                    default:
+                        if (c < 0x20 || c == '\u007F' || c == '\u0085' || c == '\u2028' || c == '\u2029') {
+                            sb.Append(@"\u");
+                            sb.Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+                        } else {
+                            sb.Append(c);
+                        }
+                        break;
+                }
+            }
+
+            sb.Append('\'');
+            return sb.ToString();
+        }
 
         internal static NCalc.Expression Create(string definition) {
             const ExpressionOptions options = ExpressionOptions.IgnoreCaseAtBuiltInFunctions;
