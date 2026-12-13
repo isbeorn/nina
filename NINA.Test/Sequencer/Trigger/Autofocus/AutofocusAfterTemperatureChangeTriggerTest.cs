@@ -39,8 +39,10 @@ using NINA.Equipment.Equipment.MyCamera;
 using NINA.WPF.Base.Interfaces.ViewModel;
 using NINA.WPF.Base.Model;
 using NINA.WPF.Base.Utility.AutoFocus;
-using NINA.Sequencer.SequenceItem;
+using NINA.Sequencer.Container;
 using NINA.Sequencer.Interfaces;
+using NINA.Sequencer.SequenceItem;
+using NINA.Sequencer.Trigger;
 using NINA.Image.ImageAnalysis;
 using NINA.WPF.Base.Interfaces;
 
@@ -165,6 +167,51 @@ namespace NINA.Test.Sequencer.Trigger.Autofocus {
             var trigger = sut.ShouldTrigger(null, itemMock.Object);
 
             trigger.Should().Be(shouldTrigger);
+        }
+
+        [Test]
+        public void ShouldTrigger_WithUseFilterWheelOffsetsAndAutoFocusFilter_DoesNotFalsePositiveTooCloseToMeridianFlip() {
+            var autoFocusFilter = new FilterInfo() { Name = "L", Position = 0, AutoFocusFilter = true, AutoFocusExposureTime = -1 };
+            var selectedFilter = new FilterInfo() { Name = "O", Position = 1, AutoFocusFilter = false, AutoFocusExposureTime = 300 };
+
+            filterWheelMediatorMock.Setup(x => x.GetInfo()).Returns(new FilterWheelInfo() { SelectedFilter = selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FilterWheelSettings.FilterWheelFilters).Returns(new ObserveAllCollection<FilterInfo>() { autoFocusFilter, selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.UseFilterWheelOffsets).Returns(true);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusExposureTime).Returns(5);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusInitialOffsetSteps).Returns(5);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusNumberOfFramesPerPoint).Returns(1);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.FocuserSettleTime).Returns(0);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusTotalNumberOfAttempts).Returns(5);
+
+            var afHistory = new AsyncObservableCollection<ImageHistoryPoint>();
+            var report = new AutoFocusReport() { Temperature = 3.09 };
+            var point = new ImageHistoryPoint(0, null, "LIGHT");
+            point.PopulateAFPoint(report);
+            afHistory.Add(point);
+            historyMock.SetupGet(x => x.ImageHistory).Returns(afHistory.ToList());
+            historyMock.SetupGet(x => x.AutoFocusPoints).Returns(afHistory);
+
+            focuserMediatorMock.Setup(x => x.GetInfo()).Returns(new FocuserInfo() { Connected = true, Temperature = 0.46 });
+
+            var meridianFlipTriggerMock = new Mock<IMeridianFlipTrigger>();
+            meridianFlipTriggerMock.SetupGet(x => x.LatestFlipTime).Returns(DateTime.Now.AddHours(5));
+
+            var parentMock = new Mock<ISequenceContainer>();
+            parentMock.As<ITriggerable>()
+                .Setup(x => x.GetTriggersSnapshot())
+                .Returns(new List<ISequenceTrigger>() { meridianFlipTriggerMock.Object });
+
+            var sut = new AutofocusAfterTemperatureChangeTrigger(profileServiceMock.Object, historyMock.Object, cameraMediatorMock.Object, filterWheelMediatorMock.Object, focuserMediatorMock.Object, autoFocusVMFactoryMock.Object, safetyMonitorMediatorMock.Object);
+            sut.Amount = 2.5;
+            sut.AttachNewParent(parentMock.Object);
+
+            var itemMock = new Mock<IExposureItem>();
+            itemMock.SetupGet(x => x.ImageType).Returns("LIGHT");
+            itemMock.Setup(x => x.GetEstimatedDuration()).Returns(TimeSpan.FromSeconds(300));
+
+            var trigger = sut.ShouldTrigger(null, itemMock.Object);
+
+            trigger.Should().BeTrue();
         }
 
         [Test]
