@@ -37,6 +37,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace NINA {
 
@@ -245,7 +246,7 @@ namespace NINA {
             }
         }
 
-        private void LogResource(ResourceDictionary res, string indentation) {
+        private static void LogResource(ResourceDictionary res, string indentation) {
             var sb = new StringBuilder();
             foreach (var key in res.Keys) {
                 sb.Append(key + ";");
@@ -254,13 +255,43 @@ namespace NINA {
             LogResource(res.MergedDictionaries, indentation + "==>");
         }
 
-        private void LogResource(Collection<ResourceDictionary> res, string indentation) {
+        private static void LogResource(Collection<ResourceDictionary> res, string indentation) {
             foreach (var dic in res) {
                 LogResource(dic, indentation + "==>");
             }
         }
 
-        private static object lockObj = new object();
+        private readonly DispatcherUnhandledExceptionCoordinator _dispatcherUnhandledExceptionCoordinator =
+            new DispatcherUnhandledExceptionCoordinator(
+                promptUser: () => MessageBox.Show(
+                    Loc.Instance["LblApplicationInBreakMode"],
+                    Loc.Instance["LblUnhandledException"],
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Error,
+                    MessageBoxResult.No),
+                shutdownApplication: ShutdownCurrentApplication,
+                logErrorMessage: message => Logger.Error(message),
+                logException: exception => Logger.Error(exception),
+                logXamlResources: LogXamlParseResources);
+
+        private static void LogXamlParseResources(System.Windows.Markup.XamlParseException xamlEx) {
+            Logger.Error($"Faulting xaml module: {xamlEx.BaseUri}");
+
+            if (Application.Current?.Resources != null) {
+                Logger.Error("The following resources are available");
+                LogResource(Application.Current.Resources, "==>");
+            }
+        }
+
+        private static void ShutdownCurrentApplication() {
+            var app = Current;
+            var dispatcher = app?.Dispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished) {
+                return;
+            }
+
+            dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(() => app.Shutdown()));
+        }
 
         private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e) {
             Exception exception = e.ExceptionObject as Exception;
@@ -278,51 +309,9 @@ namespace NINA {
         }
 
         [SecurityCritical]
-        private void Current_DispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e) {
-            lock (lockObj) {
-                Logger.Error($"An unhandled exception has occurred of type {e.Exception.GetType()}");
-                if (e.Exception.InnerException != null) {
-                    var message = $"{e.Exception.Message}{Environment.NewLine}{e.Exception.StackTrace}{Environment.NewLine}Inner Exception of type {e.Exception.InnerException.GetType()}: {Environment.NewLine}{e.Exception.InnerException}{e.Exception.StackTrace}";
-                    Logger.Error(message);
-                } else {
-                    Logger.Error(e.Exception);
-                }
-
-                if (e.Exception is InvalidOperationException) {
-                    /* When accessing N.I.N.A. via RDP from a mobile device or a tablet device it seems like WPF has a stylus bug during refresh.
-                     * This piece of code tries to auto recover from that issue
-                     */
-                    if (e.Exception.StackTrace.Contains("System.Windows.Input.StylusWisp.WispLogic.RefreshTablets")) {
-                        Logger.Error("The exception is related to the WPF Stylus bug and therefore tries to recover automatically");
-                        e.Handled = true;
-                        return;
-                    }
-                }
-
-                if (e.Exception is System.Windows.Markup.XamlParseException xamlEx) {
-                    Logger.Error($"Faulting xaml module: {xamlEx.BaseUri}");
-                    if (Application.Current?.Resources != null) {
-                        Logger.Error("The following resources are available");
-                        LogResource(Application.Current.Resources, "==>");
-                    }
-                }
-
-                if (Current != null) {
-                    var result = Task.Factory.StartNew(
-                        () => MessageBox.Show(
-                                    Loc.Instance["LblApplicationInBreakMode"],
-                                    Loc.Instance["LblUnhandledException"],
-                                    MessageBoxButton.YesNo,
-                                    MessageBoxImage.Error,
-                                    MessageBoxResult.No),
-                        TaskCreationOptions.LongRunning).Result;
-                    if (result == MessageBoxResult.Yes) {
-                        e.Handled = true;
-                    } else {
-                        e.Handled = true;
-                        Current.Shutdown();
-                    }
-                }
+        private void Current_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e) {
+            if (_dispatcherUnhandledExceptionCoordinator.Handle(e.Exception, canPrompt: Current != null)) {
+                e.Handled = true;
             }
         }
     }

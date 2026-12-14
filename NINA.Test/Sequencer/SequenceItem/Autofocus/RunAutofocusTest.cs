@@ -183,6 +183,74 @@ namespace NINA.Test.Sequencer.SequenceItem.Autofocus {
         }
 
         [Test]
+        [TestCase(5, -1, 300, 5, 1, 0, 5, 420)]
+        [TestCase(5, 0, 300, 5, 1, 0, 5, 420)]
+        [TestCase(5, 8, 300, 5, 1, 0, 5, 600)]
+        public void GetEstimatedDuration_WithUseFilterWheelOffsetsAndAutoFocusFilter_UsesAutoFocusFilterExposureTime(
+            double defaultTime,
+            double autoFocusFilterTime,
+            double selectedFilterTime,
+            int initialSteps,
+            int framesPerPoint,
+            int settleTime,
+            int profileAttempts,
+            double expectedDuration) {
+            var autoFocusFilter = new FilterInfo() { Name = "L", Position = 0, AutoFocusFilter = true, AutoFocusExposureTime = autoFocusFilterTime };
+            var selectedFilter = new FilterInfo() { Name = "O", Position = 1, AutoFocusFilter = false, AutoFocusExposureTime = selectedFilterTime };
+
+            filterWheelMediatorMock.Setup(x => x.GetInfo()).Returns(new FilterWheelInfo() { SelectedFilter = selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FilterWheelSettings.FilterWheelFilters).Returns(new ObserveAllCollection<FilterInfo>() { autoFocusFilter, selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.UseFilterWheelOffsets).Returns(true);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusExposureTime).Returns(defaultTime);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusInitialOffsetSteps).Returns(initialSteps);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusNumberOfFramesPerPoint).Returns(framesPerPoint);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.FocuserSettleTime).Returns(settleTime);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusTotalNumberOfAttempts).Returns(profileAttempts);
+
+            var duration = sut.GetEstimatedDuration();
+
+            duration.Should().Be(TimeSpan.FromSeconds(expectedDuration));
+        }
+
+        [Test]
+        public void GetEstimatedDuration_WithUseFilterWheelOffsetsDisabled_UsesSelectedFilterExposureTime() {
+            var autoFocusFilter = new FilterInfo() { Name = "L", Position = 0, AutoFocusFilter = true, AutoFocusExposureTime = 5 };
+            var selectedFilter = new FilterInfo() { Name = "O", Position = 1, AutoFocusFilter = false, AutoFocusExposureTime = 30 };
+
+            filterWheelMediatorMock.Setup(x => x.GetInfo()).Returns(new FilterWheelInfo() { SelectedFilter = selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FilterWheelSettings.FilterWheelFilters).Returns(new ObserveAllCollection<FilterInfo>() { autoFocusFilter, selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.UseFilterWheelOffsets).Returns(false);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusExposureTime).Returns(5);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusInitialOffsetSteps).Returns(5);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusNumberOfFramesPerPoint).Returns(1);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.FocuserSettleTime).Returns(0);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusTotalNumberOfAttempts).Returns(1);
+
+            var duration = sut.GetEstimatedDuration();
+
+            duration.Should().Be(TimeSpan.FromSeconds(384));
+        }
+
+        [Test]
+        public void GetEstimatedDuration_WithUseFilterWheelOffsetsAndNoAutoFocusFilter_UsesSelectedFilterExposureTime() {
+            var filterL = new FilterInfo() { Name = "L", Position = 0, AutoFocusFilter = false, AutoFocusExposureTime = 5 };
+            var selectedFilter = new FilterInfo() { Name = "O", Position = 1, AutoFocusFilter = false, AutoFocusExposureTime = 30 };
+
+            filterWheelMediatorMock.Setup(x => x.GetInfo()).Returns(new FilterWheelInfo() { SelectedFilter = selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FilterWheelSettings.FilterWheelFilters).Returns(new ObserveAllCollection<FilterInfo>() { filterL, selectedFilter });
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.UseFilterWheelOffsets).Returns(true);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusExposureTime).Returns(5);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusInitialOffsetSteps).Returns(5);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusNumberOfFramesPerPoint).Returns(1);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.FocuserSettleTime).Returns(0);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusTotalNumberOfAttempts).Returns(1);
+
+            var duration = sut.GetEstimatedDuration();
+
+            duration.Should().Be(TimeSpan.FromSeconds(384));
+        }
+
+        [Test]
         public async Task Execute_Successfully_WithAllParametersPassedCorrectly() {
             var windowMock = new Mock<IWindowService>();
             var windowFactoryMock = new Mock<IWindowServiceFactory>();
