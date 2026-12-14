@@ -456,6 +456,8 @@ jobs:
     name: Publish Nugets
     needs: [versioning, build, upload]
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
     environment:
       name: nuget-release
     
@@ -465,9 +467,15 @@ jobs:
       with:
         name: nugets
         path: ./publish    
+    - name: Log in to NuGet.org with Trusted Publishing
+      id: nuget_login
+      uses: NuGet/login@v1
+      with:
+        user: Isbeorn
+
     - name: Push packages to NuGet.org
       env:
-        NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
       run: |
         for pkg in publish/*.nupkg; do
           echo "Pushing $pkg..."
