@@ -739,5 +739,204 @@ namespace NINA.Test.Sequencer.Logic {
             errored.ToString().Should().Contain("boom").And.Contain("missing + 1");
             evaluated.ToString().Should().Contain("Expression: 1 + 2").And.Contain("Value: 3");
         }
+
+        [Test]
+        public void Expression_StringToSyntaxError_ClearsEvaluatedStateAndHasEvaluatedResult() {
+            Expression expr = CreateExpression("'TEST'");
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().BeNull();
+            expr.StringValue.Should().Be("TEST");
+            expr.Value.Should().Be(double.NegativeInfinity);
+            expr.HasEvaluatedResult.Should().BeTrue();
+
+            expr.Definition = "'TEST\nTest'";
+
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+        }
+
+        [Test]
+        public void Expression_NumericToSyntaxError_ClearsEvaluatedStateAndHasEvaluatedResult() {
+            Expression expr = CreateExpression("42");
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Value.Should().Be(42);
+            expr.HasEvaluatedResult.Should().BeTrue();
+
+            expr.Definition = "1 +";
+
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+        }
+
+        [Test]
+        public void Expression_StringToEvaluationErrors_ClearsStaleNegativeInfinity() {
+            Expression expr = CreateExpression("'TEST'");
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Definition = "missingVar";
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().Contain(Loc.Instance["LblUndefined"]);
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+
+            expr.Definition = "'TEST'";
+            expr.Evaluate(ignoreRoot: true);
+            expr.HasEvaluatedResult.Should().BeTrue();
+
+            _symbolBroker
+                .Setup(b => b.InvokeFunction(
+                    "failFunc",
+                    It.IsAny<ISymbolFunctionArguments>(),
+                    out It.Ref<object>.IsAny,
+                    out It.Ref<bool>.IsAny))
+                .Callback((string name, ISymbolFunctionArguments args, out object? result, out bool isVolatile) => {
+                    result = null;
+                    isVolatile = false;
+                    throw new InvalidOperationException("Boom");
+                });
+
+            expr.Definition = "failFunc(1)";
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().Be("Boom");
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+
+            expr.Definition = "'TEST'";
+            expr.Evaluate(ignoreRoot: true);
+            expr.HasEvaluatedResult.Should().BeTrue();
+
+            object ambiguous = new AmbiguousSymbol(
+                "dup",
+                new[] {
+                    new Symbol("dup", 1, "CatA", null, Symbol.SymbolType.SYMBOL_NORMAL),
+                    new Symbol("dup", 2, "CatB", null, Symbol.SymbolType.SYMBOL_NORMAL)
+                });
+            _symbolBroker
+                .Setup(b => b.TryGetValue("dup", out ambiguous))
+                .Returns(false);
+
+            expr.Definition = "dup";
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().Contain(Loc.Instance["LblIsAmbiguous"]);
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+        }
+
+        [Test]
+        public void Expression_StringToNumericOrEmpty_ClearsStaleStringValue() {
+            Expression expr = CreateExpression("'TEST'");
+            expr.Evaluate(ignoreRoot: true);
+            expr.StringValue.Should().Be("TEST");
+
+            expr.Definition = "42";
+
+            expr.Error.Should().BeNull();
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(42);
+            expr.HasEvaluatedResult.Should().BeTrue();
+
+            expr.Definition = "'TEST'";
+            expr.Evaluate(ignoreRoot: true);
+            expr.StringValue.Should().Be("TEST");
+
+            expr.Definition = "";
+
+            expr.Error.Should().BeNull();
+            expr.StringValue.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+        }
+
+        [Test]
+        public void Expression_SyntaxErrorWithDefault_HasEvaluatedResultFalseWhileValueFallsBackToDefault() {
+            Expression expr = new Expression("42", _context.Object) {
+                SymbolBroker = _symbolBroker.Object,
+                Default = 10
+            };
+
+            expr.Value.Should().Be(42);
+            expr.HasEvaluatedResult.Should().BeTrue();
+
+            expr.Definition = "1 +";
+
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+            expr.EvaluatedValue.Should().Be(double.NaN);
+            expr.HasEvaluatedResult.Should().BeFalse();
+            expr.Value.Should().Be(10);
+        }
+
+        [Test]
+        public void Expression_RangeError_PreservesEvaluatedNumericValue() {
+            Expression expr = CreateExpression("50 + 50");
+            expr.Range = new[] { 0.0, 10.0, 0.0 };
+
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().NotBeNullOrEmpty();
+            expr.Value.Should().Be(100);
+            expr.StringValue.Should().BeNull();
+            expr.HasEvaluatedResult.Should().BeTrue();
+        }
+
+        [Test]
+        public void Expression_IsSyntaxError_ResetsWhenRecoveringToNumericEmptyOrValidExpression() {
+            Expression expr = CreateExpression("1 +");
+
+            expr.IsSyntaxError.Should().BeTrue();
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+
+            expr.Definition = "42";
+
+            expr.IsSyntaxError.Should().BeFalse();
+            expr.Error.Should().BeNull();
+            expr.Value.Should().Be(42);
+
+            expr.Definition = "1 +";
+
+            expr.IsSyntaxError.Should().BeTrue();
+            expr.Error.Should().Be(Loc.Instance["LblSyntaxError"]);
+
+            expr.Definition = "";
+
+            expr.IsSyntaxError.Should().BeFalse();
+            expr.Error.Should().BeNull();
+            expr.Value.Should().Be(double.NaN);
+
+            expr.Definition = "1 +";
+
+            expr.IsSyntaxError.Should().BeTrue();
+
+            expr.Definition = "2 + 3";
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.IsSyntaxError.Should().BeFalse();
+            expr.Error.Should().BeNull();
+            expr.Value.Should().Be(5);
+        }
     }
 }

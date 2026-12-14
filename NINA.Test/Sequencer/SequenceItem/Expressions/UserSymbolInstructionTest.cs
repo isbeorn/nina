@@ -310,6 +310,75 @@ namespace NINA.Test.Sequencer.SequenceItem.Expressions {
             variable.Expr.Definition.Should().Be("'Ha'");
         }
 
+        [TestCase(@"'TEST\nTest'", "TEST\nTest", @"'TEST\nTest'")]
+        [TestCase(@"'line1\r\nline2\tend'", "line1\r\nline2\tend", @"'line1\r\nline2\tend'")]
+        [TestCase(@"'it\'s'", "it's", @"'it\'s'")]
+        [TestCase(@"'C:\\'", @"C:\", @"'C:\\'")]
+        [TestCase(@"'a\\nb'", @"a\nb", @"'a\\nb'")]
+        [TestCase(@"'a\bb\fc\u0000d\u001Be\u2028f'", "a\bb\fc\0d\u001Be\u2028f", @"'a\bb\fc\u0000d\u001Be\u2028f'")]
+        [TestCase(@"''", "", @"''")]
+        [TestCase(@"'   '", "   ", @"'   '")]
+        [TestCase(@"'a.b\n\'c.d\\'", "a.b\n'c.d\\", @"'a.b\n\'c.d\\'")]
+        public async Task ResetVariable_Execute_EscapesSpecialCharactersInStringRoundTrip(
+            string newDefinition,
+            string expectedStringValue,
+            string expectedQuotedDefinition) {
+            SequenceRootContainer root = CreateRoot();
+            GlobalVariable variable = new GlobalVariable {
+                SymbolBroker = symbolBrokerMock.Object,
+                Expr = CreateExpression("", null),
+                OriginalExpr = CreateExpression("'TEST'", null)
+            };
+            root.Add(variable);
+            variable.Identifier = "MsgTXT";
+
+            await variable.Execute(default, CancellationToken.None);
+            variable.Expr.StringValue.Should().Be("TEST");
+            variable.Expr.Value.Should().Be(double.NegativeInfinity);
+
+            ResetVariable sut = CreateResetVariable("MsgTXT", newDefinition, root);
+
+            sut.Validate().Should().BeTrue();
+            await sut.Execute(default, CancellationToken.None);
+
+            variable.Expr.Definition.Should().Be(expectedQuotedDefinition);
+            variable.Expr.Error.Should().BeNull();
+            variable.Expr.StringValue.Should().Be(expectedStringValue);
+            variable.Expr.Value.Should().Be(double.NegativeInfinity);
+            variable.Expr.HasEvaluatedResult.Should().BeTrue();
+
+            variable.Expr.Evaluate();
+
+            variable.Expr.Error.Should().BeNull();
+            variable.Expr.StringValue.Should().Be(expectedStringValue);
+            variable.Expr.Value.Should().Be(double.NegativeInfinity);
+            variable.Expr.HasEvaluatedResult.Should().BeTrue();
+        }
+
+        [Test]
+        public async Task ResetVariable_Execute_ChainedStringConcatWithEscapes_RoundTripsCleanly() {
+            SequenceRootContainer root = CreateRoot();
+            GlobalVariable variable = new GlobalVariable {
+                SymbolBroker = symbolBrokerMock.Object,
+                Expr = CreateExpression("", null),
+                OriginalExpr = CreateExpression(@"'Line 1\nIt\'s C:\\'", null)
+            };
+            root.Add(variable);
+            variable.Identifier = "MsgTXT";
+
+            await variable.Execute(default, CancellationToken.None);
+
+            ResetVariable appendStep = CreateResetVariable("MsgTXT", @"MsgTXT + '\r\n\tLine 2'", root);
+
+            appendStep.Validate().Should().BeTrue();
+            await appendStep.Execute(default, CancellationToken.None);
+
+            variable.Expr.Error.Should().BeNull();
+            variable.Expr.Definition.Should().Be(@"'Line 1\nIt\'s C:\\\r\n\tLine 2'");
+            variable.Expr.StringValue.Should().Be("Line 1\nIt's C:\\\r\n\tLine 2");
+            variable.Expr.HasEvaluatedResult.Should().BeTrue();
+        }
+
         [Test]
         public async Task ResetVariable_Execute_DoesNotOverwriteTargetWhenExpressionProducesNoResult() {
             SequenceRootContainer root = CreateRoot();
