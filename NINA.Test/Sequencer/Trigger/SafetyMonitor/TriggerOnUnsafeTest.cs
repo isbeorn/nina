@@ -155,6 +155,92 @@ namespace NINA.Test.Sequencer.Trigger.SafetyMonitor {
         }
 
         /// <summary>
+        /// Verifies a connection seen earlier in the sequence still counts when the trigger's instruction set is entered again.
+        /// </summary>
+        [Test]
+        public void ShouldTrigger_DisconnectedWhenInstructionSetIsEnteredAgain_ReturnsTrue() {
+            safetyMonitorInfo.Connected = true;
+            safetyMonitorInfo.IsSafe = true;
+            sut.Initialize();
+            sut.SequenceBlockInitialize();
+            sut.SequenceBlockTeardown();
+
+            safetyMonitorInfo.Connected = false;
+            sut.SequenceBlockInitialize();
+
+            sut.ShouldTrigger(null, null).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Verifies a connection seen during a previous sequence run does not count once a new run starts.
+        /// </summary>
+        [Test]
+        public void ShouldTrigger_DisconnectedAfterSequenceRestart_ReturnsFalse() {
+            safetyMonitorInfo.Connected = true;
+            safetyMonitorInfo.IsSafe = true;
+            sut.Initialize();
+            sut.SequenceBlockInitialize();
+            sut.SequenceBlockTeardown();
+            sut.Teardown();
+
+            safetyMonitorInfo.Connected = false;
+            sut.Initialize();
+            sut.SequenceBlockInitialize();
+
+            sut.ShouldTrigger(null, null).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Verifies a connection made while the trigger's instruction set is inactive still arms the trigger for the run.
+        /// </summary>
+        [Test]
+        public void ShouldTrigger_ConnectedWhileInstructionSetIsInactive_ReturnsTrueAfterDisconnect() {
+            safetyMonitorInfo.Connected = false;
+            safetyMonitorInfo.IsSafe = true;
+            sut.Initialize();
+
+            safetyMonitorInfo.Connected = true;
+            safetyMonitorMediatorMock.Raise(x => x.Connected += null, safetyMonitorMediatorMock.Object, EventArgs.Empty);
+            safetyMonitorInfo.Connected = false;
+            sut.SequenceBlockInitialize();
+
+            sut.ShouldTrigger(null, null).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Verifies the sequence-lifetime connection subscription is registered once and released at sequence end.
+        /// </summary>
+        [Test]
+        public void Initialize_RepeatedAndTornDown_RegistersOneConnectedHandlerAndReleasesIt() {
+            List<Delegate> handlers = TrackConnectedHandlers();
+
+            sut.Initialize();
+            sut.Initialize();
+            handlers.Should().HaveCount(1);
+
+            sut.Teardown();
+            handlers.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Verifies the sequence-lifetime connection subscription is released when the trigger leaves the sequence.
+        /// </summary>
+        [Test]
+        public void Initialize_ThenRemovedFromSequence_ReleasesConnectedHandler() {
+            List<Delegate> handlers = TrackConnectedHandlers();
+            SequenceRootContainer root = new SequenceRootContainer();
+            SequentialContainer parent = new SequentialContainer();
+            parent.Add(sut);
+            root.Add(parent);
+
+            sut.Initialize();
+            handlers.Should().HaveCount(1);
+
+            parent.Detach();
+            handlers.Should().BeEmpty();
+        }
+
+        /// <summary>
         /// Verifies the disconnected event does not interrupt running work before the monitor has connected once.
         /// </summary>
         [Test]
@@ -419,6 +505,19 @@ namespace NINA.Test.Sequencer.Trigger.SafetyMonitor {
             sut.AttachNewParent(root);
 
             return runningItemMock;
+        }
+
+        /// <summary>
+        /// Records the safety monitor connected handlers currently registered by the trigger.
+        /// </summary>
+        private List<Delegate> TrackConnectedHandlers() {
+            List<Delegate> handlers = new List<Delegate>();
+            safetyMonitorMediatorMock.SetupAdd(x => x.Connected += It.IsAny<Func<object, EventArgs, Task>>())
+                .Callback<Func<object, EventArgs, Task>>(handler => handlers.Add(handler));
+            safetyMonitorMediatorMock.SetupRemove(x => x.Connected -= It.IsAny<Func<object, EventArgs, Task>>())
+                .Callback<Func<object, EventArgs, Task>>(handler => handlers.Remove(handler));
+
+            return handlers;
         }
 
         /// <summary>
