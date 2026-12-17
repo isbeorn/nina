@@ -394,9 +394,19 @@ jobs:
     
     - name: Push to nightly release channel
       run: |
-        curl -T ./artifact/versioninfo.json \
+        curl --ssl-reqd \
+          --ftp-pasv \
+          --ftp-skip-pasv-ip \
+          --connect-timeout 30 \
+          --max-time 180 \
+          --retry 2 \
+          --retry-delay 10 \
+          --retry-all-errors \
+          --show-error \
+          --silent \
+          -T ./artifact/versioninfo.json \
           --user "$FTP_USER:$FTP_PW" \
-          ftp://$FTP_HOST/versioninfo.json
+          "ftp://$FTP_HOST/versioninfo.json"
       env:
         FTP_USER: ${{ secrets.FTP_USER }}
         FTP_PW: ${{ secrets.FTP_PW }}
@@ -419,9 +429,19 @@ jobs:
   
     - name: Push to beta release channel
       run: |
-        curl -T ./artifact/versioninfo.json \
+        curl --ssl-reqd \
+          --ftp-pasv \
+          --ftp-skip-pasv-ip \
+          --connect-timeout 30 \
+          --max-time 180 \
+          --retry 2 \
+          --retry-delay 10 \
+          --retry-all-errors \
+          --show-error \
+          --silent \
+          -T ./artifact/versioninfo.json \
           --user "$FTP_USER:$FTP_PW" \
-          ftp://$FTP_HOST/versioninfo.json
+          "ftp://$FTP_HOST/versioninfo.json"
       env:
         FTP_USER: ${{ secrets.FTP_USER }}
         FTP_PW: ${{ secrets.FTP_PW }}
@@ -443,9 +463,19 @@ jobs:
         path: ./artifact    
     - name: Push to full release channel
       run: |
-        curl -T ./artifact/versioninfo.json \
+        curl --ssl-reqd \
+          --ftp-pasv \
+          --ftp-skip-pasv-ip \
+          --connect-timeout 30 \
+          --max-time 180 \
+          --retry 2 \
+          --retry-delay 10 \
+          --retry-all-errors \
+          --show-error \
+          --silent \
+          -T ./artifact/versioninfo.json \
           --user "$FTP_USER:$FTP_PW" \
-          ftp://$FTP_HOST/versioninfo.json
+          "ftp://$FTP_HOST/versioninfo.json"
       env:
         FTP_USER: ${{ secrets.FTP_USER }}
         FTP_PW: ${{ secrets.FTP_PW }}
