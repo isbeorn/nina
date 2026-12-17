@@ -14,18 +14,26 @@
 
 using FluentAssertions;
 using Moq;
+using Newtonsoft.Json.Linq;
 using NINA.Core.Enum;
 using NINA.Core.Model;
 using NINA.Core.Utility;
 using NINA.Equipment.Equipment.MySafetyMonitor;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Equipment.Interfaces.ViewModel;
+using NINA.Profile.Interfaces;
+using NINA.Sequencer;
+using NINA.Sequencer.Conditions;
 using NINA.Sequencer.Container;
 using NINA.Sequencer.SequenceItem;
+using NINA.Sequencer.Serialization;
 using NINA.Sequencer.Trigger;
 using NINA.Sequencer.Trigger.SafetyMonitor;
+using NINA.Sequencer.Utility.DateTimeProvider;
 using NUnit.Framework;
 using System;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
@@ -310,6 +318,61 @@ namespace NINA.Test.Sequencer.Trigger.SafetyMonitor {
         }
 
         /// <summary>
+        /// Verifies a serialized runner that aliases an instruction set, as written by the Sequencer+ 4.0.0.1
+        /// When Becomes Unsafe conversion, is replaced on load so the instruction set keeps its instructions.
+        /// </summary>
+        [TestCase(nameof(TriggerOnUnsafe.BeforeWaitForSafe), false)]
+        [TestCase(nameof(TriggerOnUnsafe.BeforeWaitForSafe), true)]
+        [TestCase(nameof(TriggerOnUnsafe.AfterWaitForSafe), false)]
+        [TestCase(nameof(TriggerOnUnsafe.AfterWaitForSafe), true)]
+        public void Deserialize_TriggerRunnerAliasesInstructionSet_UsesSeparateRunner(string aliasedSet, bool loadFromFile) {
+            SequenceJsonConverter converter = CreateConverter();
+
+            TriggerOnUnsafe loaded = FindTrigger(Load(converter, SerializeWithAliasedRunner(converter, aliasedSet), loadFromFile));
+
+            loaded.TriggerRunner.Should().NotBeNull();
+            loaded.TriggerRunner.Should().NotBeSameAs(loaded.BeforeWaitForSafe);
+            loaded.TriggerRunner.Should().NotBeSameAs(loaded.AfterWaitForSafe);
+            loaded.BeforeWaitForSafe.Items.Should().ContainSingle().Which.Should().BeOfType<CountingInstruction>();
+            loaded.AfterWaitForSafe.Items.Should().ContainSingle().Which.Should().BeOfType<CountingInstruction>();
+        }
+
+        /// <summary>
+        /// Verifies a trigger loaded with an aliased runner executes its instruction sets once instead of
+        /// adding an instruction set to itself and overflowing the stack.
+        /// </summary>
+        [Test]
+        public async Task Execute_AfterLoadingAliasedTriggerRunner_RunsInstructionSets() {
+            safetyMonitorInfo.Connected = true;
+            safetyMonitorInfo.IsSafe = true;
+            SequenceJsonConverter converter = CreateConverter();
+            ISequenceContainer root = converter.Deserialize(SerializeWithAliasedRunner(converter, nameof(TriggerOnUnsafe.BeforeWaitForSafe)));
+            TriggerOnUnsafe loaded = FindTrigger(root);
+
+            await loaded.Execute(loaded.Parent, Mock.Of<IProgress<ApplicationStatus>>(), CancellationToken.None);
+
+            loaded.BeforeWaitForSafe.Items.Should().ContainSingle().Which.As<CountingInstruction>().ExecuteCount.Should().Be(1);
+            loaded.AfterWaitForSafe.Items.Should().ContainSingle().Which.As<CountingInstruction>().ExecuteCount.Should().Be(1);
+            loaded.TriggerRunner.GetItemsSnapshot().Should().Equal(loaded.BeforeWaitForSafe, loaded.WaitUntilSafe, loaded.AfterWaitForSafe);
+        }
+
+        /// <summary>
+        /// Verifies saving a repaired trigger no longer writes the runner as a reference to an instruction set.
+        /// </summary>
+        [Test]
+        public void Serialize_AfterLoadingAliasedTriggerRunner_WritesSeparateRunner() {
+            SequenceJsonConverter converter = CreateConverter();
+            ISequenceContainer root = converter.Deserialize(SerializeWithAliasedRunner(converter, nameof(TriggerOnUnsafe.BeforeWaitForSafe)));
+
+            JObject triggerJson = FindTriggerJson(JObject.Parse(converter.Serialize(root)));
+
+            JToken runnerJson = triggerJson[nameof(SequenceTrigger.TriggerRunner)]!;
+
+            runnerJson["$ref"].Should().BeNull();
+            runnerJson["$id"].Should().NotBeNull();
+        }
+
+        /// <summary>
         /// Verifies validation remains non-blocking when the monitor is disconnected.
         /// </summary>
         [Test]
@@ -356,6 +419,78 @@ namespace NINA.Test.Sequencer.Trigger.SafetyMonitor {
             sut.AttachNewParent(root);
 
             return runningItemMock;
+        }
+
+        /// <summary>
+        /// Creates a sequence converter that knows the entities used by the serialization tests.
+        /// </summary>
+        private SequenceJsonConverter CreateConverter() {
+            Mock<IProfileService> profileServiceMock = new Mock<IProfileService>();
+            profileServiceMock.SetupGet(x => x.ActiveProfile).Returns(new NINA.Profile.Profile());
+
+            SequencerFactory factory = new SequencerFactory(
+                profileServiceMock.Object,
+                new List<ISequenceItem> { new CountingInstruction { Name = "Counting" } },
+                new List<ISequenceCondition>(),
+                new List<ISequenceTrigger> { sut },
+                new List<ISequenceContainer> { new SequenceRootContainer { Name = "Root" }, new SequentialContainer { Name = "Sequential" } },
+                new List<IDateTimeProvider>(),
+                new List<ISequenceEntityUpgrader>());
+
+            return new SequenceJsonConverter(factory);
+        }
+
+        /// <summary>
+        /// Serializes a sequence with one unsafe trigger and rewrites its runner as a reference to an instruction set,
+        /// matching the shape the Sequencer+ 4.0.0.1 When Becomes Unsafe conversion writes.
+        /// </summary>
+        private string SerializeWithAliasedRunner(SequenceJsonConverter converter, string aliasedSet) {
+            SequenceRootContainer root = new SequenceRootContainer();
+            SequentialContainer set = new SequentialContainer();
+            TriggerOnUnsafe trigger = (TriggerOnUnsafe)sut.Clone();
+
+            trigger.BeforeWaitForSafe.Add(new CountingInstruction { Name = "Counting" });
+            trigger.AfterWaitForSafe.Add(new CountingInstruction { Name = "Counting" });
+            set.Add(trigger);
+            root.Add(set);
+
+            JObject json = JObject.Parse(converter.Serialize(root));
+            JObject triggerJson = FindTriggerJson(json);
+            triggerJson[nameof(SequenceTrigger.TriggerRunner)] = new JObject {
+                ["$ref"] = triggerJson[aliasedSet]!["$id"]!.DeepClone()
+            };
+
+            return json.ToString();
+        }
+
+        /// <summary>
+        /// Loads sequence JSON from a string or from an isolated temporary file.
+        /// </summary>
+        private static ISequenceContainer Load(SequenceJsonConverter converter, string json, bool loadFromFile) {
+            if (!loadFromFile) {
+                return converter.Deserialize(json);
+            }
+
+            string path = Path.Combine(Path.GetTempPath(), $"TriggerOnUnsafeTest-{Guid.NewGuid():N}.json");
+            try {
+                File.WriteAllText(path, json);
+                return converter.DeserializeFromFile(path);
+            } finally {
+                File.Delete(path);
+            }
+        }
+
+        private static TriggerOnUnsafe FindTrigger(ISequenceContainer root) {
+            ISequenceContainer set = (ISequenceContainer)root.Items.Single();
+            return (TriggerOnUnsafe)((ITriggerable)set).GetTriggersSnapshot().Single();
+        }
+
+        private static JObject FindTriggerJson(JObject json) {
+            string typePrefix = typeof(TriggerOnUnsafe).FullName + ",";
+
+            return json.Descendants()
+                .OfType<JObject>()
+                .Single(x => ((string?)x["$type"])?.StartsWith(typePrefix, StringComparison.Ordinal) == true);
         }
 
         /// <summary>
