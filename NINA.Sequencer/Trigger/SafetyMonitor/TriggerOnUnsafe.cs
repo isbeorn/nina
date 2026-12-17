@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.ComponentModel.Composition;
+using System.Runtime.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -62,6 +63,15 @@ namespace NINA.Sequencer.Trigger.SafetyMonitor {
             IsExpanded = cloneMe.IsExpanded;
         }
 
+        [OnDeserialized]
+        public void OnDeserialized(StreamingContext context) {
+            // Converted legacy triggers can store the runner as a reference to an instruction set.
+            // Execute adds the instruction sets to the runner, so a shared container would contain itself.
+            if (ReferenceEquals(TriggerRunner, BeforeWaitForSafe) || ReferenceEquals(TriggerRunner, AfterWaitForSafe)) {
+                Logger.Warning("Trigger On Unsafe was saved with its runner pointing at an instruction set. Using a separate runner.");
+                TriggerRunner = new SequentialContainer();
+            }
+        }
 
         public bool Validate() {
             List<string> i = new List<string>();
