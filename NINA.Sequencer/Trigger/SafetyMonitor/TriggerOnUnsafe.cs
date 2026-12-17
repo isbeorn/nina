@@ -325,6 +325,7 @@ namespace NINA.Sequencer.Trigger.SafetyMonitor {
 
             if (!ItemUtility.IsInRootContainer(Parent)) {
                 SequenceBlockTeardown();
+                ReleaseArming();
             } else if (Parent.Status == SequenceEntityStatus.RUNNING) {
                 SequenceBlockInitialize();
             }
@@ -336,13 +337,45 @@ namespace NINA.Sequencer.Trigger.SafetyMonitor {
             AfterWaitForSafe.AttachNewParent(instructionSetParent);
         }
 
+        public override void Initialize() {
+            // A disconnect only counts as unsafe once the monitor was connected during the current sequence run.
+            // Arming listens for the whole run, so connections outside this trigger's instruction set count too.
+            ReleaseArming();
+
+            lock (triggerLock) {
+                hasSeenConnected = safetyMonitorMediator.GetInfo().Connected;
+            }
+
+            safetyMonitorMediator.Connected += SafetyMonitorMediator_Armed;
+        }
+
+        public override void Teardown() {
+            ReleaseArming();
+        }
+
+        private void ReleaseArming() {
+            safetyMonitorMediator.Connected -= SafetyMonitorMediator_Armed;
+
+            lock (triggerLock) {
+                hasSeenConnected = false;
+            }
+        }
+
+        private Task SafetyMonitorMediator_Armed(object sender, EventArgs e) {
+            lock (triggerLock) {
+                hasSeenConnected = true;
+            }
+
+            return Task.CompletedTask;
+        }
+
         public override void SequenceBlockInitialize() {
             SequenceBlockTeardown();
 
             lock (triggerLock) {
                 shouldTrigger = false;
                 triggerIsRunning = false;
-                hasSeenConnected = safetyMonitorMediator.GetInfo().Connected;
+                hasSeenConnected |= safetyMonitorMediator.GetInfo().Connected;
             }
 
             safetyMonitorMediator.Connected += SafetyMonitorMediator_Connected;
@@ -360,7 +393,6 @@ namespace NINA.Sequencer.Trigger.SafetyMonitor {
             lock (triggerLock) {
                 shouldTrigger = false;
                 triggerIsRunning = false;
-                hasSeenConnected = false;
             }
         }
 
