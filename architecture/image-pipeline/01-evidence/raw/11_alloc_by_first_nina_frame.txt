@@ -1,0 +1,409 @@
+Sampled allocated bytes attributed to the innermost NINA/Accord frame
+    4053,5 MB      732 ev  Accord.Imaging!Accord.Imaging.BlobCounter.BuildObjectsMap(class Accord.Imaging.UnmanagedImage)
+        type     4053,5 MB  System.Int32[] [Large]
+        via      4053,5 MB  Accord.Imaging!Accord.Imaging.BlobCounter.BuildObjectsMap(class Accord.Imaging.UnmanagedImage)
+    3373,6 MB      488 ev  Accord.Imaging!Accord.Imaging.Filters.CannyEdgeDetector.ProcessFilter(class Accord.Imaging.UnmanagedImage,class Accord.Imaging.UnmanagedImage,value class System.Drawing.Rectangle)
+        type     2700,2 MB  System.Single[,] [Large]
+        type      673,4 MB  System.Byte[] [Large]
+        via      2700,2 MB  System.Private.CoreLib.il!System.Array.CreateInstanceMDArray(int,unsigned int32,void*)
+        via       673,4 MB  Accord.Imaging!Accord.Imaging.Filters.CannyEdgeDetector.ProcessFilter(class Accord.Imaging.UnmanagedImage,class Accord.Imaging.UnmanagedImage,value class System.Drawing.Rectangle)
+    1601,1 MB    15179 ev  NINA.Image!NINA.Image.ImageAnalysis.StarDetection.IdentifyStars(class NINA.Image.ImageAnalysis.StarDetectionParams,class State,class Accord.Imaging.BlobCounter,class System.Drawing.Bitmap,class NINA.Image.ImageAnalysis.StarDetectionResult,value class System.Threading.CancellationToken,int32&)
+        type      591,0 MB  System.Double[] [Small]
+        type      534,8 MB  PixelData [Small]
+        type      467,0 MB  PixelData[] [Small]
+        type        7,4 MB  System.UInt16[] [Small]
+        via       591,0 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.Double].AddWithResize(!0)
+        via       535,7 MB  NINA.Image!NINA.Image.ImageAnalysis.StarDetection.IdentifyStars(class NINA.Image.ImageAnalysis.StarDetectionParams,class State,class Accord.Imaging.BlobCounter,class System.Drawing.Bitmap,class NINA.Image.ImageAnalysis.StarDetectionResult,value class System.Threading.CancellationToken,int32&)
+        via       467,0 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.__Canon].AddWithResize(!0)
+     803,3 MB     7569 ev  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.Calculate(class System.Collections.Generic.List`1<class PixelData>)
+        type      668,0 MB  System.Double[] [Small]
+        type      122,8 MB  RadialSample [Small]
+        type       10,2 MB  RadialSample[] [Small]
+        type        2,3 MB  System.Collections.Generic.List`1[NINA.Image.ImageAnalysis.StarDetection+RadialSample] [Small]
+        via       793,1 MB  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.Calculate(class System.Collections.Generic.List`1<class PixelData>)
+        via        10,2 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.__Canon].AddWithResize(!0)
+     743,1 MB     6901 ev  NINA.Image!NINA.Image.ImageAnalysis.StarDetection.EstimateBackground(class System.Collections.Generic.List`1<float64>)
+        type      732,1 MB  System.Double[] [Small]
+        type       11,0 MB  System.Collections.Generic.List`1[System.Double] [Small]
+        via       743,1 MB  NINA.Image!NINA.Image.ImageAnalysis.StarDetection.EstimateBackground(class System.Collections.Generic.List`1<float64>)
+     608,4 MB     5927 ev  NINA!NINA.App.Main()
+        type       62,4 MB  System.Windows.Threading.DispatcherOperationCallback [Small]
+        type       62,3 MB  EventKey [Small]
+        type       34,1 MB  EventKey[] [Small]
+        type       31,0 MB  <>c__DisplayClass11_0 [Small]
+        via        92,6 MB  WindowsBase.il!MS.Internal.WeakEventTable.Purge(bool)
+        via        62,3 MB  PresentationCore.il!MS.Internal.Automation.ElementUtil.Invoke(class System.Windows.Automation.Peers.AutomationPeer,class System.Windows.Threading.DispatcherOperationCallback,class System.Object)
+        via        25,6 MB  PresentationCore.il!MS.Internal.Automation.ElementProxy.get_HostRawElementProvider()
+     591,2 MB     5386 ev  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateCentroid(value class System.ReadOnlySpan`1<float64>,value class System.ReadOnlySpan`1<float64>,value class System.ReadOnlySpan`1<float64>,value class Accord.Point,float64,bool)
+        type      591,2 MB  System.Double[] [Small]
+        via       591,2 MB  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateCentroid(value class System.ReadOnlySpan`1<float64>,value class System.ReadOnlySpan`1<float64>,value class System.ReadOnlySpan`1<float64>,value class Accord.Point,float64,bool)
+     107,3 MB     1085 ev  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateHalfFluxRadius(class System.Collections.Generic.List`1<class RadialSample>,float64)
+        type       67,6 MB  RadialSample[] [Small]
+        type       29,8 MB  System.Double[] [Small]
+        type        6,2 MB  System.Int32[] [Small]
+        type        2,7 MB  OrderedIterator`2[NINA.Image.ImageAnalysis.StarDetection+RadialSample,System.Double] [Small]
+        via        77,5 MB  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateHalfFluxRadius(class System.Collections.Generic.List`1<class RadialSample>,float64)
+        via        29,8 MB  System.Linq.il!System.Linq.Enumerable+EnumerableSorter`2[System.__Canon,System.Double].ComputeKeys(!0[],int32)
+     103,8 MB      807 ev  ninaAPI!ninaAPI.WebService.V3.Application.Image.ImageWatcher.CacheThumbnail(class NINA.WPF.Base.Interfaces.Mediator.ImageSavedEventArgs)
+        type      103,8 MB  System.Byte[] [Small]
+        via       103,8 MB  !?
+      66,4 MB      653 ev  ninaAPI!ninaAPI.Utility.ReflectionHelper.CopyProperties(class System.Object,class System.Object)
+        type       11,8 MB  System.Byte[] [Small]
+        type        5,6 MB  System.Reflection.Emit.DynamicILGenerator [Small]
+        type        5,3 MB  System.String [Small]
+        type        3,6 MB  System.Reflection.Emit.DynamicMethod [Small]
+        via        15,3 MB  System.Private.CoreLib.il!System.Reflection.InvokerEmitUtil.CreateInvokeDelegate_ObjSpanArgs(class System.Reflection.MethodBase,bool)
+        via        10,8 MB  System.Private.CoreLib.il!System.Reflection.InvokerEmitUtil.CreateInvokeDelegate_RefArgs(class System.Reflection.MethodBase,bool)
+        via         5,2 MB  System.Private.CoreLib.il!System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].PopulateProperties(value class Filter)
+      30,5 MB      244 ev  NINA.Image!NINA.Image.ImageAnalysis.ImageUtility.GetStretchMap(class NINA.Image.Interfaces.IImageStatistics,float64,float64)
+        type       30,5 MB  System.UInt16[] [Large]
+        via        30,5 MB  NINA.Image!NINA.Image.ImageAnalysis.ImageUtility.GetStretchMap(class NINA.Image.Interfaces.IImageStatistics,float64,float64)
+      30,4 MB      244 ev  ninaAPI!ninaAPI.WebService.V2.ImageWatcher.CacheThumbnail(class NINA.WPF.Base.Interfaces.Mediator.ImageSavedEventArgs)
+        type       29,3 MB  System.Byte[] [Small]
+        type        0,2 MB  System.Windows.Media.Imaging.BitmapFrameEncode [Small]
+        type        0,2 MB  System.String [Small]
+        type        0,2 MB  System.Windows.Media.SafeMILHandle[] [Small]
+        via        29,3 MB  !?
+        via         0,2 MB  PresentationCore.il!System.Windows.Media.Imaging.BitmapFrame.Create(class System.Windows.Media.Imaging.BitmapSource)
+        via         0,2 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.__Canon].AddWithResize(!0)
+      27,2 MB      273 ev  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateEccentricity(class System.Collections.Generic.List`1<class RadialSample>,value class Accord.Point)
+        type       27,2 MB  System.Double[] [Small]
+        via        27,2 MB  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateEccentricity(class System.Collections.Generic.List`1<class RadialSample>,value class Accord.Point)
+      26,5 MB      261 ev  (no NINA frame)
+        type        3,2 MB  System.GCMemoryInfoData [Small]
+        type        2,9 MB  DestroyScout [Small]
+        type        2,2 MB  MS.Internal.PresentationCore.GCNotificationToken [Small]
+        type        2,0 MB  System.Xaml.GCNotificationToken [Small]
+        via         3,0 MB  System.Private.CoreLib.il!System.Buffers.Utilities.GetMemoryPressure()
+        via         2,9 MB  System.Private.CoreLib.il!System.Reflection.Emit.DynamicResolver.Finalize()
+        via         2,2 MB  PresentationCore.il!MS.Internal.PresentationCore.SafeSecurityHelper.CleanupCollectedAssemblies(class System.Object)
+      22,0 MB      216 ev  NINA.Image!NINA.Image.ImageData.RenderedImage+<DetectStars>d__21.MoveNext()
+        type       12,5 MB  EventKey [Small]
+        type        8,4 MB  AutoReaderRelease [Small]
+        type        0,5 MB  NonPumpingSynchronizationContext [Small]
+        type        0,2 MB  MS.Internal.Data.DataBindOperation [Small]
+        via        21,5 MB  WindowsBase.il!System.ComponentModel.PropertyChangedEventManager.OnPropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        via         0,3 MB  WindowsBase.il!System.Windows.WeakEventManager+ListenerList`1[System.__Canon].DeliverEvent(class System.Object,class System.EventArgs,class System.Type)
+        via         0,2 MB  NINA.Image!NINA.Image.ImageData.RenderedImage+<DetectStars>d__21.MoveNext()
+      14,4 MB      142 ev  NINA.Image!NINA.Image.FileFormat.FITS.FITSHeader.Write(class System.IO.Stream)
+        type       11,8 MB  System.String [Small]
+        type        2,6 MB  System.Byte[] [Small]
+        via        14,3 MB  NINA.Image!NINA.Image.FileFormat.FITS.FITSHeader.Write(class System.IO.Stream)
+        via         0,1 MB  System.Private.CoreLib.il!System.Text.Encoding.GetBytes(class System.String)
+      10,2 MB      100 ev  NINA.Image!NINA.Image.ImageData.AllImageStatistics.Child_PropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        type       10,2 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        via        10,2 MB  NINA.Image!NINA.Image.ImageData.AllImageStatistics.Child_PropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+      10,0 MB       98 ev  NINA!NINA.ViewModel.ImageStatisticsVM.Child_PropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        type       10,0 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        via        10,0 MB  NINA!NINA.ViewModel.ImageStatisticsVM.Child_PropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+       9,0 MB       89 ev  NINA!NINA.ViewModel.ApplicationStatusVM+<>c__DisplayClass11_0.<StatusUpdate>b__0()
+        type        1,0 MB  System.Windows.Dependent[] [Small]
+        type        0,7 MB  EventKey [Small]
+        type        0,6 MB  System.EventHandler`1[System.ComponentModel.PropertyChangedEventArgs] [Small]
+        type        0,5 MB  System.Windows.ModifiedValue [Small]
+        via         0,9 MB  PresentationFramework.il!System.Windows.StyleHelper.GetInstanceValue(class System.Windows.UncommonField`1<class System.Collections.Specialized.HybridDictionary[]>,class System.Windows.DependencyObject,class System.Windows.FrameworkElement,class System.Windows.FrameworkContentElement,int32,class System.Windows.DependencyProperty,int32,value class System.Windows.EffectiveValueEntry&)
+        via         0,9 MB  PresentationFramework.il!MS.Internal.Data.PropertyPathWorker.ReplaceItem(int32,class System.Object,class System.Object)
+        via         0,8 MB  WindowsBase.il!System.ComponentModel.PropertyChangedEventManager.RemoveHandler(class System.ComponentModel.INotifyPropertyChanged,class System.EventHandler`1<class System.ComponentModel.PropertyChangedEventArgs>,class System.String)
+       6,9 MB       68 ev  NINA.Equipment!NINA.Equipment.Utility.UsbDeviceWatcher.GetUsbDevices()
+        type        2,9 MB  System.String [Small]
+        type        1,2 MB  System.Char[] [Small]
+        type        1,1 MB  System.Management.IdentifierChangedEventHandler [Small]
+        type        0,5 MB  System.Management.PropertyData [Small]
+        via         2,4 MB  !?
+        via         1,2 MB  System.Management!System.Management.ManagementPath.GetWbemPath(class System.Management.IWbemPath)
+        via         0,7 MB  System.Management!System.Management.ManagementScope._Clone(class System.Management.ManagementScope,class System.Management.IdentifierChangedEventHandler)
+       5,6 MB       55 ev  NINA!NINA.ViewModel.ImageControlVM+<PrepareImage>d__151.MoveNext()
+        type        5,4 MB  NINA.Core.Model.ApplicationStatus [Small]
+        type        0,2 MB  TaskNode [Small]
+        via         5,4 MB  NINA!NINA.ViewModel.ImageControlVM+<PrepareImage>d__151.MoveNext()
+        via         0,2 MB  System.Private.CoreLib.il!System.Threading.SemaphoreSlim.CreateAndAddAsyncWaiter()
+       4,4 MB       43 ev  NINA.WPF.Base!NINA.WPF.Base.ViewModel.Equipment.Camera.CameraVM+<Capture>d__59.MoveNext()
+        type        1,2 MB  NINA.Core.Model.ApplicationStatus [Small]
+        type        0,6 MB  System.String [Small]
+        type        0,4 MB  System.Char[] [Small]
+        type        0,4 MB  CallbackNode [Small]
+        via         1,4 MB  NINA.WPF.Base!NINA.WPF.Base.ViewModel.Equipment.Camera.CameraVM+<Capture>d__59.MoveNext()
+        via         0,8 MB  System.Private.CoreLib.il!System.Threading.CancellationTokenSource.CreateLinkedTokenSource(value class System.Threading.CancellationToken)
+        via         0,4 MB  Serilog.Sinks.Console!Serilog.Sinks.SystemConsole.ConsoleSink.Emit(class Serilog.Events.LogEvent)
+       3,8 MB       37 ev  NINA.Core!NINA.Core.Model.ImagePatterns.GetImageFileString(class System.String,class System.String)
+        type        3,7 MB  System.String [Small]
+        type        0,1 MB  System.Char[] [Small]
+        via         3,7 MB  System.Private.CoreLib.il!System.String.ReplaceHelper(int32,class System.String,value class System.ReadOnlySpan`1<int32>)
+        via         0,1 MB  NINA.Core!NINA.Core.Model.ImagePatterns.GetImageFileString(class System.String,class System.String)
+       3,4 MB       33 ev  NINA!NINA.ViewModel.ThumbnailVM+<>c__DisplayClass7_0.<AddThumbnail>b__0()
+        type        1,6 MB  System.Windows.Media.Imaging.BitmapSourceSafeMILHandle [Small]
+        type        0,2 MB  DispatcherOperationCallbackParameter [Small]
+        type        0,2 MB  MS.Utility.SingleItemList`1[System.Windows.Dependent] [Small]
+        type        0,1 MB  System.Windows.Threading.DispatcherSynchronizationContext [Small]
+        via         1,5 MB  PresentationCore.il!System.Windows.Media.Imaging.BitmapSource.set_WicSourceHandle(class System.Windows.Media.Imaging.BitmapSourceSafeMILHandle)
+        via         0,2 MB  NINA!NINA.ViewModel.ThumbnailVM+<>c__DisplayClass7_0.<AddThumbnail>b__0()
+        via         0,2 MB  WindowsBase.il!MS.Win32.HwndSubclass.SubclassWndProc(int,int32,int,int)
+       3,2 MB       31 ev  NINA.Image!NINA.Image.FileFormat.FITS.FITSHeader.Add(class System.String,float64,class System.String)
+        type        1,8 MB  System.String [Small]
+        type        1,2 MB  Entry[System.String,NINA.Image.FileFormat.FITS.FITSHeaderCard][] [Small]
+        type        0,1 MB  NINA.Image.FileFormat.FITS.FITSHeaderCard [Small]
+        via         1,8 MB  System.Private.CoreLib.il!System.String.Ctor(value class System.ReadOnlySpan`1<wchar>)
+        via         1,2 MB  System.Private.CoreLib.il!System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].Resize(int32,bool)
+        via         0,1 MB  NINA.Image!NINA.Image.FileFormat.FITS.FITSHeader.Add(class System.String,float64,class System.String)
+       3,2 MB       31 ev  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.StarDetection.StarDetectionResultsVM.Statistics_PropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        type        1,7 MB  EventKey [Small]
+        type        0,7 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        type        0,7 MB  AutoReaderRelease [Small]
+        via         2,4 MB  WindowsBase.il!System.ComponentModel.PropertyChangedEventManager.OnPropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        via         0,7 MB  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.StarDetection.StarDetectionResultsVM.Statistics_PropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+       2,7 MB       27 ev  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateFwhm(class System.Collections.Generic.List`1<class RadialSample>)
+        type        1,9 MB  System.Double[] [Small]
+        type        0,4 MB  System.Int32[] [Small]
+        type        0,4 MB  Enumerator[NINA.Image.ImageAnalysis.StarDetection+RadialSample] [Small]
+        via         2,7 MB  NINA.Image!NINA.Image.ImageAnalysis.StarDetection+Star.CalculateFwhm(class System.Collections.Generic.List`1<class RadialSample>)
+       2,4 MB       24 ev  NINA.Sequencer!NINA.Sequencer.SequenceItem.SequenceItem+<>c__DisplayClass72_1+<<Run>b__0>d.MoveNext()
+        type        1,3 MB  DelayPromiseWithCancellation [Small]
+        type        1,1 MB  System.Threading.Tasks.TaskCanceledException [Small]
+        via         1,3 MB  NINA.Sequencer!NINA.Sequencer.SequenceItem.SequenceItem+<>c__DisplayClass72_1+<<Run>b__0>d.MoveNext()
+        via         1,1 MB  System.Private.CoreLib.il!System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification(class System.Threading.Tasks.Task,value class System.Threading.Tasks.ConfigureAwaitOptions)
+       2,3 MB       23 ev  Accord.Imaging!Accord.Imaging.Image.SetGrayscalePalette(class System.Drawing.Bitmap)
+        type        2,3 MB  System.Drawing.Color[] [Small]
+        via         2,3 MB  Accord.Imaging!Accord.Imaging.Image.SetGrayscalePalette(class System.Drawing.Bitmap)
+       2,2 MB       22 ev  NINA.WPF.Base!NINA.WPF.Base.Mediator.DeviceMediator`3[System.__Canon,System.__Canon,System.__Canon].Broadcast(!2)
+        type        1,5 MB  NINA.Equipment.Interfaces.Mediator.ICameraConsumer[] [Small]
+        type        0,4 MB  AutoReaderRelease [Small]
+        type        0,3 MB  EventKey [Small]
+        via         1,5 MB  NINA.WPF.Base!NINA.WPF.Base.Mediator.DeviceMediator`3[System.__Canon,System.__Canon,System.__Canon].Broadcast(!2)
+        via         0,7 MB  WindowsBase.il!System.ComponentModel.PropertyChangedEventManager.OnPropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+       2,2 MB       22 ev  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.UninitializeAllSymbols(class System.String,class System.String[])
+        type        0,7 MB  Enumerator[NINA.Sequencer.Logic.Symbol] [Small]
+        type        0,4 MB  NINA.Sequencer.Logic.SymbolChangedEventArgs [Small]
+        type        0,3 MB  NINA.Sequencer.Logic.SymbolChangedEventArgs[] [Small]
+        type        0,3 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        via         1,8 MB  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.UninitializeAllSymbols(class System.String,class System.String[])
+        via         0,3 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.__Canon].AddWithResize(!0)
+        via         0,1 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.__Canon].System.Collections.Generic.IEnumerable<T>.GetEnumerator()
+       2,0 MB       20 ev  ninaAPI!ninaAPI.WebService.V3.Application.Image.ImageWatcher+<ImageSaved>d__11.MoveNext()
+        type        2,0 MB  System.Uri [Small]
+        via         2,0 MB  ninaAPI!ninaAPI.WebService.V3.Application.Image.ImageWatcher+<ImageSaved>d__11.MoveNext()
+       2,0 MB       20 ev  NINA.Sequencer!NINA.Sequencer.SequenceItem.SequenceItem+<Run>d__72.MoveNext()
+        type        0,8 MB  System.Collections.Generic.Dictionary`2[System.String,Serilog.Events.LogEventPropertyValue] [Small]
+        type        0,6 MB  System.String [Small]
+        type        0,3 MB  Serilog.Events.LogEvent [Small]
+        type        0,1 MB  ContingentProperties [Small]
+        via         0,8 MB  Serilog!Serilog.Events.LogEvent..ctor(value class System.DateTimeOffset,value class Serilog.Events.LogEventLevel,class System.Exception,class Serilog.Events.MessageTemplate,value class Serilog.Events.EventProperty[],value class System.Diagnostics.ActivityTraceId,value class System.Diagnostics.ActivitySpanId)
+        via         0,6 MB  System.Private.CoreLib.il!System.String.Ctor(value class System.ReadOnlySpan`1<wchar>)
+        via         0,4 MB  NINA.Sequencer!NINA.Sequencer.SequenceItem.SequenceItem+<Run>d__72.MoveNext()
+       1,9 MB       19 ev  NINA!NINA.ViewModel.DockManagerVM.DeserializeAvalonDockLayout(class System.String)
+        type        0,3 MB  System.RuntimeMethodInfoStub [Small]
+        type        0,2 MB  System.Byte[] [Small]
+        type        0,2 MB  <Descendents>d__0 [Small]
+        type        0,1 MB  System.Collections.Generic.Dictionary`2[System.ValueTuple`2[System.Type,System.String],System.Collections.Generic.Queue`1[System.Reflection.Emit.LocalBuilder]] [Small]
+        via         0,3 MB  System.Private.CoreLib.il!System.Delegate.FindMethodHandle()
+        via         0,2 MB  AvalonDock!AvalonDock.Layout.Extensions.Descendents(class AvalonDock.Layout.ILayoutElement)
+        via         0,2 MB  System.Private.CoreLib.il!System.Reflection.InvokerEmitUtil.CreateInvokeDelegate_RefArgs(class System.Reflection.MethodBase,bool)
+       1,6 MB       16 ev  NINA.Image!NINA.Image.FileFormat.FITS.FITSHeaderCard.GetHeaderString()
+        type        1,6 MB  System.String [Small]
+        via         1,6 MB  NINA.Image!NINA.Image.FileFormat.FITS.FITSHeaderCard.GetHeaderString()
+       1,6 MB       16 ev  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.Utility.ApplicationDispatcher.PostSynchronizationContext(class System.Action)
+        type        0,6 MB  System.Windows.Threading.PriorityItem`1[System.Windows.Threading.DispatcherOperation] [Small]
+        type        0,3 MB  System.Threading.Tasks.Task`1[System.Object] [Small]
+        type        0,3 MB  System.Windows.Threading.DispatcherOperation [Small]
+        type        0,2 MB  MS.Internal.CulturePreservingExecutionContext [Small]
+        via         0,8 MB  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.Utility.ApplicationDispatcher.PostSynchronizationContext(class System.Action)
+        via         0,6 MB  WindowsBase.il!System.Windows.Threading.Dispatcher.InvokeAsyncImpl(class System.Windows.Threading.DispatcherOperation,value class System.Threading.CancellationToken)
+        via         0,2 MB  WindowsBase.il!MS.Internal.CulturePreservingExecutionContext.Capture()
+       1,5 MB       14 ev  NINA.Core!NINA.Core.MyMessageBox.MyMessageBox+<>c__DisplayClass30_0.<Show>b__0()
+        type        0,3 MB  EventKey [Small]
+        type        0,1 MB  EventKey[] [Small]
+        type        0,1 MB  System.Windows.Media.PathFigureCollection [Small]
+        type        0,1 MB  GridChildrenCollectionEnumeratorSimple [Small]
+        via         0,4 MB  WindowsBase.il!MS.Internal.WeakEventTable.Purge(bool)
+        via         0,1 MB  PresentationCore.il!System.Windows.Media.PathGeometry.GetTransformedFigureCollection(class System.Windows.Media.Transform)
+        via         0,1 MB  PresentationFramework.il!System.Windows.Controls.Grid.get_LogicalChildren()
+       1,2 MB       12 ev  NINA.WPF.Base!NINA.WPF.Base.ViewModel.DockableVM.set_IsVisible(bool)
+        type        0,2 MB  System.Windows.InheritablePropertyChangeInfo[] [Small]
+        type        0,2 MB  System.Int32 [Small]
+        type        0,2 MB  MS.Utility.SingleItemList`1[System.Windows.Dependent] [Small]
+        type        0,1 MB  System.Windows.DependencyProperty[] [Small]
+        via         0,3 MB  PresentationFramework.il!System.Windows.TreeChangeInfo.CreateParentInheritableProperties(class System.Windows.DependencyObject,class System.Windows.DependencyObject,bool)
+        via         0,2 MB  System.Private.CoreLib.il!dynamicClass.InvokeStub_ItemCollection.get_Count(class System.Object,class System.Object,int*)
+        via         0,2 MB  WindowsBase.il!System.Windows.DependencyObject.UpdateSourceDependentLists(class System.Windows.DependencyObject,class System.Windows.DependencyProperty,class System.Windows.DependencySource[],class System.Windows.Expression,bool)
+       1,2 MB       12 ev  NINA.Equipment!NINA.Equipment.Model.CaptureSequence..ctor()
+        type        1,2 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        via         1,2 MB  NINA.Equipment!NINA.Equipment.Model.CaptureSequence..ctor()
+       1,2 MB       12 ev  Accord.Imaging!Accord.Imaging.BlobCounterBase.GetBlobsEdgePoints(class Accord.Imaging.Blob)
+        type        1,1 MB  Accord.IntPoint[] [Small]
+        type        0,1 MB  System.Int32[] [Small]
+        via         1,1 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[Accord.IntPoint].AddWithResize(!0)
+        via         0,1 MB  Accord.Imaging!Accord.Imaging.BlobCounterBase.GetBlobsEdgePoints(class Accord.Imaging.Blob)
+       1,1 MB       11 ev  NINA.Core!NINA.Core.Model.ImagePatterns..ctor()
+        type        0,9 MB  Entry[System.String,NINA.Core.Model.ImagePattern][] [Small]
+        type        0,2 MB  NINA.Core.Model.ImagePattern [Small]
+        via         0,9 MB  System.Private.CoreLib.il!System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].Resize(int32,bool)
+        via         0,2 MB  NINA.Core!NINA.Core.Model.ImagePatterns..ctor()
+       1,0 MB       10 ev  NINA!NINA.View.AnchorableGuiderView.InitializeComponent()
+        type        0,1 MB  BamlProperty [Small]
+        type        0,1 MB  System.Windows.DependencySource [Small]
+        type        0,1 MB  System.Collections.Generic.List`1[OxyPlot.Legends.LegendBase] [Small]
+        type        0,1 MB  Enumerator[OxyPlot.Axes.Axis] [Small]
+        via         0,2 MB  OxyPlot!OxyPlot.ElementCollection`1[System.__Canon].GetEnumerator()
+        via         0,1 MB  PresentationFramework.il!System.Windows.Baml2006.Baml2006SchemaContext.AddProperty(int16,int16,class System.String)
+        via         0,1 MB  PresentationFramework.il!System.Windows.Data.BindingExpression.ChangeWorkerSources(class MS.Internal.Data.WeakDependencySource[],int32)
+       1,0 MB       10 ev  NINA.Sequencer!NINA.Sequencer.SequenceItem.Imaging.TakeExposure.Validate()
+        type        0,5 MB  EventKey [Small]
+        type        0,5 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        via         0,5 MB  WindowsBase.il!System.ComponentModel.PropertyChangedEventManager.OnPropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        via         0,5 MB  NINA.Sequencer!NINA.Sequencer.SequenceItem.Imaging.TakeExposure.Validate()
+       1,0 MB       10 ev  NINA!NINA.ViewModel.ImageSaveController+<DoWork>d__21.MoveNext()
+        type        0,5 MB  System.Char[] [Small]
+        type        0,2 MB  Serilog.Events.LogEvent [Small]
+        type        0,2 MB  System.SZGenericArrayEnumerator`1[Serilog.Parsing.MessageTemplateToken] [Small]
+        type        0,1 MB  Serilog.Events.ScalarValue [Small]
+        via         0,3 MB  System.Private.CoreLib.il!System.Text.StringBuilder.AppendWithExpansion(wchar&,int32)
+        via         0,2 MB  Serilog!Serilog.Core.Logger.Write(value class Serilog.Events.LogEventLevel,class System.Exception,class System.String,class System.Object[])
+        via         0,2 MB  Serilog.Sinks.Console!Serilog.Sinks.SystemConsole.ConsoleSink.Emit(class Serilog.Events.LogEvent)
+       0,9 MB        9 ev  NINA.Plugin.SequencerPlus!NINA.Plugin.SequencerPlus.EnvironmentSymbols.VisitTexts(class System.Collections.Generic.IEnumerable`1<class System.Object>,class System.Action`4<class System.String,bool,class NINA.Sequencer.ISequenceEntity,bool>)
+        type        0,3 MB  System.Int32 [Small]
+        type        0,2 MB  Entry[System.Object][] [Small]
+        type        0,2 MB  System.Int32[] [Small]
+        type        0,1 MB  System.Double [Small]
+        via         0,4 MB  NINA.Plugin.SequencerPlus!NINA.Plugin.SequencerPlus.EnvironmentSymbols.VisitTexts(class System.Collections.Generic.IEnumerable`1<class System.Object>,class System.Action`4<class System.String,bool,class NINA.Sequencer.ISequenceEntity,bool>)
+        via         0,1 MB  System.Private.CoreLib.il!dynamicClass.InvokeStub_FlatWizardFilterSettings.get_MaxAbsoluteFlatDeviceBrightness(class System.Object,class System.Object,int*)
+        via         0,1 MB  System.Private.CoreLib.il!dynamicClass.InvokeStub_TakeExposure.get_Offset(class System.Object,class System.Object,int*)
+       0,9 MB        9 ev  ninaAPI!ninaAPI.Utility.Log.NINALogMessageProcessor.processLogMessages(class System.Collections.Generic.List`1<class System.String>)
+        type        0,7 MB  System.String [Small]
+        type        0,2 MB  System.String[] [Small]
+        via         0,9 MB  System.Private.CoreLib.il!System.String.SplitInternal(value class System.ReadOnlySpan`1<wchar>,int32,value class System.StringSplitOptions)
+       0,8 MB        8 ev  NINA.Sequencer!NINA.Sequencer.SymbolController.ApplySymbols(class System.Collections.Generic.IReadOnlyList`1<class NINA.Sequencer.Logic.Symbol>)
+        type        0,2 MB  Enumerator[NINA.Sequencer.Logic.Symbol] [Small]
+        type        0,2 MB  Entry[System.ValueTuple`2[System.String,System.String],NINA.Sequencer.Logic.Symbol][] [Small]
+        type        0,1 MB  NINA.Sequencer.Logic.Symbol[] [Small]
+        type        0,1 MB  System.Linq.Grouping`2[System.ValueTuple`2[System.String,System.String],NINA.Sequencer.Logic.Symbol][] [Small]
+        via         0,5 MB  NINA.Sequencer!NINA.Sequencer.SymbolController.ApplySymbols(class System.Collections.Generic.IReadOnlyList`1<class NINA.Sequencer.Logic.Symbol>)
+        via         0,2 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.__Canon].System.Collections.Generic.IEnumerable<T>.GetEnumerator()
+        via         0,1 MB  System.Linq.il!System.Linq.Lookup`2[System.ValueTuple`2[System.__Canon,System.__Canon],System.__Canon].Resize()
+       0,8 MB        8 ev  NINA!NINA.ViewModel.ImageControlVM+<ProcessAndUpdateImage>d__152.MoveNext()
+        type        0,2 MB  System.Threading.Tasks.Task`1[System.Object] [Small]
+        type        0,2 MB  System.Windows.Threading.PriorityItem`1[System.Windows.Threading.DispatcherOperation] [Small]
+        type        0,1 MB  System.Action [Small]
+        type        0,1 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        via         0,3 MB  WindowsBase.il!System.Windows.WeakEventManager+ListenerList`1[System.__Canon].DeliverEvent(class System.Object,class System.EventArgs,class System.Type)
+        via         0,2 MB  WindowsBase.il!System.Windows.Threading.DispatcherOperationTaskSource`1[System.__Canon].Initialize(class System.Windows.Threading.DispatcherOperation)
+        via         0,2 MB  WindowsBase.il!System.Windows.Threading.Dispatcher.InvokeAsyncImpl(class System.Windows.Threading.DispatcherOperation,value class System.Threading.CancellationToken)
+       0,8 MB        8 ev  ninaAPI!ninaAPI.Utility.Log.NINALogWatcher+<>c__DisplayClass9_0.<Watch>b__0()
+        type        0,8 MB  System.String [Small]
+        via         0,7 MB  System.Private.CoreLib.il!System.String.Ctor(value class System.ReadOnlySpan`1<wchar>)
+        via         0,1 MB  System.Private.CoreLib.il!System.String.Concat(value class System.ReadOnlySpan`1<wchar>,value class System.ReadOnlySpan`1<wchar>)
+       0,8 MB        8 ev  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.TiltAdapterWizard.TiltAdapterWizardVM+<>c__DisplayClass180_0.<UpdateDeviceInfo>b__0()
+        type        0,4 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        type        0,2 MB  EventKey [Small]
+        type        0,2 MB  AutoReaderRelease [Small]
+        via         0,4 MB  WindowsBase.il!System.ComponentModel.PropertyChangedEventManager.OnPropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        via         0,4 MB  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.TiltAdapterWizard.TiltAdapterWizardVM+<>c__DisplayClass180_0.<UpdateDeviceInfo>b__0()
+       0,7 MB        7 ev  NINA.Profile!NINA.Profile.ProfileService+<>c__DisplayClass54_0.<ActivateInstanceWatcher>b__0()
+        type        0,7 MB  System.Threading.WaitHandle[] [Small]
+        via         0,7 MB  NINA.Profile!NINA.Profile.ProfileService+<>c__DisplayClass54_0.<ActivateInstanceWatcher>b__0()
+       0,7 MB        7 ev  NINA.Image!NINA.Image.ImageData.BaseImageData.SaveFits(class NINA.Image.FileFormat.FileSaveInfo)
+        type        0,7 MB  RuntimeTypeCache [Small]
+        via         0,7 MB  System.Private.CoreLib.il!System.RuntimeType.InitializeCache()
+       0,7 MB        7 ev  NINA.Image!NINA.Image.FileFormat.FITS.FITSHeader.Add(class System.String,int32,class System.String)
+        type        0,7 MB  System.Int32[] [Small]
+        via         0,7 MB  System.Private.CoreLib.il!System.Collections.Generic.Dictionary`2[System.__Canon,System.__Canon].Resize(int32,bool)
+       0,7 MB        7 ev  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.UpdateDeviceInfo(class NINA.Equipment.Equipment.MyCamera.CameraInfo)
+        type        0,6 MB  System.Collections.Generic.List`1[NINA.Sequencer.Logic.SymbolChangedEventArgs] [Small]
+        type        0,1 MB  System.Double [Small]
+        via         0,7 MB  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.UpdateDeviceInfo(class NINA.Equipment.Equipment.MyCamera.CameraInfo)
+       0,6 MB        6 ev  NINA.WPF.Base!NINA.WPF.Base.Mediator.ApplicationStatusMediator.StatusUpdate(class NINA.Core.Model.ApplicationStatus)
+        type        0,3 MB  System.Threading.Tasks.Task`1[System.Object] [Small]
+        type        0,2 MB  System.Action [Small]
+        type        0,1 MB  System.Windows.Threading.DispatcherOperation [Small]
+        via         0,6 MB  NINA.WPF.Base!NINA.WPF.Base.Mediator.ApplicationStatusMediator.StatusUpdate(class NINA.Core.Model.ApplicationStatus)
+       0,6 MB        6 ev  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.GetSymbols()
+        type        0,3 MB  Enumerator[NINA.Sequencer.Logic.Symbol] [Small]
+        type        0,1 MB  NINA.Sequencer.Logic.Symbol [Small]
+        type        0,1 MB  NINA.Sequencer.Logic.Symbol[] [Small]
+        type        0,1 MB  System.String[] [Small]
+        via         0,3 MB  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.GetSymbols()
+        via         0,1 MB  System.Linq.il!System.Linq.Enumerable+OrderedIterator`1[System.__Canon].ToList()
+        via         0,1 MB  System.Private.CoreLib.il!System.Collections.Generic.List`1[System.__Canon].System.Collections.Generic.IEnumerable<T>.GetEnumerator()
+       0,6 MB        6 ev  NINA!NINA.ViewModel.FlatWizard.FlatWizardVM.UpdateDeviceInfo(class NINA.Equipment.Equipment.MyCamera.CameraInfo)
+        type        0,2 MB  System.ComponentModel.PropertyChangedEventArgs [Small]
+        type        0,2 MB  EventKey [Small]
+        type        0,1 MB  AutoReaderRelease [Small]
+        type        0,1 MB  MS.Internal.Data.DataBindOperation [Small]
+        via         0,3 MB  WindowsBase.il!System.ComponentModel.PropertyChangedEventManager.OnPropertyChanged(class System.Object,class System.ComponentModel.PropertyChangedEventArgs)
+        via         0,2 MB  NINA!NINA.ViewModel.FlatWizard.FlatWizardVM.UpdateDeviceInfo(class NINA.Equipment.Equipment.MyCamera.CameraInfo)
+        via         0,1 MB  WindowsBase.il!System.Windows.WeakEventManager+ListenerList`1[System.__Canon].DeliverEvent(class System.Object,class System.EventArgs,class System.Type)
+       0,6 MB        6 ev  NINA!NINA.View.ImageControlView.InitializeComponent()
+        type        0,1 MB  System.SZGenericArrayEnumerator`1[System.Xaml.XamlType] [Small]
+        type        0,1 MB  System.Windows.DeferredMutableDefaultReference [Small]
+        type        0,1 MB  MS.Utility.SingleObjectMap [Small]
+        type        0,1 MB  System.Char[] [Small]
+        via         0,1 MB  System.Xaml.il!MS.Internal.Xaml.Context.ObjectWriterContext.FindAmbientValues(class System.Collections.Generic.IEnumerable`1<class System.Xaml.XamlType>,bool,class System.Collections.Generic.IEnumerable`1<class System.Xaml.XamlType>,class System.Xaml.XamlMember[],bool)
+        via         0,1 MB  WindowsBase.il!System.Windows.DependencyObject.SetValueCommon(class System.Windows.DependencyProperty,class System.Object,class System.Windows.PropertyMetadata,bool,bool,value class System.Windows.OperationType,bool)
+        via         0,1 MB  WindowsBase.il!System.Windows.DependencyObject.UpdateSourceDependentLists(class System.Windows.DependencyObject,class System.Windows.DependencyProperty,class System.Windows.DependencySource[],class System.Windows.Expression,bool)
+       0,5 MB        5 ev  Accord.Imaging!Accord.Imaging.BlobCounterBase.GetObjectsInformation()
+        type        0,5 MB  Accord.Imaging.Blob [Small]
+        via         0,5 MB  Accord.Imaging!Accord.Imaging.BlobCounterBase.GetObjectsInformation()
+       0,4 MB        4 ev  ninaAPI!ninaAPI.WebService.V2.WebSocketV2+<Send>d__16.MoveNext()
+        type        0,4 MB  System.Collections.Generic.List`1[SimpleW.Modules.WebSocketConnection] [Small]
+        via         0,4 MB  ninaAPI!ninaAPI.WebService.V2.WebSocketV2+<Send>d__16.MoveNext()
+       0,4 MB        4 ev  NINA!NINA.View.AnchorableCameraControlView.InitializeComponent()
+        type        0,1 MB  System.Collections.Specialized.NotifyCollectionChangedEventHandler [Small]
+        type        0,1 MB  System.String [Small]
+        type        0,1 MB  RuntimeTypeCache [Small]
+        type        0,1 MB  System.Windows.PropertyPath [Small]
+        via         0,1 MB  PresentationFramework.il!System.Windows.Controls.ItemsControl.CreateItemCollectionAndGenerator()
+        via         0,1 MB  System.Private.CoreLib.il!System.IO.BinaryReader.ReadString()
+        via         0,1 MB  System.Private.CoreLib.il!System.RuntimeType.InitializeCache()
+       0,4 MB        4 ev  NINA!NINA.View.AnchorableImageStatisticsView.InitializeComponent()
+        type        0,1 MB  System.Collections.Specialized.HybridDictionary[] [Small]
+        type        0,1 MB  System.Windows.Controls.TextBlock [Small]
+        type        0,1 MB  System.Windows.Data.BindingExpression [Small]
+        type        0,1 MB  TypeConverterContext [Small]
+        via         0,1 MB  PresentationFramework.il!System.Windows.StyleHelper.EnsureInstanceData(class System.Windows.UncommonField`1<class System.Collections.Specialized.HybridDictionary[]>,class System.Windows.DependencyObject,value class System.Windows.InstanceStyleData,int32)
+        via         0,1 MB  PresentationFramework.il!System.Windows.Baml2006.WpfSharedBamlSchemaContext+<>c.<Create_BamlType_TextBlock>b__1036_0()
+        via         0,1 MB  PresentationFramework.il!System.Windows.Data.BindingExpression.CreateBindingExpression(class System.Windows.DependencyObject,class System.Windows.DependencyProperty,class System.Windows.Data.Binding,class System.Windows.Data.BindingExpressionBase)
+       0,4 MB        4 ev  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.Utility.BundledAssemblyResolver+<>c__DisplayClass2_0.<Resolve>b__0(class System.Reflection.Assembly)
+        type        0,3 MB  System.String [Small]
+        type        0,1 MB  System.Version [Small]
+        via         0,2 MB  System.Private.CoreLib.il!System.Reflection.RuntimeAssembly.GetCodeBase()
+        via         0,1 MB  System.Private.CoreLib.il!System.Reflection.RuntimeAssembly.GetVersion()
+        via         0,1 MB  NINA.Joko.Plugins.HocusFocus!NINA.Joko.Plugins.HocusFocus.Utility.BundledAssemblyResolver+<>c__DisplayClass2_0.<Resolve>b__0(class System.Reflection.Assembly)
+       0,3 MB        3 ev  NINA.WPF.Base!NINA.WPF.Base.View.ImageView.InitializeComponent()
+        type        0,1 MB  Entry[System.Object,System.Object][] [Small]
+        type        0,1 MB  System.Windows.EffectiveValueEntry[] [Small]
+        type        0,1 MB  MS.Utility.FrugalMap [Small]
+        via         0,1 MB  System.Private.CoreLib.il!System.Runtime.CompilerServices.ConditionalWeakTable`2+Container[System.__Canon,System.__Canon].Resize()
+        via         0,1 MB  WindowsBase.il!System.Windows.DependencyObject.InsertEntry(value class System.Windows.EffectiveValueEntry,unsigned int32)
+        via         0,1 MB  WindowsBase.il!System.Windows.DependencyObject.UpdateSourceDependentLists(class System.Windows.DependencyObject,class System.Windows.DependencyProperty,class System.Windows.DependencySource[],class System.Windows.Expression,bool)
+       0,3 MB        3 ev  NINA!NINA.View.AnchorableWeatherDataView.InitializeComponent()
+        type        0,1 MB  Listener[] [Small]
+        type        0,1 MB  MS.Utility.SingleItemList`1[System.Windows.DependencyProperty] [Small]
+        type        0,1 MB  FreezableContextPair[] [Small]
+        via         0,1 MB  WindowsBase.il!MS.Utility.ArrayItemList`1[System.Windows.WeakEventManager+Listener].Add(!0)
+        via         0,1 MB  PresentationFramework.il!System.Windows.TreeChangeInfo.CreateParentInheritableProperties(class System.Windows.DependencyObject,class System.Windows.DependencyObject,bool)
+        via         0,1 MB  WindowsBase.il!MS.Utility.ArrayItemList`1[System.Windows.Freezable+FreezableContextPair]..ctor(int32)
+       0,3 MB        3 ev  NINA!NINA.View.AnchorableTelescopeView.InitializeComponent()
+        type        0,1 MB  System.EventHandler`1[System.Xaml.XamlObjectEventArgs] [Small]
+        type        0,1 MB  System.Windows.Data.BindingExpression [Small]
+        type        0,1 MB  System.Xaml.NamespaceDeclaration [Small]
+        via         0,1 MB  PresentationFramework.il!System.Windows.Markup.WpfXamlLoader.Load(class System.Xaml.XamlReader,class System.Xaml.IXamlObjectWriterFactory,bool,class System.Object,class System.Xaml.XamlObjectWriterSettings,class System.Uri)
+        via         0,1 MB  PresentationFramework.il!System.Windows.Data.BindingExpression.CreateBindingExpression(class System.Windows.DependencyObject,class System.Windows.DependencyProperty,class System.Windows.Data.Binding,class System.Windows.Data.BindingExpressionBase)
+        via         0,1 MB  PresentationFramework.il!System.Windows.Baml2006.Baml2006Reader.Process_XmlnsProperty()
+       0,3 MB        3 ev  NINA!NINA.View.AnchorableCameraView.InitializeComponent()
+        type        0,2 MB  System.String [Small]
+        type        0,1 MB  MS.Utility.SingleObjectMap [Small]
+        via         0,1 MB  WindowsBase.il!System.Windows.DependencyObject.UpdateSourceDependentLists(class System.Windows.DependencyObject,class System.Windows.DependencyProperty,class System.Windows.DependencySource[],class System.Windows.Expression,bool)
+        via         0,1 MB  System.Private.CoreLib.il!System.IO.BinaryReader.ReadString()
+        via         0,1 MB  System.Private.CoreLib.il!System.Enum.<GetEnumInfo>g__InitializeEnumInfo|5_0(class System.RuntimeType,bool)
+       0,3 MB        3 ev  NINA.Sequencer!NINA.Sequencer.Editing.SequenceEditBindingResolver+<>c.<BoundProperties>b__3_0(class System.Type)
+        type        0,1 MB  System.Reflection.RuntimePropertyInfo [Small]
+        type        0,1 MB  MS.Internal.ComponentModel.DependencyObjectPropertyDescriptor [Small]
+        type        0,1 MB  System.Reflection.RuntimeMethodInfo [Small]
+        via         0,1 MB  System.Private.CoreLib.il!System.RuntimeType+RuntimeTypeCache+MemberInfoCache`1[System.__Canon].PopulateProperties(value class Filter)
+        via         0,1 MB  WindowsBase.il!MS.Internal.ComponentModel.DPCustomTypeDescriptor.CreateProperties()
+        via         0,1 MB  System.Private.CoreLib.il!System.RuntimeType.GetMethodBase(class System.RuntimeType,value class System.RuntimeMethodHandleInternal)
+       0,3 MB        3 ev  NINA.Plugin.SequencerPlus!NINA.Plugin.SequencerPlus.EnvironmentSymbols.Push(class System.Collections.IEnumerable,class System.Collections.Generic.Stack`1<value class System.ValueTuple`3<class System.Object,class NINA.Sequencer.ISequenceEntity,bool>>,class NINA.Sequencer.ISequenceEntity,bool)
+        type        0,3 MB  System.ArrayEnumerator [Small]
+        via         0,2 MB  NINA.Plugin.SequencerPlus!NINA.Plugin.SequencerPlus.EnvironmentSymbols.Push(class System.Collections.IEnumerable,class System.Collections.Generic.Stack`1<value class System.ValueTuple`3<class System.Object,class NINA.Sequencer.ISequenceEntity,bool>>,class NINA.Sequencer.ISequenceEntity,bool)
+        via         0,1 MB  System.Private.CoreLib.il!System.Array.GetEnumerator()
+       0,3 MB        3 ev  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.CopySymbol(class NINA.Sequencer.Logic.Symbol)
+        type        0,3 MB  NINA.Sequencer.Logic.Symbol [Small]
+        via         0,3 MB  NINA.Sequencer!NINA.Sequencer.Logic.SymbolBroker.CopySymbol(class NINA.Sequencer.Logic.Symbol)

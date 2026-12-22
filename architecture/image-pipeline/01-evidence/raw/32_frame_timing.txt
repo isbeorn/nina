@@ -1,0 +1,11 @@
+exposure starts: 360, saves: 360
+frame period ms: mean 470, median 471, p95 606, max 720
+frames    0-  39: mean period 510 ms
+frames   40-  79: mean period 476 ms
+frames   80- 119: mean period 413 ms
+frames  120- 159: mean period 454 ms
+frames  160- 199: mean period 428 ms
+frames  200- 239: mean period 410 ms
+frames  240- 279: mean period 490 ms
+frames  280- 319: mean period 516 ms
+frames  320- 357: mean period 537 ms

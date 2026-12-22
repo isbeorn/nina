@@ -1,0 +1,33 @@
+samples: 211, from 2026-12-19T21:48:04.1281306+01:00 to 2026-12-19T21:51:35.5787432+01:00
+21:48:04  private      910 MB  ws        0 MB  cpu      891 s  handles      4  threads   62
+21:48:11  private      929 MB  ws        9 MB  cpu      948 s  handles      1  threads   76
+21:48:18  private     1056 MB  ws        9 MB  cpu     1063 s  handles      3  threads   90
+21:48:25  private      952 MB  ws        4 MB  cpu      974 s  handles      2  threads   91
+21:48:32  private     1090 MB  ws        2 MB  cpu     1110 s  handles      1  threads  101
+21:48:39  private      944 MB  ws        8 MB  cpu      963 s  handles      1  threads  117
+21:48:46  private      981 MB  ws        2 MB  cpu     1004 s  handles      7  threads  133
+21:48:53  private      974 MB  ws        0 MB  cpu      992 s  handles      1  threads  150
+21:49:00  private     1162 MB  ws        8 MB  cpu     1091 s  handles      0  threads  166
+21:49:07  private      950 MB  ws        1 MB  cpu      966 s  handles      6  threads  182
+21:49:14  private     1097 MB  ws        7 MB  cpu     1118 s  handles      7  threads  199
+21:49:21  private      959 MB  ws        3 MB  cpu      980 s  handles      3  threads  215
+21:49:28  private      986 MB  ws        8 MB  cpu     1011 s  handles      0  threads  231
+21:49:35  private     1181 MB  ws        7 MB  cpu     1115 s  handles      8  threads  248
+21:49:42  private     1141 MB  ws        0 MB  cpu     1113 s  handles      6  threads  264
+21:49:49  private     1119 MB  ws        1 MB  cpu     1101 s  handles      4  threads  280
+21:49:56  private     1140 MB  ws        9 MB  cpu     1099 s  handles      3  threads  296
+21:50:03  private      981 MB  ws        5 MB  cpu      999 s  handles      3  threads  313
+21:50:11  private      978 MB  ws        2 MB  cpu      997 s  handles      0  threads  329
+21:50:18  private     1025 MB  ws        5 MB  cpu     1044 s  handles      3  threads  345
+21:50:25  private      990 MB  ws        5 MB  cpu     1007 s  handles      5  threads  361
+21:50:32  private     1185 MB  ws        1 MB  cpu     1079 s  handles      6  threads  376
+21:50:39  private      943 MB  ws        0 MB  cpu      960 s  handles      6  threads  392
+21:50:46  private      921 MB  ws        4 MB  cpu      941 s  handles      4  threads  408
+21:50:53  private      965 MB  ws        7 MB  cpu      985 s  handles      6  threads  410
+21:51:00  private      965 MB  ws        7 MB  cpu      985 s  handles      6  threads  410
+21:51:07  private      969 MB  ws        4 MB  cpu      988 s  handles      9  threads  411
+21:51:14  private      816 MB  ws        6 MB  cpu      836 s  handles      4  threads  411
+21:51:21  private      816 MB  ws        6 MB  cpu      836 s  handles      4  threads  411
+21:51:28  private      820 MB  ws        0 MB  cpu      839 s  handles      8  threads  411
+21:51:35  private      824 MB  ws        3 MB  cpu      844 s  handles      4  threads  411
+21:51:35  private      824 MB  ws        3 MB  cpu      844 s  handles      4  threads  411  (last)

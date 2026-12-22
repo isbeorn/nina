@@ -1,0 +1,45 @@
+
+DeltaKB DeltaCount CountA CountB Type
+------- ---------- ------ ------ ----
+    900       2995  23955  26950 System.Byte[]
+    701      29890 105077 134967 System.WeakReference
+    470       2616   7294   9910 SourceValueState[]
+    375       6771  20125  26896 System.Windows.EffectiveValueEntry[]
+    368       2615   7256   9871 System.Windows.Data.BindingExpression
+    340         18     87    105 Listener[]
+    284       4542  15607  20149 System.EventHandler<System.ComponentModel.PropertyChangedEventArgs>
+    280        819   2929   3748 Entry<System.Object,System.Object>[]
+    204       2616   7294   9910 MS.Internal.Data.PropertyPathWorker
+    184       8582 125959 134541 System.String
+    181       1779  50852  52631 System.Reflection.RuntimeMethodInfo
+    158       2584   7323   9907 MS.Internal.Data.WeakDependencySource[]
+    143        340     91    431 Entry<System.String,System.Object>[]
+    142        314   1121   1435 System.Windows.Controls.TextBlock
+    136       3471   7467  10938 DictionaryNode
+    135       2890   7500  10390 System.Windows.ModifiedValue
+    130       4149  10394  14543 MS.Internal.Data.WeakDependencySource
+    124        378    413    791 System.Windows.Controls.Border
+    123       2615   7255   9870 MS.Internal.Data.ClrBindingWorker
+    122        318    693   1011 System.Windows.Controls.Grid
+    121       1940   2463   4403 System.EventHandler
+    100        984  16370  17354 System.Reflection.RuntimePropertyInfo
+     98       1138   6554   7692 System.Windows.ChildValueLookup[]
+     94       2001   6303   8304 MS.Utility.SingleItemList<System.Windows.Dependent>
+     94        280    139    419 System.Windows.Controls.ContentPresenter
+     82       1055  16724  17779 System.Signature
+     80        320     40    360 NINA.WPF.Base.Model.ImageHistoryPoint
+     74        946   3982   4928 System.Windows.Media.PointCollection
+     74       1904   4802   6706 System.Collections.Specialized.HybridDictionary
+     70       2948  21718  24666 System.Object[]
+     70       1793   3974   5767 System.Collections.Specialized.ListDictionary
+     69        465   4717   5182 System.Reflection.Emit.DynamicILGenerator
+     67        853   3348   4201 System.Windows.Media.SolidColorBrush
+     66        654    476   1130 System.Windows.Media.RenderData
+     66        200    274    474 System.Windows.Shapes.Path
+     65       2082   4567   6649 System.Windows.InstanceValueKey
+     61        981   4478   5459 System.Windows.PropertyPath
+     61        325     35    360 ninaAPI.WebService.V3.Application.Image.ImageResponse
+     61       2592   7514  10106 System.Windows.DependentList
+     58        465   4717   5182 System.Reflection.Emit.DynamicMethod
+
+

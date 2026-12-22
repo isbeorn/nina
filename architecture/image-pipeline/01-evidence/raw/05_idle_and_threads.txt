@@ -1,0 +1,41 @@
+External leaf frames classified as idle (sanity check)
+   685359 ms  System.Private.CoreLib.il!System.Threading.LowLevelLifoSemaphore.WaitForSignal(int32)
+   480031 ms  System.Private.CoreLib.il!System.Threading.Monitor.Wait(class System.Object,int32)
+   390020 ms  System.Private.CoreLib.il!System.Threading.WaitHandle.WaitOneNoCheck(int32,bool,class System.Object,value class WaitHandleWaitSourceMap)
+   360024 ms  System.Private.CoreLib.il!System.Threading.PortableThreadPool+IOCompletionPoller.Poll()
+   121179 ms  !?
+   120008 ms  System.Private.CoreLib.il!System.Threading.WaitHandle.WaitAnyMultiple(value class System.ReadOnlySpan`1<class Microsoft.Win32.SafeHandles.SafeWaitHandle>,int32)
+   120008 ms  System.Private.CoreLib.il!System.Threading.WaitHandle.WaitMultiple(value class System.ReadOnlySpan`1<class System.Threading.WaitHandle>,bool,int32)
+   120004 ms  PresentationCore.il!System.Windows.Input.PenThreadWorker.ThreadProc()
+   119981 ms  System.Private.CoreLib.il!System.Threading.WaitHandle.WaitOne(int32)
+    86386 ms  System.Private.CoreLib.il!System.Threading.WaitHandle.WaitOne(value class System.TimeSpan)
+    44242 ms  WindowsBase.il!System.Windows.Threading.Dispatcher.GetMessage(value class System.Windows.Interop.MSG&,int,int32,int32)
+     2828 ms  System.Private.CoreLib.il!System.Threading.PortableThreadPool+WorkerThread.MaybeAddWorkingWorker(class System.Threading.PortableThreadPool)
+      544 ms  System.Private.CoreLib.il!System.Threading.TimerQueue.get_TickCount64()
+        7 ms  System.Private.CoreLib.il!System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart()
+        2 ms  System.Private.CoreLib.il!System.Threading.TimerQueue.FireNextTimers()
+        2 ms  WindowsBase.il!MS.Win32.UnsafeNativeMethods.WaitForMultipleObjectsEx(int32,int[],bool,int32,bool)
+        2 ms  PresentationCore.il!System.Windows.Input.PenThreadWorker+WorkerOperationCreateContext.OnDoWork()
+        2 ms  System.Private.CoreLib.il!System.Gen2GcCallback.Finalize()
+
+Busy time per thread
+    75448 ms  thread 29900 (UI)
+    34612 ms  thread 14288
+    33500 ms  thread 18772
+    31387 ms  thread 20536
+    29615 ms  thread 28192
+    26930 ms  thread 41484
+    26566 ms  thread 42476
+    23658 ms  thread 33600
+    11689 ms  thread 37552
+     5244 ms  thread 42360
+     1344 ms  thread 14008
+      961 ms  thread 40736
+      959 ms  thread 28964
+       97 ms  thread 29368
+       59 ms  thread 37632
+       49 ms  thread 31736
+       27 ms  thread 18440
+       10 ms  thread 30168
+        2 ms  thread 17248
+        2 ms  thread 22324

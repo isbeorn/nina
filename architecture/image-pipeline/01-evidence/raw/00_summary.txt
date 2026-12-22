@@ -1,0 +1,5 @@
+trace: scratchpad_dir\capture1\trace.nettrace
+sampled span: 120,0 s, sample ticks: 70833, ms per sample: 1,69, threads sampled: 32
+busy managed:    131657 ms   busy external (native/IO/lock):    170500 ms   idle:   2650626 ms (thread-time, summed over threads)
+UI threads: 29900  UI busy:     75448 ms of    120008 ms (62,9%)
+allocation tick events: 47265, sampled bytes: 12320 MB

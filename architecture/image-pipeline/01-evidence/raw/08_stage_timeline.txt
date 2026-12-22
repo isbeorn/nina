@@ -1,0 +1,16 @@
+Wall-clock stage intervals (a stage is active while any thread has one of its frames on the stack; gaps up to 25 ms merged)
+stage | intervals | mean ms | median ms | p95 ms | max ms | total s | % of span
+exposure+download (CameraVM.Capture) | 246 | 12 | 12 | 15 | 18 | 3,0 | 3
+ToImageData | 0 | - | - | - | - | 0 | 0
+render Gray16 source (PrepareImage sync part) | 0 | - | - | - | - | 0 | 0
+statistics | 0 | - | - | - | - | 0 | 0
+stretch | 244 | 26 | 25 | 33 | 41 | 6,4 | 5
+star detection | 246 | 347 | 322 | 440 | 469 | 85,4 | 71
+star annotation | 0 | - | - | - | - | 0 | 0
+prepare total (render+stretch+detect+collect) | 246 | 408 | 374 | 525 | 573 | 100,4 | 84
+save FITS | 244 | 99 | 95 | 119 | 137 | 24,3 | 20
+ImageSaved handlers (all) | 249 | 307 | 280 | 421 | 556 | 76,4 | 64
+image history append | 225 | 80 | 77 | 140 | 203 | 18,1 | 15
+UI thumbnail | 245 | 111 | 92 | 237 | 331 | 27,3 | 23
+UI render pass | 573 | 74 | 9 | 238 | 274 | 42,6 | 35
+plugin ninaAPI thumbnails | 247 | 236 | 199 | 418 | 556 | 58,3 | 49

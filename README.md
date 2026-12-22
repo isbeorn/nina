@@ -24,6 +24,7 @@ This repository contains the N.I.N.A. application source code, shared libraries,
 
 Choose the reference for your task:
 
+- [Version 4 roadmap](architecture/version-4-roadmap.md) for the plan, the progress and ways to help with N.I.N.A. 4.0
 - [AGENTS.md](AGENTS.md) for repository constraints and agent guidance
 - [ARCHITECTURE.md](ARCHITECTURE.md) for solution ownership, boundaries and links to all project architecture documents
 - [CONTRIBUTING.md](CONTRIBUTING.md) for contributor setup, localization and upstream submission requirements
