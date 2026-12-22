@@ -517,7 +517,7 @@
                     <TextBlock
                         Margin="5,0,0,0"
                         VerticalAlignment="Center"
-                        Text="{Binding UserMoonIllumination, StringFormat={}{0:0.00}}" />
+                        Text="{Binding UserMoonIlluminationExpression.Value, StringFormat={}{0:0.00}}" />
                     <TextBlock VerticalAlignment="Center" Text="%" />
                 </StackPanel>
             </mini:MiniCondition.ConditionProgressContent>

@@ -101,7 +101,7 @@
         <mini:MiniSequenceItem>
             <mini:MiniSequenceItem.SequenceItemContent>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock VerticalAlignment="Center" Text="{Binding Time}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding TimeExpression.Value}" />
                     <TextBlock VerticalAlignment="Center" Text="s" />
                 </StackPanel>
             </mini:MiniSequenceItem.SequenceItemContent>

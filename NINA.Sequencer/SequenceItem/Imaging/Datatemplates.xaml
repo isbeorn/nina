@@ -148,7 +148,7 @@
         <mini:MiniSequenceItem>
             <mini:MiniSequenceItem.SequenceItemContent>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock VerticalAlignment="Center" Text="{Binding ExposureTime}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding ExposureTimeExpression.Value}" />
                     <TextBlock VerticalAlignment="Center" Text="s" />
                 </StackPanel>
             </mini:MiniSequenceItem.SequenceItemContent>
@@ -172,7 +172,7 @@
                     <TextBlock
                         Margin="5,0,0,0"
                         VerticalAlignment="Center"
-                        Text="{Binding Items[0].ExposureTime}" />
+                        Text="{Binding Items[0].ExposureTimeExpression.Value}" />
                     <TextBlock VerticalAlignment="Center" Text="s" />
                 </StackPanel>
             </mini:MiniSequenceItem.SequenceItemContent>
@@ -230,7 +230,7 @@
                     <TextBlock
                         Margin="5,0,0,0"
                         VerticalAlignment="Center"
-                        Text="{Binding Items[1].ExposureTime}" />
+                        Text="{Binding Items[1].ExposureTimeExpression.Value}" />
                     <TextBlock VerticalAlignment="Center" Text="s" />
                 </StackPanel>
             </mini:MiniSequenceItem.SequenceItemContent>
@@ -330,7 +330,7 @@
         <mini:MiniSequenceItem>
             <mini:MiniSequenceItem.SequenceItemContent>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock VerticalAlignment="Center" Text="{Binding ExposureTime}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding ExposureTimeExpression.Value}" />
                     <TextBlock VerticalAlignment="Center" Text="s" />
                 </StackPanel>
             </mini:MiniSequenceItem.SequenceItemContent>

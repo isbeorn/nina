@@ -1185,7 +1185,7 @@
                     <TextBlock VerticalAlignment="Center" Text=" - " />
                     <TextBlock VerticalAlignment="Center" Text="{Binding HFRTrendPercentage}" />
                     <TextBlock VerticalAlignment="Center" Text="% / " />
-                    <TextBlock VerticalAlignment="Center" Text="{Binding Amount}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding AmountExpression.Value}" />
                     <TextBlock VerticalAlignment="Center" Text="%" />
                 </StackPanel>
             </mini:MiniTrigger.TriggerProgressContent>
@@ -1238,7 +1238,7 @@
                     <TextBlock VerticalAlignment="Center" Text=" - " />
                     <TextBlock VerticalAlignment="Center" Text="{Binding HFRTrendPercentage}" />
                     <TextBlock VerticalAlignment="Center" Text="% / " />
-                    <TextBlock VerticalAlignment="Center" Text="{Binding Amount}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding AmountExpression.Value}" />
                     <TextBlock VerticalAlignment="Center" Text="%" />
                 </StackPanel>
             </view:SequenceBlockView.SequenceItemProgressContent>
@@ -1357,7 +1357,7 @@
                         VerticalAlignment="Center"
                         Text="{Binding ProgressExposures}" />
                     <TextBlock Text="/" />
-                    <TextBlock VerticalAlignment="Center" Text="{Binding AfterExposures}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding AfterExposuresExpression.Value}" />
                 </StackPanel>
             </mini:MiniTrigger.TriggerProgressContent>
         </mini:MiniTrigger>
@@ -1392,7 +1392,7 @@
                         VerticalAlignment="Center"
                         Text="{Binding ProgressExposures}" />
                     <TextBlock Text="/" />
-                    <TextBlock VerticalAlignment="Center" Text="{Binding AfterExposures}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding AfterExposuresExpression.Value}" />
                 </StackPanel>
             </mini:MiniTrigger.TriggerProgressContent>
         </mini:MiniTrigger>
@@ -1468,7 +1468,7 @@
                         VerticalAlignment="Center"
                         Text="{Binding LastDistanceArcMinutes, StringFormat='{}{0:0.00}'}" />
                     <TextBlock Text="/" />
-                    <TextBlock VerticalAlignment="Center" Text="{Binding DistanceArcMinutes, StringFormat='{}{0:0.00}'}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding DistanceArcMinutesExpression.Value, StringFormat='{}{0:0.00}'}" />
                 </StackPanel>
             </mini:MiniTrigger.TriggerProgressContent>
         </mini:MiniTrigger>
@@ -1508,7 +1508,7 @@
                             VerticalAlignment="Center"
                             Text="{Binding ProgressExposures}" />
                         <TextBlock Text="/" />
-                        <TextBlock VerticalAlignment="Center" Text="{Binding AfterExposures}" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding AfterExposuresExpression.Value}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblDistance}" />
@@ -1517,7 +1517,7 @@
                             VerticalAlignment="Center"
                             Text="{Binding LastDistanceArcMinutes, StringFormat={}{0:0.00}}" />
                         <TextBlock Text="/" />
-                        <TextBlock VerticalAlignment="Center" Text="{Binding DistanceArcMinutes, StringFormat={}{0:0.00}}" />
+                        <TextBlock VerticalAlignment="Center" Text="{Binding DistanceArcMinutesExpression.Value, StringFormat={}{0:0.00}}" />
                     </StackPanel>
                 </StackPanel>
             </view:SequenceBlockView.SequenceItemProgressContent>
