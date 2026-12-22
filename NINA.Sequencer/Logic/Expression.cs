@@ -140,18 +140,22 @@ namespace NINA.Sequencer.Logic {
                         ReleaseConsumersNoLock();
                         IsExpression = false;
                         StringValue = null;
-                        if (!double.IsNaN(Default)) {
-                            Value = Default;
-                        } else {
-                            Value = Double.NaN;
-                        }
+                        // Listeners evaluate when the value is announced, so the previous definition and error have to be gone by then.
                         field = value;
                         _cachedNCalcExpression = null;
                         parameters.Clear();
                         references.Clear();
                         Error = null;
+                        if (!double.IsNaN(Default)) {
+                            Value = Default;
+                        } else {
+                            Value = Double.NaN;
+                        }
+                        // The default may lie outside of the range.
+                        Error = null;
                         ForceAnnotated = false;
                     }
+                    RaisePropertyChanged(nameof(Definition));
                     RaisePropertyChanged(nameof(Error));
                     RaisePropertyChanged(nameof(StringValue));
                     RaisePropertyChanged(nameof(IsAnnotated));

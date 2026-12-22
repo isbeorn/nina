@@ -43,8 +43,18 @@ namespace NINA.Sequencer {
 
         private static readonly ConcurrentDictionary<(Type Type, string Name), (PropertyInfo Property, bool IsSerialized)> propertyMetadata = new();
 
+        /// <summary>
+        /// Used by generated code to announce the value of an expression-backed property.
+        /// The value can change without an edit, for example when a referenced variable changes, so it does not mark the sequence as changed.
+        /// </summary>
+        protected void RaiseExpressionValueChanged(string propertyName) {
+            OnPropertyChanged(new ExpressionValueChangedEventArgs(propertyName));
+        }
+
+        private sealed class ExpressionValueChangedEventArgs(string propertyName) : PropertyChangedEventArgs(propertyName);
+
         private void OnPropertyChanged(object sender, PropertyChangedEventArgs e) {
-            if (e?.PropertyName == null) { return; }
+            if (e?.PropertyName == null || e is ExpressionValueChangedEventArgs) { return; }
             var key = (Type: GetType(), Name: e.PropertyName);
             if (!propertyMetadata.TryGetValue(key, out var metadata)) {
                 var property = key.Type.GetProperty(key.Name);

@@ -21,7 +21,7 @@
         <mini:MiniSequenceItem>
             <mini:MiniSequenceItem.SequenceItemContent>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock VerticalAlignment="Center" Text="{Binding TemperatureExpression.Value}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Temperature}" />
                     <TextBlock VerticalAlignment="Center" Text="°" />
                 </StackPanel>
             </mini:MiniSequenceItem.SequenceItemContent>

@@ -47,7 +47,7 @@ The generated code assumes a class-level pattern used in `NINA.Sequencer`:
 
 This means the generator is part of the sequencer entity programming model, not just a build convenience.
 
-The generated scalar property raises no `PropertyChanged` when its expression is edited or reevaluated. Templates that display a value should bind to `<Property>Expression.Value`, which does. A computed display property that depends on expressions needs `HasValidator = true` and a validator that raises its notification. `ExpressionDisplayTextTest` checks this for the built-in sequencer and mini sequencer templates.
+The generated scalar property raises `PropertyChanged` when the value of its expression changes, so templates and other listeners can bind to it directly. Repeated evaluations with the same result stay silent. The notification does not mark the sequence as changed because values also change while a sequence runs. A computed property that depends on expressions still has to raise its own notification, for example from a validator.
 
 ## Dependency Position
 

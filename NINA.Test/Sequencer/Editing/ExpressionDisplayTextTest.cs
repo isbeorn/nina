@@ -33,8 +33,7 @@ using Expression = NINA.Sequencer.Logic.Expression;
 namespace NINA.Test.Sequencer.Editing {
 
     /// <summary>
-    /// Generated scalar properties raise no change notification when their expression is edited.
-    /// Text in the sequencer and mini sequencer templates has to follow the expression instead.
+    /// Texts in the sequencer and mini sequencer templates have to follow the expressions they display.
     /// </summary>
     [TestFixture, Apartment(ApartmentState.STA), NonParallelizable]
     public class ExpressionDisplayTextTest {
@@ -54,14 +53,16 @@ namespace NINA.Test.Sequencer.Editing {
             scope.Show(entity);
             var staleTexts = new List<string>();
 
-            // Each template needs its own value. Otherwise it could already show the edited value when it is first rendered.
-            foreach ((string templateName, DataTemplate template, string value) in GetTemplates(type)) {
+            // Each template needs its own definition. Otherwise it could already show the edited value when it is first rendered.
+            foreach ((string templateName, DataTemplate template, string definition) in GetTemplates(type)) {
                 scope.Host.ContentTemplate = template;
                 Drain();
 
                 foreach ((string name, Expression expression) in GetEditableExpressions(entity)) {
-                    expression.Definition = value;
+                    expression.Definition = definition;
                     Drain();
+
+                    expression.Definition.Should().Be(definition, $"a control bound to {name} must not replace the expression with its value");
 
                     staleTexts.AddRange(FindStaleTexts(scope.Host).Select(text => $"{name} in {templateName}: {text}"));
                 }
@@ -87,6 +88,23 @@ namespace NINA.Test.Sequencer.Editing {
             Drain();
 
             GetTexts(scope.Host).Should().Contain("23").And.NotContain("5");
+        }
+
+        [Test]
+        public void ClearingOutOfRangeValue_ShowsDefault() {
+            using var scope = new CoreEditorTestScope();
+            var trigger = (AutofocusAfterHFRIncreaseTrigger)scope.Create(typeof(AutofocusAfterHFRIncreaseTrigger));
+            scope.Show(trigger);
+            trigger.AmountExpression.Definition = "5000";
+            Drain();
+            trigger.AmountExpression.Error.Should().NotBeNull();
+
+            trigger.AmountExpression.Definition = "";
+            Drain();
+
+            trigger.AmountExpression.Error.Should().BeNull();
+            trigger.Amount.Should().Be(5);
+            GetTexts(scope.Host).Should().Contain("5").And.NotContain("5000");
         }
 
         [Test]
@@ -163,12 +181,12 @@ namespace NINA.Test.Sequencer.Editing {
             }
         }
 
-        private static IEnumerable<(string Name, DataTemplate Template, string Value)> GetTemplates(Type type) {
-            yield return ("sequencer", (DataTemplate)Application.Current.FindResource(new DataTemplateKey(type)), "7");
+        private static IEnumerable<(string Name, DataTemplate Template, string Definition)> GetTemplates(Type type) {
+            yield return ("sequencer", (DataTemplate)Application.Current.FindResource(new DataTemplateKey(type)), "3 + 4");
 
             // Entities without a mini template fall back to a generic one that shows no expression values.
             if (GetMiniTemplate(type) is DataTemplate mini) {
-                yield return ("mini sequencer", mini, "9");
+                yield return ("mini sequencer", mini, "4 + 5");
             }
         }
 
