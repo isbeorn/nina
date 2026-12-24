@@ -55,8 +55,12 @@ namespace NINA.Sequencer.SequenceItem.Focuser {
 
         private IFocuserMediator focuserMediator;
 
-        [IsExpression (Default = 1)]
+        [IsExpression (Default = 1, HasValidator = true)]
         public partial double Slope { get; set; }
+
+        partial void SlopeExpressionValidator(Expression expr) {
+            RaisePropertyChanged(nameof(MiniDescription));
+        }
 
         private bool absolute = true;
 
@@ -66,11 +70,16 @@ namespace NINA.Sequencer.SequenceItem.Focuser {
             set {
                 absolute = value;
                 RaisePropertyChanged();
+                RaisePropertyChanged(nameof(MiniDescription));
             }
         }
 
-        [IsExpression (Default = 0)]
+        [IsExpression (Default = 0, HasValidator = true)]
         public partial double Intercept { get; set; }
+
+        partial void InterceptExpressionValidator(Expression expr) {
+            RaisePropertyChanged(nameof(MiniDescription));
+        }
 
         public override Task Execute(IProgress<ApplicationStatus> progress, CancellationToken token) {
             var info = focuserMediator.GetInfo();

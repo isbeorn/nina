@@ -71,6 +71,22 @@ namespace NINA.Test.Sequencer {
         }
 
         [Test]
+        public void ExpressionValueNotification_DoesNotMarkSequenceAsChanged() {
+            var root = new SequenceRootContainer();
+            var item = CreateExposure();
+            root.Add(item);
+            ClearChanges(root);
+            var notifications = new List<string?>();
+            item.PropertyChanged += (_, args) => notifications.Add(args.PropertyName);
+
+            item.ExposureTimeExpression.Definition = "42";
+
+            notifications.Should().Contain(nameof(TakeExposure.ExposureTime));
+            root.HasChanges.Values.Should().OnlyContain(changed => !changed, "values also change while a sequence runs");
+            item.Detach();
+        }
+
+        [Test]
         public void SharedMetadata_DoesNotShareDirtyStateBetweenInstances() {
             var firstRoot = new SequenceRootContainer();
             var secondRoot = new SequenceRootContainer();

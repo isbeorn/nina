@@ -174,6 +174,45 @@ namespace NINA.Test.Sequencer {
                 .NamedArguments.Any(a => a.MemberName == "GenerateValidation" && Equals(a.TypedValue.Value, true)))
             .Select(type => new TestCaseData(type));
 
+        [TestCaseSource(nameof(ExpressionPropertyCases))]
+        public void ScalarProperty_NotifiesOnlyWhenTheExpressionValueChanges(Type entityType, string propertyName) {
+            var entity = (ISequenceEntity)CreateEntity(entityType);
+            PropertyInfo property = GetScalarProperty(entityType, propertyName);
+            Expression original = GetExpression(entity, propertyName);
+            double first = ChooseValidValue(property);
+            original.Definition = Format(first);
+            var observed = new List<double>();
+            ((System.ComponentModel.INotifyPropertyChanged)entity).PropertyChanged += (_, args) => {
+                if (args.PropertyName == propertyName) observed.Add(GetNumericScalarValue(entity, property));
+            };
+
+            original.Definition = Format(first);
+            original.Evaluate(true);
+            observed.Should().BeEmpty("the value is still the same");
+
+            original.Definition = $"{Format(first)} + 1";
+            original.Evaluate(true);
+            observed.Should().NotBeEmpty();
+            observed.Last().Should().BeApproximately(GetNumericScalarValue(entity, property), 1e-5);
+            observed.Clear();
+
+            original.Evaluate(true);
+            observed.Should().BeEmpty("evaluating again returned the same value");
+
+            var replacement = new Expression(original, entity) { Definition = Format(first) };
+            GetScalarProperty(entityType, $"{propertyName}Expression").SetValue(entity, replacement);
+            observed.Should().NotBeEmpty("the replacement has a different value");
+            observed.Clear();
+
+            // Loop conditions also notify from their validator, which stays attached to the replaced expression.
+            original.Validator = null;
+            original.Definition = $"{Format(first)} + 2";
+            original.Evaluate(true);
+            observed.Should().BeEmpty("the replaced expression no longer belongs to the entity");
+
+            static string Format(double value) => value.ToString(CultureInfo.InvariantCulture);
+        }
+
         [TestCase(typeof(AboveHorizonCondition))]
         [TestCase(typeof(AltitudeCondition))]
         [TestCase(typeof(CoordinatesInstruction))]
