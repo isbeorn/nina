@@ -135,14 +135,18 @@ namespace NINA.Sequencer.Generators {
                 bool hasValidator = false;
                 string? proxy = null;
                 bool jsonIgnore = false;
+                string notifiedValue = fieldName + "NotifiedValue";
 
                 IPropertySymbol fieldSymbol = (IPropertySymbol)prop.PropertySymbol;
                 string fieldType = fieldSymbol.Type.Name;
                 if (fieldType == "Int32") fieldType = "int";
+                // The Expression property that the scalar property returns.
+                string valueSource = fieldType == "String" && !prop.Args.Any(a => a.Key == "Proxy") ? "Definition" : "Value";
 
                 propertiesSource += $@"
 
         private Expression {fieldNameExpression};
+        private {(valueSource == "Definition" ? "string" : "double")} {notifiedValue};
         [JsonProperty (Order = -1)]
         public Expression {propNameExpression} {{
             get {{
@@ -190,14 +194,20 @@ namespace NINA.Sequencer.Generators {
             {fieldNameExpression}?.ReleaseConsumers();";
 
                 propertiesSource += $@"
+                    {notifiedValue} = {fieldNameExpression}.{valueSource};
+                    {fieldNameExpression}.PropertyChanged += On{propNameExpression}PropertyChanged;
                 }}
                 return {fieldNameExpression};
             }}
             set {{
                 if (ReferenceEquals({fieldNameExpression}, value)) return;
-                {fieldNameExpression}?.ReleaseConsumers();
+                if ({fieldNameExpression} != null) {{
+                    {fieldNameExpression}.PropertyChanged -= On{propNameExpression}PropertyChanged;
+                    {fieldNameExpression}.ReleaseConsumers();
+                }}
                 {fieldNameExpression} = value;
-                if (value == null) return;";
+                if (value == null) return;
+                value.PropertyChanged += On{propNameExpression}PropertyChanged;";
                 if (generateValidation) {
                     propertiesSource += $@"
                 value.Context = this;
@@ -205,7 +215,19 @@ namespace NINA.Sequencer.Generators {
                 }
                 propertiesSource += $@"
                 RaisePropertyChanged();
+                Notify{propName}Changed(value);
             }}
+        }}
+
+        private void On{propNameExpression}PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) {{
+            if (e.PropertyName == nameof(Expression.{valueSource})) Notify{propName}Changed((Expression)sender);
+        }}
+
+        private void Notify{propName}Changed(Expression expression) {{
+            // Expressions announce their value after every evaluation, even when it did not change.
+            if (expression.{valueSource}.Equals({notifiedValue})) return;
+            {notifiedValue} = expression.{valueSource};
+            RaiseExpressionValueChanged(nameof({propName}));
         }}";
                 if (hasValidator) {
                     propertiesSource += $@"
