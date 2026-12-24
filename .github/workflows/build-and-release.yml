@@ -174,11 +174,6 @@ jobs:
         python -m pip install --upgrade pip
         pip install mkdocs==1.6.1 mkdocs-material==9.7.1
 
-    - name: Install WiX Toolset 4 CLI and extensions
-      run: |
-        dotnet tool install --global wix --version 4.0.5
-        wix --version
-    
     - name: Set up Pandoc
       shell: pwsh
       run: |
@@ -204,8 +199,8 @@ jobs:
         pandoc RELEASE_NOTES.md -f markdown -t rtf -s -o RELEASE_NOTES.rtf
         pandoc RELEASE_NOTES.md -f markdown -t html -s -o RELEASE_NOTES.html --template md-template.html --metadata title="Nighttime Imaging 'N' Astronomy"
 
-    - name: Publish NINA with ReadyToRun and optional signing
-      run: .github/scripts/publish-application.ps1 -Configuration ${{ env.BUILD_CONFIG }} -Mode ReadyToRun -OutputDirectory "$env:RUNNER_TEMP\nina-publish" -Sign
+    - name: Publish NINA with ReadyToRun
+      run: .github/scripts/publish-application.ps1 -Configuration ${{ env.BUILD_CONFIG }} -Mode ReadyToRun -OutputDirectory "$env:RUNNER_TEMP\nina-publish"
 
     - name: Build MkDocs documentation
       run: |
@@ -217,16 +212,14 @@ jobs:
         mkdir "%RUNNER_TEMP%\nina-publish\docs"
         xcopy "NINA.Docs\site" "%RUNNER_TEMP%\nina-publish\docs" /h/i/c/k/e/r/y
 
-    - name: Build WiX Setup Bundle
-      run: dotnet msbuild NINA.SetupBundle\NINA.SetupBundle.wixproj /p:Configuration=${{ env.BUILD_CONFIG }} /p:Platform=x64 /p:AllowUnsafeBlocks=true "/p:NinaPublishDir=$env:RUNNER_TEMP\nina-publish"
-
-    - name: Copy .pdb files to setup output folder
+    - name: Package .pdb symbol files
+      shell: pwsh
       run: |
-        $solutionDir = "$(Resolve-Path .)"
+        $version = "${{ needs.versioning.outputs.version }}"
         $pdbSource = "$env:RUNNER_TEMP\nina-publish"
-        $pdbTarget = "$solutionDir\NINA.SetupBundle\bin\x64\${{ env.BUILD_CONFIG }}"
+        $pdbStage = "$env:RUNNER_TEMP\nina-pdbs"
 
-        Remove-Item "$solutionDir\RELEASE_NOTES.rtf" -Force -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Path $pdbStage -Force | Out-Null
 
         $pdbFiles = @(
           "NINA.pdb",
@@ -245,9 +238,11 @@ jobs:
         )
 
         foreach ($file in $pdbFiles) {
-          Write-Host "Copying $file to setup output"
-          Copy-Item "$pdbSource\$file" "$pdbTarget\$file" -Force
+          Write-Host "Staging $file for symbol archive"
+          Copy-Item "$pdbSource\$file" "$pdbStage\$file" -Force
         }
+
+        Compress-Archive -Path "$pdbStage\*.pdb" -DestinationPath "NINAPdb_x64_$version.zip"
       
     - name: Pack all nugets
       run: |
@@ -265,18 +260,19 @@ jobs:
         dotnet pack .\NINA.CustomControlLibrary\NINA.CustomControlLibrary.csproj -c ${{ env.BUILD_CONFIG }} --output publish
         dotnet pack .\NINA.Plugin\NINA.Plugin.csproj -c ${{ env.BUILD_CONFIG }} --output publish
 
-    - name: Create ZIP files
-      run: |
-        $version = "${{ needs.versioning.outputs.version }}"
-        $outputPath = "NINA.SetupBundle\bin\x64\${{ env.BUILD_CONFIG }}"
-        Compress-Archive -Path "$outputPath\*.exe" -DestinationPath "NINASetupBundle_$version.zip"
-        Compress-Archive -Path "$outputPath\*.pdb" -DestinationPath "NINAPdb_x64_$version.zip"
-
-    - name: Upload zipped installer
+    - name: Upload unsigned publish payload
       uses: actions/upload-artifact@v4
       with:
-        name: zipped-installer
-        path: "NINASetupBundle_${{ needs.versioning.outputs.version }}.zip"
+        name: unsigned-publish
+        path: "${{ runner.temp }}\\nina-publish"
+        retention-days: 1
+        if-no-files-found: error
+
+    - name: Upload release notes RTF
+      uses: actions/upload-artifact@v4
+      with:
+        name: release-notes-rtf
+        path: RELEASE_NOTES.rtf
         retention-days: 1
         if-no-files-found: error
 
@@ -295,8 +291,147 @@ jobs:
         path: |
           RELEASE_NOTES.html
         retention-days: 1
+        if-no-files-found: error
 
-    - name: Upload NuGet packages
+    - name: Upload unsigned NuGet packages
+      uses: actions/upload-artifact@v4
+      with:
+        name: unsigned-nugets
+        path: |
+          publish/*.nupkg
+          publish/*.snupkg
+        retention-days: 1
+        if-no-files-found: error
+
+  sign-and-package:
+    name: Sign Artifacts and Build Setup
+    needs: [versioning, build]
+    runs-on: windows-latest
+    environment:
+      name: production-signing
+
+    steps:
+    - name: Checkout packaging and signing scripts
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ needs.versioning.outputs.commit_sha }}
+        sparse-checkout: |
+          global.json
+          Directory.Build.props
+          NINA.Setup
+          NINA.SetupBundle
+          .github/scripts
+
+    - name: Set up MSBuild
+      uses: microsoft/setup-msbuild@v2
+
+    - name: Set up .NET SDK
+      uses: actions/setup-dotnet@v4
+      with:
+        global-json-file: global.json
+
+    - name: Download unsigned publish payload
+      uses: actions/download-artifact@v4
+      with:
+        name: unsigned-publish
+        path: "${{ runner.temp }}\\nina-publish"
+
+    - name: Download release notes RTF
+      uses: actions/download-artifact@v4
+      with:
+        name: release-notes-rtf
+        path: .
+
+    - name: Download unsigned NuGet packages
+      uses: actions/download-artifact@v4
+      with:
+        name: unsigned-nugets
+        path: publish
+
+    - name: Restore WiX Setup Bundle packages
+      shell: pwsh
+      run: |
+        dotnet restore NINA.SetupBundle\NINA.SetupBundle.wixproj `
+          -p:Configuration=${{ env.BUILD_CONFIG }} `
+          -p:Platform=x64 `
+          "-p:NinaPublishDir=$env:RUNNER_TEMP\nina-publish"
+
+    - name: Set up Certum Cloud Code Signing
+      id: certum
+      uses: jay0lee/certum-cloud-code-sign@v1
+      with:
+        username: ${{ secrets.CERTUM_USERNAME }}
+        totp_secret: ${{ secrets.CERTUM_TOTP_SECRET }}
+
+    - name: Sign published application binaries
+      shell: pwsh
+      run: |
+        .github/scripts/sign-files.ps1 `
+          -PublishDirectory "$env:RUNNER_TEMP\nina-publish" `
+          -CertThumbprint "${{ steps.certum.outputs.cert-thumbprint }}" `
+          -SignToolPath "${{ steps.certum.outputs.signtool-path }}"
+
+    - name: Build and sign WiX Setup Bundle
+      shell: pwsh
+      run: |
+        dotnet msbuild NINA.SetupBundle\NINA.SetupBundle.wixproj `
+          /p:Configuration=${{ env.BUILD_CONFIG }} `
+          /p:Platform=x64 `
+          /p:AllowUnsafeBlocks=true `
+          "/p:NinaPublishDir=$env:RUNNER_TEMP\nina-publish" `
+          /p:SignOutput=true `
+          "/p:SignCertificateSha1=${{ steps.certum.outputs.cert-thumbprint }}" `
+          "/p:SignToolExe=${{ steps.certum.outputs.signtool-path }}" `
+          /p:SignTimestampUrl=http://time.certum.pl
+
+    - name: Verify signed installer outputs
+      shell: pwsh
+      run: |
+        $signTool = "${{ steps.certum.outputs.signtool-path }}"
+        $msi = Get-ChildItem -Path "NINA.Setup\bin\x64\${{ env.BUILD_CONFIG }}" -Filter "NINASetup.msi" -Recurse | Select-Object -First 1
+        $bundle = Get-ChildItem -Path "NINA.SetupBundle\bin\x64\${{ env.BUILD_CONFIG }}" -Filter "NINASetupBundle.exe" -Recurse | Select-Object -First 1
+
+        if (-not $msi) {
+          throw "Expected MSI output NINASetup.msi was not found."
+        }
+        if (-not $bundle) {
+          throw "Expected bundle output NINASetupBundle.exe was not found."
+        }
+
+        foreach ($target in @($msi.FullName, $bundle.FullName)) {
+          & $signTool verify /pa /v $target
+          if ($LASTEXITCODE -ne 0) {
+            throw "Signature verification failed for $target (exit code $LASTEXITCODE)."
+          }
+        }
+
+    - name: Sign and verify NuGet packages
+      shell: pwsh
+      run: |
+        .github/scripts/sign-nugets.ps1 `
+          -PackageDirectory "publish" `
+          -CertThumbprint "${{ steps.certum.outputs.cert-thumbprint }}"
+
+    - name: Teardown Certum Cloud Code Signing
+      if: always()
+      uses: jay0lee/certum-cloud-code-sign/teardown@v1
+
+    - name: Create installer ZIP
+      shell: pwsh
+      run: |
+        $version = "${{ needs.versioning.outputs.version }}"
+        $outputPath = "NINA.SetupBundle\bin\x64\${{ env.BUILD_CONFIG }}"
+        Compress-Archive -Path "$outputPath\*.exe" -DestinationPath "NINASetupBundle_$version.zip"
+
+    - name: Upload zipped installer
+      uses: actions/upload-artifact@v4
+      with:
+        name: zipped-installer
+        path: "NINASetupBundle_${{ needs.versioning.outputs.version }}.zip"
+        retention-days: 1
+        if-no-files-found: error
+
+    - name: Upload signed NuGet packages
       uses: actions/upload-artifact@v4
       with:
         name: nugets
@@ -304,13 +439,14 @@ jobs:
           publish/*.nupkg
           publish/*.snupkg
         retention-days: 1
+        if-no-files-found: error
 
   upload:
     name: Upload Setup to Backblaze B2
     runs-on: windows-latest    
     environment:
       name: build-upload
-    needs: [versioning, build]    
+    needs: [versioning, build, sign-and-package]    
 
     steps:
     - name: Download zipped installer
@@ -484,7 +620,7 @@ jobs:
   
   publish-nugets:
     name: Publish Nugets
-    needs: [versioning, build, upload]
+    needs: [versioning, build, sign-and-package, upload]
     runs-on: ubuntu-latest
     permissions:
       id-token: write
