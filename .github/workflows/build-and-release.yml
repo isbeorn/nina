@@ -27,7 +27,7 @@ jobs:
 
     steps:
     - name: Checkout merged version
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         ref: ${{ github.event.client_payload.merge_commit_sha }}
         fetch-depth: 0
@@ -162,10 +162,10 @@ jobs:
         b2 sync "b2://${{ secrets.B2_PRIVATE_BUCKET }}/Nikon" "NINA/External/x64/Nikon"
 
     - name: Set up MSBuild
-      uses: microsoft/setup-msbuild@v2
+      uses: microsoft/setup-msbuild@v3
 
     - name: Set up .NET SDK
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         global-json-file: global.json
 
@@ -261,7 +261,7 @@ jobs:
         dotnet pack .\NINA.Plugin\NINA.Plugin.csproj -c ${{ env.BUILD_CONFIG }} --output publish
 
     - name: Upload unsigned publish payload
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: unsigned-publish
         path: "${{ runner.temp }}\\nina-publish"
@@ -269,7 +269,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload release notes RTF
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: release-notes-rtf
         path: RELEASE_NOTES.rtf
@@ -277,7 +277,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload zipped symbols
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: zipped-symbols
         path: "NINAPdb_x64_${{ needs.versioning.outputs.version }}.zip"
@@ -285,7 +285,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload release notes
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: release-notes
         path: |
@@ -294,7 +294,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload unsigned NuGet packages
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: unsigned-nugets
         path: |
@@ -312,7 +312,7 @@ jobs:
 
     steps:
     - name: Checkout packaging and signing scripts
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         ref: ${{ needs.versioning.outputs.commit_sha }}
         persist-credentials: false
@@ -322,27 +322,27 @@ jobs:
           .github/scripts
 
     - name: Set up MSBuild
-      uses: microsoft/setup-msbuild@v2
+      uses: microsoft/setup-msbuild@v3
 
     - name: Set up .NET SDK
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         global-json-file: global.json
 
     - name: Download unsigned publish payload
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: unsigned-publish
         path: "${{ runner.temp }}\\nina-publish"
 
     - name: Download release notes RTF
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: release-notes-rtf
         path: .
 
     - name: Download unsigned NuGet packages
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: unsigned-nugets
         path: publish
@@ -357,7 +357,7 @@ jobs:
 
     - name: Set up Certum Cloud Code Signing
       id: certum
-      uses: jay0lee/certum-cloud-code-sign@v1
+      uses: jay0lee/certum-cloud-code-sign@a3324503499c49090869856eeeecfe95fb613d87 # v1
       with:
         username: ${{ secrets.CERTUM_USERNAME }}
         totp_secret: ${{ secrets.CERTUM_TOTP_SECRET }}
@@ -413,7 +413,7 @@ jobs:
 
     - name: Teardown Certum Cloud Code Signing
       if: always()
-      uses: jay0lee/certum-cloud-code-sign/teardown@v1
+      uses: jay0lee/certum-cloud-code-sign/teardown@a3324503499c49090869856eeeecfe95fb613d87 # v1
 
     - name: Create installer ZIP
       shell: pwsh
@@ -423,7 +423,7 @@ jobs:
         Compress-Archive -Path "$outputPath\*.exe" -DestinationPath "NINASetupBundle_$version.zip"
 
     - name: Upload zipped installer
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: zipped-installer
         path: "NINASetupBundle_${{ needs.versioning.outputs.version }}.zip"
@@ -431,7 +431,7 @@ jobs:
         if-no-files-found: error
 
     - name: Upload signed NuGet packages
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: nugets
         path: |
@@ -449,19 +449,19 @@ jobs:
 
     steps:
     - name: Download zipped installer
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: zipped-installer
         path: ./artifact
 
     - name: Download zipped symbols
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: zipped-symbols
         path: ./artifact
 
     - name: Download release notes
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: release-notes
         path: ./artifact
@@ -506,7 +506,7 @@ jobs:
         }
     
     - name: Upload versioninfo artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: version-info
         path: |
@@ -522,7 +522,7 @@ jobs:
     
     steps:
     - name: Download versioninfo artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: version-info
         path: ./artifact    
@@ -557,7 +557,7 @@ jobs:
     
     steps:
     - name: Download versioninfo artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: version-info
         path: ./artifact    
@@ -592,7 +592,7 @@ jobs:
     
     steps:
     - name: Download versioninfo artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: version-info
         path: ./artifact    
@@ -628,7 +628,7 @@ jobs:
     
     steps:
     - name: Download nuget artifact
-      uses: actions/download-artifact@v4
+      uses: actions/download-artifact@v8
       with:
         name: nugets
         path: ./publish    
