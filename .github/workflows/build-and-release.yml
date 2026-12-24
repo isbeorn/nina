@@ -315,9 +315,8 @@ jobs:
       uses: actions/checkout@v4
       with:
         ref: ${{ needs.versioning.outputs.commit_sha }}
+        persist-credentials: false
         sparse-checkout: |
-          global.json
-          Directory.Build.props
           NINA.Setup
           NINA.SetupBundle
           .github/scripts

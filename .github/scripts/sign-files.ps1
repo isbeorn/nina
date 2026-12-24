@@ -60,7 +60,7 @@ function Invoke-SignTool {
     )
 
     $PSNativeCommandUseErrorActionPreference = $false
-    & $ToolPath sign @SelectorArgs /fd SHA256 /tr $TimestampServer /td SHA256 /v @TargetPaths
+    & $ToolPath sign @SelectorArgs /fd SHA256 /tr $TimestampServer /td SHA256 /v @TargetPaths | Out-Host
     return ($LASTEXITCODE -eq 0)
 }
 
