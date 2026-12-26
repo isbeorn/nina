@@ -16,8 +16,10 @@ using FluentAssertions;
 using Moq;
 using NINA.Astrometry;
 using NINA.Core.Enum;
+using NINA.Core.Interfaces;
 using NINA.Core.Model;
 using NINA.Equipment.Interfaces.Mediator;
+using NINA.Image.ImageAnalysis;
 using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using NINA.Profile;
@@ -360,7 +362,8 @@ namespace NINA.Test.ViewModel {
             var profileService = new Mock<IProfileService>();
             profileService.SetupGet(x => x.ActiveProfile).Returns(profile.Object);
             return new ImageControlVM(profileService.Object, Mock.Of<ICameraMediator>(), Mock.Of<ITelescopeMediator>(),
-                Mock.Of<IImagingMediator>(), Mock.Of<IApplicationStatusMediator>());
+                Mock.Of<IImagingMediator>(), Mock.Of<IApplicationStatusMediator>(),
+                Mock.Of<IPluggableBehaviorSelector<IStarDetection>>());
         }
 
         private static void ExecutePrepareImageCommand(ImageControlVM imageControl) {

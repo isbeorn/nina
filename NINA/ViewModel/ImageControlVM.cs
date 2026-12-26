@@ -20,6 +20,7 @@ using System.Windows.Media.Imaging;
 using NINA.PlateSolving;
 using NINA.ViewModel.Interfaces;
 using NINA.Core.Enum;
+using NINA.Core.Interfaces;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NINA.Core.Model;
@@ -40,14 +41,16 @@ using System.Drawing.Imaging;
 
 namespace NINA.ViewModel {
 
-    internal class ImageControlVM : DockableVM, ICameraConsumer, IImageControlVM {
+    internal partial class ImageControlVM : DockableVM, ICameraConsumer, IImageControlVM {
 
         public ImageControlVM(
             IProfileService profileService, 
             ICameraMediator cameraMediator, 
             ITelescopeMediator telescopeMediator, 
             IImagingMediator imagingMediator,
-            IApplicationStatusMediator applicationStatusMediator) : base(profileService) {
+            IApplicationStatusMediator applicationStatusMediator,
+            IPluggableBehaviorSelector<IStarDetection> tiltDetector) : base(profileService) {
+            this.tiltDetector = tiltDetector;
             Title = Loc.Instance["LblImage"];
             ImageGeometry = (System.Windows.Media.GeometryGroup)System.Windows.Application.Current.Resources["PictureSVG"];
 
@@ -190,8 +193,9 @@ namespace NINA.ViewModel {
             try {
                 if(ShowAberration) { 
                     var vm = new AberrationInspectorVM(profileService);
-                    await vm.Initialize(RenderedImage.Image);
-                    Image = vm.MosaicImage;                    
+                    var frame = RenderedImage;
+                    await vm.Initialize(frame.Image);
+                    if (ShowAberration && ReferenceEquals(RenderedImage, frame)) { Image = vm.MosaicImage; }
                 } else {
                     await ProcessImageHelper();
                 }
@@ -219,7 +223,7 @@ namespace NINA.ViewModel {
             get => showAberration;
             set {
                 showAberration = value;
-                if (value) { ShowBahtinovAnalyzer = false; }
+                if (value) { ShowBahtinovAnalyzer = false; ShowTiltInspector = false; }
                 RaisePropertyChanged();
             }
         }
@@ -449,7 +453,18 @@ namespace NINA.ViewModel {
             get => _renderedImage;
             set {
                 _renderedImage = value;
+                var dispatcher = System.Windows.Application.Current?.Dispatcher;
+                if (dispatcher != null && !dispatcher.CheckAccess()) {
+                    dispatcher.InvokeAsync(ToggleTiltCommand.NotifyCanExecuteChanged);
+                } else {
+                    ToggleTiltCommand.NotifyCanExecuteChanged();
+                }
+
                 RaisePropertyChanged();
+                if (ShowTiltInspector) {
+                    RaisePropertyChanged(nameof(DisplayImage));
+                    RefreshTiltInspector();
+                }
             }
         }
 
@@ -491,6 +506,7 @@ namespace NINA.ViewModel {
                     }
                 }
                 RaisePropertyChanged();
+                RaisePropertyChanged(nameof(DisplayImage));
             }
         }
 
@@ -704,6 +720,7 @@ namespace NINA.ViewModel {
         }
 
         public void Dispose() {
+            ShowTiltInspector = false;
             this.cameraMediator.RemoveConsumer(this);
         }
     }
