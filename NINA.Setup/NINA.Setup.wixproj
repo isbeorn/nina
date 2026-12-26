@@ -14,8 +14,12 @@
     <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
     <IntermediateOutputPath>obj\$(Configuration)\</IntermediateOutputPath>
   </PropertyGroup>
+  <PropertyGroup>
+    <SignToolExe Condition="'$(SignToolExe)' == ''">signtool.exe</SignToolExe>
+    <SignTimestampUrl Condition="'$(SignTimestampUrl)' == ''">http://time.certum.pl</SignTimestampUrl>
+    <SignOutput Condition="'$(SignOutput)' == '' and '$(SignCertificateSha1)' != ''">true</SignOutput>
+  </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'SignedRelease|x86' ">
-    <SignOutput>True</SignOutput>
     <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
     <IntermediateOutputPath>obj\$(Configuration)\</IntermediateOutputPath>
   </PropertyGroup>
@@ -29,21 +33,6 @@
     <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'SignedRelease|x64' ">
-    <SignOutput>True</SignOutput>
-    <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
-    <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x64' ">
-    <DefineConstants>Debug</DefineConstants>
-    <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
-    <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
-    <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
-    <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
-  </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'SignedRelease|x64' ">
-    <SignOutput>True</SignOutput>
     <OutputPath>bin\$(Platform)\$(Configuration)\</OutputPath>
     <IntermediateOutputPath>obj\$(Platform)\$(Configuration)\</IntermediateOutputPath>
   </PropertyGroup>
@@ -191,13 +180,15 @@
   <ItemGroup>
     <Folder Include="Images" />
   </ItemGroup>
-  <!--<Target Name="SignCabs">
-    <Exec Command="signtool.exe sign /t http://timestamp.sectigo.com /i Sectigo /v /a /fd SHA256 &quot;%(SignCabs.FullPath)&quot;" />
+  <Import Project="Sdk.targets" Sdk="WixToolset.Sdk" Version="6.0.2" />
+  <Target Name="SignCabs">
+    <Error Condition="'$(SignCertificateSha1)' == ''" Text="SignCertificateSha1 must be set when SignOutput is true." />
+    <Exec Command="&quot;$(SignToolExe)&quot; sign /sha1 &quot;$(SignCertificateSha1)&quot; /fd SHA256 /tr &quot;$(SignTimestampUrl)&quot; /td SHA256 /v &quot;%(SignCabs.FullPath)&quot;" />
   </Target>
   <Target Name="SignMsi">
-    <Exec Command="signtool.exe sign /t http://timestamp.sectigo.com /i Sectigo /v /a /fd SHA256 &quot;%(SignMsi.FullPath)&quot;" />
-  </Target>-->
-  <Import Project="Sdk.targets" Sdk="WixToolset.Sdk" Version="6.0.2" />
+    <Error Condition="'$(SignCertificateSha1)' == ''" Text="SignCertificateSha1 must be set when SignOutput is true." />
+    <Exec Command="&quot;$(SignToolExe)&quot; sign /sha1 &quot;$(SignCertificateSha1)&quot; /fd SHA256 /tr &quot;$(SignTimestampUrl)&quot; /td SHA256 /v &quot;%(SignMsi.FullPath)&quot;" />
+  </Target>
   <PropertyGroup>
     <PostBuildEvent>
     </PostBuildEvent>

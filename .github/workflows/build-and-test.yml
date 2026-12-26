@@ -30,7 +30,7 @@ jobs:
       run: node --test .github/scripts/merge-version-pull-request.test.js
 
     - name: Setup .NET SDK
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         global-json-file: global.json
 
@@ -47,7 +47,7 @@ jobs:
       run: dotnet test NINA.Test/NINA.Test.csproj --configuration Debug --no-build -p:PlatformTarget=x64 --logger "trx;LogFileName=test-results.trx" --results-directory ./TestResults
 
     - name: Publish NUnit test results
-      uses: dorny/test-reporter@v2
+      uses: dorny/test-reporter@v3
       if: ${{ !cancelled() }}
       with:
         name: NUnit Tests
@@ -78,14 +78,14 @@ jobs:
 
     steps:
     - name: Checkout trusted merge policy
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         ref: ${{ github.event.pull_request.base.sha }}
         persist-credentials: false
         sparse-checkout: .github/scripts
 
     - name: Validate and merge version pull request
-      uses: actions/github-script@v7
+      uses: actions/github-script@v9
       with:
         script: |
           const mergeVersionPullRequest = require('./.github/scripts/merge-version-pull-request.js');

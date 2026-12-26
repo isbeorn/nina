@@ -1411,7 +1411,6 @@
                         VerticalAlignment="Center"
                         Text="{Binding ProgressExposures}" />
                     <TextBlock Text="/" />
-                    <!--  Because we're not bound to an Expression, changing the Definition won't trigger PropertyChanged on the old AfterExposures property  -->
                     <TextBlock VerticalAlignment="Center" Text="{Binding AfterExposuresExpression.Value}" />
                 </StackPanel>
             </view:SequenceBlockView.SequenceItemProgressContent>

@@ -5,7 +5,11 @@ param(
     [string]$Mode = 'ReadyToRun',
     [ValidateSet('Release', 'SignedRelease')]
     [string]$Configuration = 'Release',
-    [switch]$Sign
+    [switch]$Sign,
+    [string]$CertThumbprint,
+    [string]$TimestampUrl = 'http://time.certum.pl',
+    [string]$SignToolPath,
+    [switch]$RequireSign
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,31 +46,23 @@ foreach ($vendor in @('Canon', 'Nikon')) {
 }
 
 if ($Sign) {
-    # R2R rewrites assemblies. Attempt final signing with the existing optional-signing policy.
-    $signTool = Get-Command signtool.exe -ErrorAction SilentlyContinue
-    if (!$signTool) {
-        Write-Warning 'signtool.exe is unavailable. Skipping optional signing of the published application.'
-    } else {
-        $PSNativeCommandUseErrorActionPreference = $false
-        $files = Get-ChildItem -LiteralPath $outputPath -File | Where-Object {
-            $_.Name -like 'NINA*.dll' -or $_.Name -in @('NINA.exe', 'Accord.Imaging.dll', 'nikoncswrapper.dll')
-        }
-        foreach ($file in $files) {
-            try {
-                & $signTool.Source sign /t http://timestamp.sectigo.com /i Sectigo /a /fd SHA256 $file.FullName
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Warning "Optional signing failed for $($file.Name) (exit code $LASTEXITCODE)."
-                    continue
-                }
-                & $signTool.Source verify /pa $file.FullName
-                if ($LASTEXITCODE -ne 0) {
-                    Write-Warning "Signature verification failed for $($file.Name) (exit code $LASTEXITCODE)."
-                }
-            } catch {
-                Write-Warning "Optional signing could not complete for $($file.Name): $($_.Exception.Message)"
-            }
-        }
+    # R2R rewrites assemblies. Sign the final published outputs via the shared Certum signing helper.
+    $signScript = Join-Path $PSScriptRoot 'sign-files.ps1'
+    $signArgs = @{
+        PublishDirectory = $outputPath
+        TimestampUrl     = $TimestampUrl
     }
+    if (-not [string]::IsNullOrWhiteSpace($CertThumbprint)) {
+        $signArgs['CertThumbprint'] = $CertThumbprint
+    }
+    if (-not [string]::IsNullOrWhiteSpace($SignToolPath)) {
+        $signArgs['SignToolPath'] = $SignToolPath
+    }
+    if (-not $RequireSign) {
+        $signArgs['AllowFailure'] = $true
+    }
+
+    & $signScript @signArgs
 }
 
 $timer.Stop()
