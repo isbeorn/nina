@@ -18,6 +18,7 @@ using NINA.View;
 using NINA.View.Equipment;
 using NINA.View.Sequencer.AdvancedSequencer;
 using System.Collections.Generic;
+using System.Dynamic;
 using System.Linq;
 using System.Threading;
 using System.Windows;
@@ -80,6 +81,25 @@ namespace NINA.Test.View {
                 "Main_Tab_Sequencer",
                 "Main_Tab_Imaging",
                 "Main_StatusBar_About"
+            ]);
+        }
+
+        [Test]
+        public void MainWindow_ExposesContentOfTheSelectedTabs() {
+            MainWindow window = new MainWindow();
+            FrameworkElement content = (FrameworkElement)window.Content;
+            window.Content = null;
+
+            // Selects the equipment tab, whose content is otherwise not created
+            dynamic application = new ExpandoObject();
+            application.TabIndex = 0;
+            content.DataContext = new { AppVM = (object)application };
+
+            PeerIds(content).Should().Contain([
+                "Equipment_Tab_Camera",
+                "Equipment_Camera_DeviceList",
+                "Equipment_Camera_Connect",
+                "Equipment_Camera_Disconnect"
             ]);
         }
 

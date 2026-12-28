@@ -6,7 +6,7 @@
     This Source Code Form is subject to the terms of the Mozilla Public
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.-->
-<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:behaviors="clr-namespace:NINA.WPF.Base.Behaviors">
 
     <Style x:Key="LeftTabItem" TargetType="{x:Type TabItem}">
         <Setter Property="Template">
@@ -96,7 +96,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,0">
                 <ContentPresenter
-                    x:Name="ContentPresenter"
+                    x:Name="PART_SelectedContentHost"
                     Margin="0,0,0,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
@@ -117,7 +117,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,0">
                 <ContentPresenter
-                    x:Name="ContentPresenter"
+                    x:Name="PART_SelectedContentHost"
                     Margin="0,0,0,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
@@ -142,7 +142,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,1,0,0">
                 <ContentPresenter
-                    x:Name="ContentPresenter"
+                    x:Name="PART_SelectedContentHost"
                     Margin="1,0,0,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
@@ -154,6 +154,7 @@
 
     <Style TargetType="{x:Type TabControl}">
 
+        <Setter Property="behaviors:TabFocusBehavior.KeepFocusOnHeader" Value="True" />
         <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
         <Style.Triggers>
             <Trigger Property="TabStripPlacement" Value="Left">
@@ -191,7 +192,7 @@
                 BorderBrush="{StaticResource BorderBrush}"
                 BorderThickness="0,0,0,0">
                 <ContentPresenter
-                    x:Name="ContentPresenter"
+                    x:Name="PART_SelectedContentHost"
                     Margin="0,0,0,0"
                     HorizontalAlignment="Stretch"
                     VerticalAlignment="Stretch"
@@ -201,6 +202,7 @@
     </ControlTemplate>
 
     <Style x:Key="SecondLevelTabControl" TargetType="{x:Type TabControl}">
+        <Setter Property="behaviors:TabFocusBehavior.KeepFocusOnHeader" Value="True" />
         <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
         <Style.Triggers>
             <Trigger Property="TabStripPlacement" Value="Left">
