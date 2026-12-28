@@ -31,7 +31,7 @@
                 </CollectionViewSource.GroupDescriptions>
             </CollectionViewSource>
             <DataTemplate x:Key="DeviceItemTemplate">
-                <TextBlock Margin="10,0,0,0" Text="{Binding DisplayName}" />
+                <TextBlock AutomationProperties.AutomationId="{Binding Id}" Margin="10,0,0,0" Text="{Binding DisplayName}" />
             </DataTemplate>
             <Style x:Key="ContainerStyle" TargetType="{x:Type GroupItem}">
                 <Setter Property="Template">
@@ -73,6 +73,7 @@
             LoadingImageBrush="{StaticResource PrimaryBrush}"
             Visibility="{Binding ConnectCommand.Execution.IsNotCompleted, Converter={StaticResource BooleanToVisibilityCollapsedConverter}, FallbackValue=Collapsed}" />
         <ComboBox
+            AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:Connector}}, StringFormat={}{0}_DeviceList}"
             Grid.Column="1"
             MinHeight="40"
             IsSynchronizedWithCurrentItem="False"
@@ -96,6 +97,7 @@
             </ComboBox.GroupStyle>
         </ComboBox>
         <Button
+            AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:Connector}}, StringFormat={}{0}_Setup}"
             Grid.Column="2"
             Width="40"
             Height="40"
@@ -126,6 +128,7 @@
             </Grid>
         </Button>
         <ninactrl:AsyncProcessButton
+            AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:Connector}}, StringFormat={}{0}_Refresh}"
             Grid.Column="3"
             Width="40"
             Height="40"
@@ -146,6 +149,7 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Center">
             <ninactrl:CancellableButton
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:Connector}}, StringFormat={}{0}_Connect}"
                 ButtonForegroundBrush="{StaticResource ButtonForegroundDisabledBrush}"
                 ButtonImage="{StaticResource PowerSVG}"
                 CancelButtonImage="{StaticResource CancelSVG}"
@@ -156,6 +160,7 @@
                 ToolTip="{ns:Loc LblConnect}"
                 Visibility="{Binding ShowDisconnect, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
             <Button
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:Connector}}, StringFormat={}{0}_Disconnect}"
                 Command="{Binding DisconnectCommand}"
                 IsEnabled="{Binding ShowDisconnect}"
                 Visibility="{Binding ShowDisconnect, Converter={StaticResource VisibilityConverter}}">

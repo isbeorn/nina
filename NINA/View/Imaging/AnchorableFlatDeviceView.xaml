@@ -7,6 +7,7 @@
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.-->
 <UserControl
+    AutomationProperties.AutomationId="Imaging_Panel_FlatDevice"
     x:Class="NINA.View.AnchorableFlatDeviceView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -77,6 +78,7 @@
                                     Text="{ns:Loc LblLight}"
                                     TextWrapping="WrapWithOverflow" />
                                 <CheckBox
+                                    AutomationProperties.AutomationId="Imaging_FlatDevice_ToggleLight"
                                     Grid.Column="1"
                                     Margin="5,0,0,0"
                                     HorizontalAlignment="Left"
@@ -133,6 +135,7 @@
                                         <RowDefinition />
                                     </Grid.RowDefinitions>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Imaging_FlatDevice_Brightness"
                                         x:Name="BrightnessInput"
                                         Grid.Row="0"
                                         Grid.Column="1"
@@ -142,6 +145,7 @@
                                         IsEnabled="{Binding FlatDeviceInfo.Connected}"
                                         Text="{Binding Brightness}" />
                                     <Button
+                                        AutomationProperties.AutomationId="Imaging_FlatDevice_SetBrightness"
                                         Grid.Row="1"
                                         Grid.Column="1"
                                         MinWidth="80"
@@ -187,6 +191,7 @@
                                     </Grid.RowDefinitions>
                                     <Grid Grid.Column="1" IsEnabled="{Binding FlatDeviceInfo, Converter={StaticResource InverseNullToBooleanConverter}}">
                                         <Button
+                                            AutomationProperties.AutomationId="Imaging_FlatDevice_OpenCover"
                                             MinWidth="80"
                                             Margin="5,5,0,0"
                                             HorizontalAlignment="Stretch"
@@ -199,6 +204,7 @@
                                         Grid.Column="1"
                                         IsEnabled="{Binding FlatDeviceInfo, Converter={StaticResource InverseNullToBooleanConverter}}">
                                         <Button
+                                            AutomationProperties.AutomationId="Imaging_FlatDevice_CloseCover"
                                             MinWidth="80"
                                             Margin="5,5,0,0"
                                             HorizontalAlignment="Stretch"

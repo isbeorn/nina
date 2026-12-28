@@ -36,6 +36,7 @@
                 <UniformGrid VerticalAlignment="Center" Columns="2">
                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblExposureTime}" />
                     <ninactrl:UnitTextBox
+                        AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:CameraControlView}}, StringFormat={}{0}_ExposureTime}"
                         MinWidth="50"
                         Margin="5,0,0,0"
                         VerticalContentAlignment="Center"
@@ -57,6 +58,7 @@
                 <UniformGrid VerticalAlignment="Center" Columns="2">
                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblFilter}" />
                     <ComboBox
+                        AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:CameraControlView}}, StringFormat={}{0}_Filter}"
                         Margin="5,0,0,0"
                         DisplayMemberPath="Name"
                         SelectedItem="{Binding MySelectedFilter, Converter={StaticResource FilterWheelFilterConverter}}"
@@ -81,6 +83,7 @@
                 <UniformGrid VerticalAlignment="Center" Columns="2">
                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblBinning}" />
                     <ComboBox
+                        AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:CameraControlView}}, StringFormat={}{0}_Binning}"
                         Height="25"
                         Margin="5,0,0,0"
                         DisplayMemberPath="Name"
@@ -98,6 +101,7 @@
                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblGain}" />
                     <Grid Margin="5,0,0,0">
                         <ComboBox
+                            AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:CameraControlView}}, StringFormat={}{0}_GainPreset}"
                             DisplayMemberPath="Text"
                             IsSynchronizedWithCurrentItem="True"
                             SelectedValuePath="Text"
@@ -126,6 +130,7 @@
                             </ComboBox.SelectedValue>
                         </ComboBox>
                         <ninactrl:HintTextBox
+                            AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:CameraControlView}}, StringFormat={}{0}_Gain}"
                             VerticalAlignment="Center"
                             HorizontalContentAlignment="Left"
                             VerticalContentAlignment="Center"
@@ -169,6 +174,7 @@
             Visibility="{Binding MyCommand, Converter={StaticResource NullToVisibilityCollapsedConverter}}">
 
             <ToggleButton
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:CameraControlView}}, StringFormat={}{0}_Loop}"
                 Width="45"
                 Height="45"
                 IsChecked="{Binding MyLoop}">
@@ -210,6 +216,7 @@
             </ToggleButton>
 
             <ninactrl:CancellableButton
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:CameraControlView}}, StringFormat={}{0}_Start}"
                 Width="45"
                 Height="45"
                 Margin="5,0,5,0"

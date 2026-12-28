@@ -43,6 +43,7 @@
                             FontSize="20"
                             Text="{ns:Loc LblDome}" />
                         <equip:Connector
+                            AutomationProperties.AutomationId="Equipment_Dome"
                             Grid.Column="1"
                             CancelCommand="{Binding CancelConnectCommand}"
                             ConnectCommand="{Binding ConnectCommand}"
@@ -224,6 +225,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblDomeFollowingViaNINA}" />
                                 <CheckBox
+                                    AutomationProperties.AutomationId="Equipment_Dome_Follow"
                                     Grid.Column="1"
                                     Width="120"
                                     Height="25"
@@ -256,6 +258,7 @@
                             VerticalAlignment="Bottom">
                             <StackPanel Orientation="Vertical">
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_Dome_Sync"
                                     Width="80"
                                     Height="80"
                                     Margin="5"
@@ -272,6 +275,7 @@
                                     </Button.ToolTip>
                                 </Button>
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_Dome_FindHome"
                                     Width="80"
                                     Height="80"
                                     Margin="5"
@@ -314,6 +318,7 @@
                                     IsEnabled="{Binding DomeInfo.CanSetShutter}"
                                     Orientation="Horizontal">
                                     <Button
+                                        AutomationProperties.AutomationId="Equipment_Dome_CloseShutter"
                                         Width="40"
                                         Height="40"
                                         Margin="5"
@@ -333,6 +338,7 @@
                                     </Button>
                                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblDomeShutter}" />
                                     <Button
+                                        AutomationProperties.AutomationId="Equipment_Dome_OpenShutter"
                                         Width="40"
                                         Height="40"
                                         Margin="5"
@@ -360,6 +366,7 @@
                                     IsEnabled="{Binding DomeInfo.CanSetAzimuth}"
                                     Orientation="Horizontal">
                                     <Button
+                                        AutomationProperties.AutomationId="Equipment_Dome_RotateCounterClockwise"
                                         Width="40"
                                         Height="40"
                                         Margin="5"
@@ -373,6 +380,7 @@
                                         </Button.ToolTip>
                                     </Button>
                                     <ninactrl:UnitTextBox
+                                        AutomationProperties.AutomationId="Equipment_Dome_RotateDegrees"
                                         MinWidth="30"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -391,6 +399,7 @@
                                         </TextBox.Text>
                                     </ninactrl:UnitTextBox>
                                     <Button
+                                        AutomationProperties.AutomationId="Equipment_Dome_RotateClockwise"
                                         Width="40"
                                         Height="40"
                                         Margin="5"
@@ -413,6 +422,7 @@
                                     IsEnabled="{Binding DomeInfo.CanSetAzimuth}"
                                     Orientation="Horizontal">
                                     <ninactrl:UnitTextBox
+                                        AutomationProperties.AutomationId="Equipment_Dome_TargetAzimuth"
                                         MinWidth="30"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -428,6 +438,7 @@
                                         </TextBox.Text>
                                     </ninactrl:UnitTextBox>
                                     <Button
+                                        AutomationProperties.AutomationId="Equipment_Dome_Slew"
                                         Width="80"
                                         Height="40"
                                         Margin="10,5,5,5"
@@ -451,6 +462,7 @@
                             VerticalAlignment="Bottom">
                             <StackPanel Orientation="Vertical">
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_Dome_Stop"
                                     Width="80"
                                     Height="80"
                                     Margin="5"
@@ -463,6 +475,7 @@
                                     </Button.ToolTip>
                                 </Button>
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_Dome_Park"
                                     Width="80"
                                     Height="80"
                                     Margin="5"
@@ -477,6 +490,7 @@
                                     </Button.ToolTip>
                                 </Button>
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_Dome_SetParkPosition"
                                     Width="80"
                                     Height="80"
                                     Margin="5"

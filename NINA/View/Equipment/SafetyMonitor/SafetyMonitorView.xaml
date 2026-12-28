@@ -33,6 +33,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblSafetyMonitor}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_SafetyMonitor"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"

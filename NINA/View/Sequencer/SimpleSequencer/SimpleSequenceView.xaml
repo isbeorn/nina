@@ -73,6 +73,7 @@
                         Foreground="{StaticResource ButtonForegroundBrush}"
                         Text="{Binding Sequencer.MainContainer.SequenceTitle, UpdateSourceTrigger=PropertyChanged}" />
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Simple_Reset"
                         Width="35"
                         Margin="5"
                         HorizontalAlignment="Right"
@@ -101,6 +102,7 @@
                     </Grid.ColumnDefinitions>
 
                     <ListView
+                        AutomationProperties.AutomationId="Sequencer_Simple_TargetList"
                         MaxHeight="65"
                         Margin="-5,0,0,0"
                         BorderBrush="Transparent"
@@ -218,6 +220,7 @@
                     </ListView>
                     <StackPanel Grid.Column="1" Orientation="Horizontal">
                         <Button
+                            AutomationProperties.AutomationId="Sequencer_Simple_MoveTargetLeft"
                             Grid.Column="1"
                             Width="35"
                             Command="{Binding MoveLeftCommand}"
@@ -235,6 +238,7 @@
                                 UseLayoutRounding="True" />
                         </Button>
                         <Button
+                            AutomationProperties.AutomationId="Sequencer_Simple_MoveTargetRight"
                             Grid.Column="2"
                             Width="35"
                             Command="{Binding MoveRightCommand}"
@@ -252,6 +256,7 @@
                                 UseLayoutRounding="True" />
                         </Button>
                         <Button
+                            AutomationProperties.AutomationId="Sequencer_Simple_SaveTargetSet"
                             Grid.Column="3"
                             Width="35"
                             Command="{Binding SaveTargetSetCommand}">
@@ -268,6 +273,7 @@
                                 UseLayoutRounding="True" />
                         </Button>
                         <Button
+                            AutomationProperties.AutomationId="Sequencer_Simple_AddTarget"
                             Grid.Column="4"
                             Width="35"
                             Command="{Binding AddTargetCommand}">
@@ -437,6 +443,7 @@
             <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                 <StackPanel Grid.Row="2" Orientation="Horizontal">
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Simple_Overview"
                         Width="40"
                         Command="{Binding SwitchToOverviewCommand}"
                         Visibility="{Binding Source={StaticResource ProfileService}, Path=ActiveProfile.SequenceSettings.DisableSimpleSequencer, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -453,6 +460,7 @@
                             UseLayoutRounding="True" />
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Simple_AddExposure"
                         Width="40"
                         Margin="1,0,0,0"
                         Command="{Binding SelectedTarget.AddSimpleExposureCommand}">
@@ -469,6 +477,7 @@
                             UseLayoutRounding="True" />
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Simple_RemoveExposure"
                         Width="40"
                         Margin="1,0,0,0"
                         Command="{Binding SelectedTarget.RemoveSimpleExposureCommand}">
@@ -486,6 +495,7 @@
                     </Button>
 
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Simple_ResetExposure"
                         Width="40"
                         Margin="1,0,0,0"
                         Command="{Binding SelectedTarget.ResetSimpleExposureCommand}"
@@ -504,6 +514,7 @@
                     </Button>
 
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Simple_PromoteExposure"
                         Width="40"
                         Margin="1,0,0,0"
                         Command="{Binding SelectedTarget.PromoteSimpleExposureCommand}">
@@ -521,6 +532,7 @@
                     </Button>
 
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Simple_DemoteExposure"
                         Width="40"
                         Margin="1,0,0,0"
                         Command="{Binding SelectedTarget.DemoteSimpleExposureCommand}">
@@ -538,6 +550,7 @@
                     </Button>
                 </StackPanel>
                 <Button
+                    AutomationProperties.AutomationId="Sequencer_Simple_Save"
                     Width="40"
                     Margin="1,0,0,0"
                     Command="{Binding SaveSequenceCommand}">
@@ -555,6 +568,7 @@
                 </Button>
 
                 <Button
+                    AutomationProperties.AutomationId="Sequencer_Simple_SaveAs"
                     Width="40"
                     Margin="1,0,0,0"
                     Command="{Binding SaveAsSequenceCommand}">
@@ -572,6 +586,7 @@
                 </Button>
 
                 <Button
+                    AutomationProperties.AutomationId="Sequencer_Simple_Load"
                     Width="40"
                     Margin="1,0,0,0"
                     Command="{Binding LoadSequenceCommand}">
@@ -590,7 +605,7 @@
             </StackPanel>
             <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
                 <Grid MinWidth="100">
-                    <Button Command="{Binding BuildSequenceCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBooleanConverter}}">
+                    <Button AutomationProperties.AutomationId="Sequencer_Simple_New" Command="{Binding BuildSequenceCommand}" IsEnabled="{Binding IsRunning, Converter={StaticResource InverseBooleanConverter}}">
                         <Button.ToolTip>
                             <ToolTip ToolTipService.ShowOnDisabled="True">
                                 <TextBlock Text="{ns:Loc LblBuildSequenceTooltip}" />
@@ -606,6 +621,7 @@
                 </Grid>
                 <Grid MinWidth="300" Margin="5,0,0,0">
                     <ninactrl:AsyncProcessButton
+                        AutomationProperties.AutomationId="Sequencer_Simple_Start"
                         ButtonForegroundBrush="{StaticResource ButtonForegroundBrush}"
                         ButtonImage="{StaticResource PlaySVG}"
                         CancelButtonImage="{StaticResource StopSVG}"

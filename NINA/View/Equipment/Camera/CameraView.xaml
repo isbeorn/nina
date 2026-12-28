@@ -47,6 +47,7 @@
                             FontSize="20"
                             Text="{ns:Loc LblCamera}" />
                         <local:Connector
+                            AutomationProperties.AutomationId="Equipment_Camera"
                             Grid.Column="1"
                             CancelCommand="{Binding CancelConnectCommand}"
                             ConnectCommand="{Binding ConnectCommand}"
@@ -443,6 +444,7 @@
                             </StackPanel>
                             <Grid>
                                 <ninactrl:IntStepperControl
+                                    AutomationProperties.AutomationId="Equipment_Camera_Gain"
                                     Width="200"
                                     HorizontalAlignment="Right"
                                     IsEnabled="{Binding Cam.CanSetGain}"
@@ -452,6 +454,7 @@
                                     Visibility="{Binding Cam.Gains, Converter={StaticResource InverseCollectionContainsItemsToVisibilityConverter}}"
                                     Value="{Binding DefaultGain, Mode=TwoWay}" />
                                 <ComboBox
+                                    AutomationProperties.AutomationId="Equipment_Camera_GainPreset"
                                     Width="200"
                                     HorizontalAlignment="Right"
                                     ItemsSource="{Binding Cam.Gains}"
@@ -478,6 +481,7 @@
                                 </StackPanel>
                             </StackPanel>
                             <ninactrl:IntStepperControl
+                                AutomationProperties.AutomationId="Equipment_Camera_Offset"
                                 Width="200"
                                 HorizontalAlignment="Right"
                                 MaxValue="{Binding Cam.OffsetMax}"
@@ -504,6 +508,7 @@
                                 </StackPanel>
                             </StackPanel>
                             <ninactrl:IntStepperControl
+                                AutomationProperties.AutomationId="Equipment_Camera_UsbLimit"
                                 Width="200"
                                 HorizontalAlignment="Right"
                                 MaxValue="{Binding Cam.USBLimitMax}"
@@ -518,6 +523,7 @@
                                 </TextBlock.ToolTip>
                             </TextBlock>
                             <ComboBox
+                                AutomationProperties.AutomationId="Equipment_Camera_ReadoutModeSnapshot"
                                 Width="200"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center"
@@ -531,6 +537,7 @@
                                 </TextBlock.ToolTip>
                             </TextBlock>
                             <ComboBox
+                                AutomationProperties.AutomationId="Equipment_Camera_ReadoutModeNormal"
                                 Width="200"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center"
@@ -1279,6 +1286,7 @@
                                     Columns="2">
                                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblDewHeater}" />
                                     <CheckBox
+                                        AutomationProperties.AutomationId="Equipment_Camera_DewHeater"
                                         Margin="5,0,0,0"
                                         HorizontalAlignment="Left"
                                         Command="{Binding SetDewHeaterCommand}"
@@ -1299,6 +1307,7 @@
                                     Columns="2">
                                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblCoolerOn}" />
                                     <CheckBox
+                                        AutomationProperties.AutomationId="Equipment_Camera_Cooler"
                                         Height="20"
                                         Margin="5,0,0,0"
                                         HorizontalAlignment="Left"
@@ -1399,6 +1408,7 @@
                                         DockPanel.Dock="Left"
                                         Text="{ns:Loc LblTargetTemp}" />
                                     <ninactrl:StepperControl
+                                        AutomationProperties.AutomationId="Equipment_Camera_TargetTemperature"
                                         Grid.Column="1"
                                         MinWidth="120"
                                         IsEnabled="{Binding TempChangeRunning, Converter={StaticResource InverseBooleanConverter}}"
@@ -1425,6 +1435,7 @@
                                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblMinDuration}" />
 
                                     <ninactrl:StepperControl
+                                        AutomationProperties.AutomationId="Equipment_Camera_CoolingDuration"
                                         Grid.Column="1"
                                         MinWidth="120"
                                         IsEnabled="{Binding TempChangeRunning, Converter={StaticResource InverseBooleanConverter}}"
@@ -1443,6 +1454,7 @@
                                 </Grid>
 
                                 <ninactrl:CancellableButton
+                                    AutomationProperties.AutomationId="Equipment_Camera_Cool"
                                     Grid.RowSpan="2"
                                     Grid.Column="1"
                                     Width="40"
@@ -1478,6 +1490,7 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblMinDuration}" />
                                     <ninactrl:StepperControl
+                                        AutomationProperties.AutomationId="Equipment_Camera_WarmingDuration"
                                         Grid.Column="1"
                                         MinWidth="120"
                                         IsEnabled="{Binding TempChangeRunning, Converter={StaticResource InverseBooleanConverter}}"
@@ -1495,6 +1508,7 @@
                                     </ninactrl:StepperControl>
                                 </Grid>
                                 <ninactrl:CancellableButton
+                                    AutomationProperties.AutomationId="Equipment_Camera_Warm"
                                     Grid.Column="1"
                                     Width="40"
                                     Height="40"

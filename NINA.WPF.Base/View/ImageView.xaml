@@ -36,6 +36,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:ImageView}}, StringFormat={}{0}_ZoomIn}"
                 Grid.Column="0"
                 Margin="2.5"
                 Click="ButtonZoomIn_Click">
@@ -54,6 +55,7 @@
                 </Grid>
             </Button>
             <Button
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:ImageView}}, StringFormat={}{0}_ZoomOut}"
                 Grid.Column="1"
                 Margin="2.5"
                 Click="ButtonZoomOut_Click">
@@ -72,6 +74,7 @@
                 </Grid>
             </Button>
             <Button
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:ImageView}}, StringFormat={}{0}_ZoomFit}"
                 Grid.Column="2"
                 Margin="2.5"
                 Click="ButtonZoomReset_Click">
@@ -90,6 +93,7 @@
                 </Grid>
             </Button>
             <Button
+                AutomationProperties.AutomationId="{Binding Path=(AutomationProperties.AutomationId), RelativeSource={RelativeSource AncestorType={x:Type local:ImageView}}, StringFormat={}{0}_ZoomOneToOne}"
                 Grid.Column="3"
                 Margin="2.5"
                 Click="ButtonZoomOneToOne_Click">

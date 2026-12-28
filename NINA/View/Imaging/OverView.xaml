@@ -243,6 +243,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <ToggleButton
+                                    AutomationProperties.AutomationId="{Binding ContentId, StringFormat=Imaging_InfoPanel_{0}}"
                                     Width="30"
                                     Height="30"
                                     Margin="2.5"
@@ -330,6 +331,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <ToggleButton
+                                    AutomationProperties.AutomationId="{Binding ContentId, StringFormat=Imaging_Tool_{0}}"
                                     Width="30"
                                     Height="30"
                                     Margin="2.5"
@@ -408,6 +410,7 @@
                 </Grid>
 
                 <ToggleButton
+                    AutomationProperties.AutomationId="Imaging_Layout_Lock"
                     Grid.Column="2"
                     Width="30"
                     Height="30"

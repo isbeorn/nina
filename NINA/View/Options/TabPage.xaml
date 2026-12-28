@@ -23,7 +23,7 @@
         MinWidth="40"
         Style="{StaticResource SecondLevelTabControl}"
         TabStripPlacement="Left">
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Options_Tab_General">
             <TabItem.Header>
                 <Grid>
                     <Grid MinWidth="65" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -61,7 +61,7 @@
                 <local:GeneralView />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Options_Tab_Equipment">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -99,7 +99,7 @@
                 <local:EquipmentView />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Options_Tab_AutoFocus">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -137,7 +137,7 @@
                 <local:AutoFocusView />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Options_Tab_Dome">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -175,7 +175,7 @@
                 <local:DomeView />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Options_Tab_Imaging">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -213,7 +213,7 @@
                 <local:ImagingView />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Options_Tab_PlateSolving">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">

@@ -189,6 +189,7 @@
             </Setter>
         </Style>
         <Style x:Key="PluginRow" TargetType="ListBoxItem">
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding Identifier}" />
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
@@ -316,6 +317,7 @@
             Style="{StaticResource SecondLevelTabControl}"
             TabStripPlacement="Left">
             <TabItem
+                AutomationProperties.AutomationId="Plugins_Tab_Installed"
                 x:Name="InstalledPluginsTab"
                 AutomationProperties.Name="{ns:Loc LblInstalled}"
                 Header="{ns:Loc LblInstalled}"
@@ -323,6 +325,7 @@
                 Tag="{StaticResource SaveSVG}"
                 ToolTip="{ns:Loc LblInstalled}" />
             <TabItem
+                AutomationProperties.AutomationId="Plugins_Tab_Available"
                 x:Name="AvailablePluginsTab"
                 AutomationProperties.Name="{ns:Loc LblAvailable}"
                 Header="{ns:Loc LblAvailable}"
@@ -388,6 +391,7 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ninactrl:HintTextBox
+                            AutomationProperties.AutomationId="Plugins_List_Search"
                             x:Name="PluginSearch"
                             MinHeight="30"
                             Margin="0,0,0,0"
@@ -406,6 +410,7 @@
                             </ninactrl:HintTextBox.Resources>
                         </ninactrl:HintTextBox>
                         <Button
+                            AutomationProperties.AutomationId="Plugins_List_Refresh"
                             x:Name="RefreshPluginsButton"
                             Grid.Column="1"
                             Width="30"
@@ -424,6 +429,7 @@
                         </Button>
                     </Grid>
                     <xceed:CheckComboBox
+                        AutomationProperties.AutomationId="Plugins_List_Tags"
                         x:Name="PluginTagFilter"
                         MinHeight="30"
                         Margin="0,8,5,0"
@@ -435,6 +441,7 @@
                         Style="{StaticResource PluginTagFilterStyle}" />
                     <StackPanel Visibility="{Binding IsInstalledTab, Converter={StaticResource VisibleWhenTrue}}">
                         <Button
+                            AutomationProperties.AutomationId="Plugins_List_UpdateAll"
                             x:Name="UpdateAllPluginsButton"
                             Margin="0,8,5,0"
                             HorizontalAlignment="Stretch"
@@ -446,6 +453,7 @@
                     </StackPanel>
                 </StackPanel>
                 <ListBox
+                    AutomationProperties.AutomationId="Plugins_List_Plugins"
                     x:Name="PluginList"
                     Grid.Row="1"
                     AutomationProperties.Name="{ns:Loc LblPlugins}"
@@ -466,6 +474,7 @@
                     Visibility="{Binding HasResults, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                     <TextBlock Text="{Binding EmptyMessage}" TextAlignment="Center" TextWrapping="Wrap" />
                     <Button
+                        AutomationProperties.AutomationId="Plugins_List_ClearFilters"
                         x:Name="ClearPluginFiltersButton"
                         Margin="0,12,0,0"
                         Command="{Binding ClearFiltersCommand}"
@@ -530,6 +539,7 @@
                             VerticalAlignment="Top"
                             Rows="1">
                             <Button
+                                AutomationProperties.AutomationId="Plugins_Details_Install"
                                 x:Name="InstallPluginButton"
                                 Margin="8,0,0,8"
                                 Command="{Binding InstallPluginCommand}"
@@ -538,6 +548,7 @@
                                 <TextBlock Margin="12,6" Foreground="{StaticResource ButtonForegroundBrush}" Style="{StaticResource StandardTextBlock}" Text="{ns:Loc LblInstall}" TextWrapping="Wrap" />
                             </Button>
                             <Button
+                                AutomationProperties.AutomationId="Plugins_Details_Update"
                                 x:Name="UpdatePluginButton"
                                 Margin="8,0,0,8"
                                 Command="{Binding UpdatePluginCommand}"
@@ -546,6 +557,7 @@
                                 <TextBlock Margin="12,6" Foreground="{StaticResource ButtonForegroundBrush}" Style="{StaticResource StandardTextBlock}" Text="{ns:Loc LblUpdate}" TextWrapping="Wrap" />
                             </Button>
                             <Button
+                                AutomationProperties.AutomationId="Plugins_Details_Uninstall"
                                 x:Name="UninstallPluginButton"
                                 Margin="8,0,0,8"
                                 Command="{Binding UninstallPluginCommand}"
@@ -623,29 +635,35 @@
                     SelectionChanged="OnDetailsSelectionChanged"
                     TabStripPlacement="Top">
                     <TabItem
+                        AutomationProperties.AutomationId="Plugins_Tab_Settings"
                         x:Name="SettingsTab"
                         Header="{ns:Loc LblSettings}"
                         HeaderTemplate="{StaticResource PluginTabCaption}"
                         Visibility="Collapsed" />
                     <TabItem
+                        AutomationProperties.AutomationId="Plugins_Tab_Description"
                         x:Name="DescriptionTab"
                         Header="{ns:Loc LblDescription}"
                         HeaderTemplate="{StaticResource PluginTabCaption}"
                         IsSelected="True" />
                     <TabItem
+                        AutomationProperties.AutomationId="Plugins_Tab_Changelog"
                         x:Name="ChangelogTab"
                         Header="{ns:Loc LblChangelog}"
                         HeaderTemplate="{StaticResource PluginTabCaption}"
                         Visibility="Collapsed" />
                     <TabItem
+                        AutomationProperties.AutomationId="Plugins_Tab_Showcase"
                         x:Name="ShowcaseTab"
                         Header="{ns:Loc LblPluginManagerShowcase}"
                         HeaderTemplate="{StaticResource PluginTabCaption}" />
                     <TabItem
+                        AutomationProperties.AutomationId="Plugins_Tab_Versions"
                         x:Name="VersionsTab"
                         Header="{ns:Loc LblPluginManagerVersions}"
                         HeaderTemplate="{StaticResource PluginTabCaption}" />
                     <TabItem
+                        AutomationProperties.AutomationId="Plugins_Tab_Info"
                         x:Name="InfoTab"
                         Header="{ns:Loc LblPluginManagerAdditionalInfo}"
                         HeaderTemplate="{StaticResource PluginTabCaption}" />
@@ -760,6 +778,7 @@
                         <TextBlock Text="{ns:Loc LblPluginManagerNoVersions}" TextWrapping="Wrap" Visibility="{Binding CompatibleVersions, Converter={StaticResource InverseCollectionContainsItemsToVisibilityConverter}}" />
                     </StackPanel>
                     <ListBox
+                        AutomationProperties.AutomationId="Plugins_Details_VersionList"
                         x:Name="PluginVersions"
                         Grid.Row="1"
                         AutomationProperties.Name="{ns:Loc LblPluginManagerVersions}"
@@ -807,6 +826,7 @@
                                         </Border>
                                     </WrapPanel>
                                     <Button
+                                        AutomationProperties.AutomationId="Plugins_Details_VersionAction"
                                         x:Name="VersionAction"
                                         Grid.Column="1"
                                         MaxWidth="180"
@@ -963,6 +983,7 @@
             <StackPanel>
                 <DockPanel Margin="0,0,0,8" Visibility="{Binding IsFetching, Converter={StaticResource VisibleWhenTrue}}">
                     <Button
+                        AutomationProperties.AutomationId="Plugins_Footer_CancelFetch"
                         Command="{Binding CancelFetchPluginsCommand}"
                         DockPanel.Dock="Right"
                         Style="{StaticResource BackgroundButton}">
@@ -975,6 +996,7 @@
                 </DockPanel>
                 <DockPanel Margin="0,0,0,8" Visibility="{Binding IsMutating, Converter={StaticResource VisibleWhenTrue}}">
                     <Button
+                        AutomationProperties.AutomationId="Plugins_Footer_CancelInstall"
                         Command="{Binding CancelInstallPluginCommand}"
                         DockPanel.Dock="Right"
                         Style="{StaticResource BackgroundButton}">
@@ -987,6 +1009,7 @@
                 </DockPanel>
                 <DockPanel Visibility="{Binding HasPendingChanges, Converter={StaticResource VisibleWhenTrue}}">
                     <Button
+                        AutomationProperties.AutomationId="Plugins_Footer_Restart"
                         x:Name="RestartPluginsButton"
                         Margin="12,0,0,0"
                         Command="{Binding RestartCommand}"

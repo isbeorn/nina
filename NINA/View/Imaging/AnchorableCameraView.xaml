@@ -7,6 +7,7 @@
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.-->
 <UserControl
+    AutomationProperties.AutomationId="Imaging_Panel_Camera"
     x:Class="NINA.View.AnchorableCameraView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -228,6 +229,7 @@
                                             DockPanel.Dock="Left"
                                             Text="{ns:Loc LblTargetTemp}" />
                                         <ninactrl:StepperControl
+                                            AutomationProperties.AutomationId="Imaging_Camera_TargetTemperature"
                                             Grid.Column="1"
                                             MinWidth="120"
                                             IsEnabled="{Binding TempChangeRunning, Converter={StaticResource InverseBooleanConverter}}"
@@ -255,6 +257,7 @@
                                         <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblMinDuration}" />
 
                                         <ninactrl:StepperControl
+                                            AutomationProperties.AutomationId="Imaging_Camera_CoolingDuration"
                                             Grid.Column="1"
                                             MinWidth="120"
                                             IsEnabled="{Binding TempChangeRunning, Converter={StaticResource InverseBooleanConverter}}"
@@ -272,6 +275,7 @@
                                     </Grid>
 
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Imaging_Camera_Cool"
                                         Grid.Row="2"
                                         Height="25"
                                         Margin="10,10,10,0"
@@ -311,6 +315,7 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblMinDuration}" />
                                         <ninactrl:StepperControl
+                                            AutomationProperties.AutomationId="Imaging_Camera_WarmingDuration"
                                             Grid.Column="1"
                                             MinWidth="120"
                                             IsEnabled="{Binding TempChangeRunning, Converter={StaticResource InverseBooleanConverter}}"
@@ -327,6 +332,7 @@
                                         </ninactrl:StepperControl>
                                     </Grid>
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Imaging_Camera_Warm"
                                         Grid.Row="1"
                                         Height="25"
                                         Margin="10,10,10,0"

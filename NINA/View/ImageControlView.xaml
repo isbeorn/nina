@@ -7,6 +7,7 @@
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.-->
 <UserControl
+    AutomationProperties.AutomationId="Imaging_Panel_Image"
     x:Class="NINA.View.ImageControlView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -110,6 +111,7 @@
         </Popup>
 
         <wpfbase:ImageView
+            AutomationProperties.AutomationId="Imaging_Image"
             Image="{Binding Image}"
             ImageFlip="{Binding ImageFlipValue}"
             ImageRotation="{Binding ImageRotation}"
@@ -127,6 +129,7 @@
                         <TextBlock Text=" &#186;" />
                     </StackPanel>
                     <Button
+                        AutomationProperties.AutomationId="Imaging_Image_Rotate"
                         Width="35"
                         Margin="2.5"
                         Command="{Binding RotateImageCommand}">
@@ -148,6 +151,7 @@
                         </Path>
                     </Button>
                     <ToggleButton
+                        AutomationProperties.AutomationId="Imaging_Image_Flip"
                         Grid.Column="1"
                         Margin="2.5"
                         IsChecked="{Binding ImageFlip}">
@@ -188,6 +192,7 @@
                         </ToggleButton.Style>
                     </ToggleButton>
                     <ToggleButton
+                        AutomationProperties.AutomationId="Imaging_Image_AberrationInspector"
                         Grid.Column="1"
                         Margin="2.5"
                         Command="{Binding InspectAberrationCommand}"
@@ -229,6 +234,7 @@
                         </ToggleButton.Style>
                     </ToggleButton>
                     <ninactrl:CancellableButton
+                        AutomationProperties.AutomationId="Imaging_Image_PlateSolve"
                         Grid.Column="0"
                         Width="35"
                         Margin="2.5"
@@ -240,6 +246,7 @@
                         ToolTip="{ns:Loc LblPlateSolveImage}" />
 
                     <ToggleButton
+                        AutomationProperties.AutomationId="Imaging_Image_Crosshair"
                         Grid.Column="1"
                         Margin="2.5"
                         IsChecked="{Binding ShowCrossHair}">
@@ -281,6 +288,7 @@
                     </ToggleButton>
 
                     <ToggleButton
+                        AutomationProperties.AutomationId="Imaging_Image_AutoStretch"
                         Grid.Column="2"
                         Margin="2.5"
                         Command="{Binding PrepareImageCommand}"
@@ -323,6 +331,7 @@
                     </ToggleButton>
 
                     <ToggleButton
+                        AutomationProperties.AutomationId="Imaging_Image_StarDetection"
                         Grid.Column="3"
                         Margin="2.5"
                         Command="{Binding PrepareImageCommand}"
@@ -365,6 +374,7 @@
                     </ToggleButton>
 
                     <ToggleButton
+                        AutomationProperties.AutomationId="Imaging_Image_Bahtinov"
                         Grid.Column="4"
                         Margin="2.5"
                         IsChecked="{Binding ShowBahtinovAnalyzer}"

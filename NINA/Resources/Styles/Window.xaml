@@ -110,6 +110,7 @@
                                     VerticalAlignment="Center"
                                     Orientation="Horizontal">
                                     <Button
+                                        AutomationProperties.AutomationId="Main_Window_Download"
                                         Height="15"
                                         Command="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.VersionCheckVM.ShowDownloadCommand}"
                                         Style="{StaticResource SecondaryBackgroundButton}"
@@ -129,6 +130,7 @@
                                         </StackPanel>
                                     </Button>
                                     <Button
+                                        AutomationProperties.AutomationId="Main_Window_Minimize"
                                         Width="45"
                                         HorizontalAlignment="Right"
                                         Command="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AppVM.MinimizeWindowCommand}"
@@ -142,6 +144,7 @@
                                             UseLayoutRounding="True" />
                                     </Button>
                                     <Button
+                                        AutomationProperties.AutomationId="Main_Window_Maximize"
                                         Width="45"
                                         HorizontalAlignment="Right"
                                         Command="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AppVM.MaximizeWindowCommand}"
@@ -156,6 +159,7 @@
                                             UseLayoutRounding="True" />
                                     </Button>
                                     <Button
+                                        AutomationProperties.AutomationId="Main_Window_Close"
                                         Width="45"
                                         HorizontalAlignment="Right"
                                         Command="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=DataContext.AppVM.ExitCommand}"
@@ -259,6 +263,7 @@
                                     VerticalAlignment="Center"
                                     Orientation="Horizontal">
                                     <Button
+                                        AutomationProperties.AutomationId="Dialog_Window_Close"
                                         Name="PART_CloseButton"
                                         Width="45"
                                         Margin="5,0,0,0"

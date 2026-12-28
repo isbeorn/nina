@@ -180,6 +180,7 @@
                     </Button.ToolTip>
                 </Button>
                 <Button
+                    AutomationProperties.AutomationId="Sequencer_Advanced_Reset"
                     x:Name="ResetProgressButton"
                     Width="25"
                     Height="25"

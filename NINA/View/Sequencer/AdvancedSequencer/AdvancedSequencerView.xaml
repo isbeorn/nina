@@ -87,6 +87,7 @@
             <WrapPanel VerticalAlignment="Bottom" Orientation="Horizontal">
                 <StackPanel Orientation="Horizontal" Visibility="{Binding Source={StaticResource ProfileService}, Path=ActiveProfile.SequenceSettings.DisableSimpleSequencer, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Overview"
                         Width="80"
                         Height="35"
                         Margin="5"
@@ -107,6 +108,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Visibility="{Binding IsLocked, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Load"
                         Width="80"
                         Height="35"
                         Margin="5"
@@ -124,6 +126,7 @@
                             UseLayoutRounding="True" />
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Save"
                         Width="80"
                         Height="35"
                         Margin="5"
@@ -146,6 +149,7 @@
                             UseLayoutRounding="True" />
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_SaveAs"
                         Width="80"
                         Height="35"
                         Margin="5"
@@ -166,6 +170,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Undo"
                         x:Name="UndoSequenceButton"
                         Width="80"
                         Height="35"
@@ -188,6 +193,7 @@
                             UseLayoutRounding="True" />
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Redo"
                         x:Name="RedoSequenceButton"
                         Width="80"
                         Height="35"
@@ -218,6 +224,7 @@
                 </StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Lock"
                         Width="80"
                         Height="35"
                         Margin="5"
@@ -236,6 +243,7 @@
                             UseLayoutRounding="True" />
                     </Button>
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Unlock"
                         Width="80"
                         Height="35"
                         Margin="5"
@@ -256,6 +264,7 @@
                     </Button>
                     <Grid Visibility="{Binding IsLocked, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                         <Button
+                            AutomationProperties.AutomationId="Sequencer_Advanced_DisableDragAndDrop"
                             Width="80"
                             Height="35"
                             Margin="5"
@@ -276,6 +285,7 @@
                     </Grid>
                     <Grid Visibility="{Binding IsLocked, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                         <Button
+                            AutomationProperties.AutomationId="Sequencer_Advanced_EnableDragAndDrop"
                             Width="80"
                             Height="35"
                             Margin="5"
@@ -406,6 +416,7 @@
                                     <xceed:SplitButton.DropDownContent>
                                         <StackPanel Orientation="Vertical">
                                             <Button
+                                                AutomationProperties.AutomationId="Sequencer_Advanced_SkipToEnd"
                                                 HorizontalAlignment="Stretch"
                                                 Command="{Binding SkipToEndOfSequenceCommand}"
                                                 CommandParameter="Rotate"
@@ -433,7 +444,7 @@
                                 LoadingImageBrush="{StaticResource PrimaryBrush}" />
 
                             <Grid Grid.Column="2" Visibility="{Binding CancelSequenceCommand, Converter={StaticResource NullToVisibilityConverter}}">
-                                <Button Command="{Binding CancelSequenceCommand}">
+                                <Button AutomationProperties.AutomationId="Sequencer_Advanced_Stop" Command="{Binding CancelSequenceCommand}">
                                     <Path
                                         Width="40"
                                         Margin="5"
@@ -452,6 +463,7 @@
                         </Grid>
                     </Grid>
                     <Button
+                        AutomationProperties.AutomationId="Sequencer_Advanced_Start"
                         Command="{Binding StartSequenceCommand}"
                         ToolTip="{Binding StartSequenceTooltip}"
                         ToolTipService.ShowOnDisabled="true"

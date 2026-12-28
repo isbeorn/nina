@@ -7,6 +7,7 @@
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.-->
 <UserControl
+    AutomationProperties.AutomationId="Imaging_Panel_Rotator"
     x:Class="NINA.View.AnchorableRotatorView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -111,6 +112,7 @@
                                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblTargetPosition}" />
                                     <StackPanel Orientation="Horizontal">
                                         <ninactrl:UnitTextBox
+                                            AutomationProperties.AutomationId="Imaging_Rotator_TargetPosition"
                                             Height="25"
                                             MinWidth="90"
                                             Margin="5,0,0,0"
@@ -126,6 +128,7 @@
                                 IsEnabled="{Binding RotatorInfo.Connected, Converter={StaticResource InverseNullToBooleanConverter}}"
                                 Visibility="{Binding ActiveProfile.DockPanelSettings.RotatorInfoOnly, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                                 <ninactrl:CancellableButton
+                                    AutomationProperties.AutomationId="Imaging_Rotator_MoveMechanical"
                                     Height="25"
                                     Margin="10,10,10,0"
                                     HorizontalContentAlignment="Center"
@@ -142,6 +145,7 @@
                                 IsEnabled="{Binding RotatorInfo.Connected, Converter={StaticResource InverseNullToBooleanConverter}}"
                                 Visibility="{Binding RotatorInfo.Synced, Converter={StaticResource VisibilityConverter}}">
                                 <ninactrl:CancellableButton
+                                    AutomationProperties.AutomationId="Imaging_Rotator_Move"
                                     Height="25"
                                     Margin="10,10,10,0"
                                     HorizontalContentAlignment="Center"
