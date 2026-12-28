@@ -33,8 +33,11 @@ namespace NINA.Image.RawConverter {
         // LibRaw 0.22.1 source release: https://www.libraw.org/download
         // LibRaw iparams field semantics: https://www.libraw.org/docs/API-datastruct.html
         private const int ImageSizesOffset = 8;
+        private const int CameraTemperatureOffset = 4792;
+        private const int SensorTemperatureOffset = 4796;
         private const int RawDataOffset = 193768;
         private const int RawImageOffset = 8;
+        private const int ImageParamsMakeOffset = 4;
         private const int ImageParamsColorsOffset = 340;
         private const int ImageParamsFiltersOffset = 344;
         private const int ImageParamsColorDescriptionOffset = 420;
@@ -63,18 +66,7 @@ namespace NINA.Image.RawConverter {
                     token.ThrowIfCancellationRequested();
 
                     var rawBytes = s.ToArray();
-                    var handle = GCHandle.Alloc(rawBytes, GCHandleType.Pinned);
-                    var processor = IntPtr.Zero;
-                    try {
-                        processor = LibRawNative.Init(0);
-                        if (processor == IntPtr.Zero) {
-                            throw new InvalidOperationException("LibRaw initialization failed.");
-                        }
-
-                        ThrowIfError(
-                            LibRawNative.OpenBuffer(processor, handle.AddrOfPinnedObject(), (UIntPtr)rawBytes.Length),
-                            "LibRaw open buffer");
-
+                    return Open(rawBytes, processor => {
                         token.ThrowIfCancellationRequested();
 
                         ThrowIfError(LibRawNative.Unpack(processor), "LibRaw unpack");
@@ -82,17 +74,58 @@ namespace NINA.Image.RawConverter {
                         token.ThrowIfCancellationRequested();
 
                         return CreateImageData(processor, rawBytes, rawType, bitDepth, bitScaling, metaData);
-                    } finally {
-                        if (processor != IntPtr.Zero) {
-                            LibRawNative.Close(processor);
-                        }
-
-                        if (handle.IsAllocated) {
-                            handle.Free();
-                        }
-                    }
+                    });
                 }
             }, token);
+        }
+
+        /// <summary>
+        /// Reads the temperature that the camera wrote into its maker notes, without decoding the pixels
+        /// </summary>
+        /// <returns>Degrees Celsius, NaN when the file contains no temperature</returns>
+        internal static float ReadCameraTemperature(byte[] rawBytes) {
+            EnsureDllLoaded();
+            return Open(rawBytes, ReadCameraTemperature);
+        }
+
+        private static float ReadCameraTemperature(IntPtr processor) {
+            // LibRaw calls the only body temperature of Sony files a sensor temperature
+            var make = Marshal.PtrToStringAnsi(IntPtr.Add(LibRawNative.GetImageParams(processor), ImageParamsMakeOffset));
+            var offset = make == "Sony" ? SensorTemperatureOffset : CameraTemperatureOffset;
+            var temperature = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(processor, offset));
+
+            // Pentax and Sony store a signed byte that LibRaw reads as an unsigned one
+            if (temperature > sbyte.MaxValue) {
+                temperature -= 256;
+            }
+
+            // LibRaw reports -1000 when there is no temperature
+            return temperature is >= sbyte.MinValue and <= sbyte.MaxValue ? temperature : float.NaN;
+        }
+
+        private static T Open<T>(byte[] rawBytes, Func<IntPtr, T> read) {
+            var handle = GCHandle.Alloc(rawBytes, GCHandleType.Pinned);
+            var processor = IntPtr.Zero;
+            try {
+                processor = LibRawNative.Init(0);
+                if (processor == IntPtr.Zero) {
+                    throw new InvalidOperationException("LibRaw initialization failed.");
+                }
+
+                ThrowIfError(
+                    LibRawNative.OpenBuffer(processor, handle.AddrOfPinnedObject(), (UIntPtr)rawBytes.Length),
+                    "LibRaw open buffer");
+
+                return read(processor);
+            } finally {
+                if (processor != IntPtr.Zero) {
+                    LibRawNative.Close(processor);
+                }
+
+                if (handle.IsAllocated) {
+                    handle.Free();
+                }
+            }
         }
 
         private static void EnsureDllLoaded() {

@@ -136,8 +136,7 @@ namespace NINA.Image.ImageData {
         public string FinalizeSave(string file, string pattern, IList<ImagePattern> customPatterns) {
             try {
                 if (pattern.Contains(ImagePatternKeys.SensorTemp) && double.IsNaN(MetaData.Camera.Temperature) && !string.IsNullOrEmpty(Data.RAWType)) {
-                    string sensorTemp = GetSensorTempFromExifTool(file);
-                    pattern = pattern.Replace(ImagePatternKeys.SensorTemp, sensorTemp);
+                    pattern = pattern.Replace(ImagePatternKeys.SensorTemp, GetSensorTempOfRawData());
                 }
 
                 var imagePatterns = GetImagePatterns();
@@ -171,54 +170,17 @@ namespace NINA.Image.ImageData {
         [GeneratedRegex(@"(?:(?:\.\w+)?\.\w+$)")]
         private static partial Regex GetFileExtensionsRegex();
 
-        private string GetSensorTempFromExifTool(string file) {
-            string tempString = string.Empty;
+        /// <summary>
+        /// DSLRs do not report their temperature, but they write it into their RAW files
+        /// </summary>
+        private string GetSensorTempOfRawData() {
             try {
-                string EXIFTOOLLOCATION = Path.Combine(CoreUtil.APPLICATIONDIRECTORY, "Utility", "ExifTool", "exiftool.exe");
-                var sb = new StringBuilder();
-
-                System.Diagnostics.Process process = new System.Diagnostics.Process();
-                System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo();
-                startInfo.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
-                startInfo.FileName = EXIFTOOLLOCATION;
-                startInfo.UseShellExecute = false;
-                startInfo.RedirectStandardOutput = true;
-                startInfo.RedirectStandardError = true;
-                startInfo.RedirectStandardInput = true;
-                startInfo.CreateNoWindow = true;
-                startInfo.Arguments = $"-CameraTemperature \"{file}\"";
-                process.StartInfo = startInfo;
-                process.EnableRaisingEvents = true;
-
-                process.OutputDataReceived += (sender, e) => {
-                    sb.AppendLine(e.Data);
-                };
-
-                process.ErrorDataReceived += (sender, e) => {
-                    sb.AppendLine(e.Data);
-                };
-
-                process.Start();
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-
-                process.WaitForExit();
-
-                Logger.Trace(sb.ToString());
-
-                // remove whitespace and format
-                tempString = sb.ToString().Replace(" ", "");
-                tempString = tempString.Substring(tempString.IndexOf(':') + 1).ToLower().Trim();
-
-                if (!Regex.IsMatch(tempString, "^[0-9]{1,4}[cCfFkK]$")) {
-                    Logger.Error($"Value returned by EXIF Tool is no valid temperature: {tempString}");
-                    tempString = string.Empty;
-                }
+                float temperature = LibRawConverter.ReadCameraTemperature(Data.RAWData);
+                return float.IsNaN(temperature) ? string.Empty : ((int)MathF.Round(temperature)).ToString(CultureInfo.InvariantCulture) + "c";
             } catch (Exception ex) {
-                Logger.Error(ex);
+                Logger.Error("Failed to read the temperature of the RAW file", ex);
+                return string.Empty;
             }
-
-            return tempString;
         }
 
         public ImagePatterns GetImagePatterns() {
@@ -326,23 +288,18 @@ namespace NINA.Image.ImageData {
             var pattern = fileSaveInfo.FilePattern;
             string actualPath = string.Empty;
             try {
-                if (pattern.Contains(ImagePatternKeys.SensorTemp) && double.IsNaN(MetaData.Camera.Temperature) && ShouldSaveNativeRaw(fileSaveInfo, forceFileType)) {
-                    // For DSLRs we need to retrieve the temperature after the file is written. Hence we replace the pattern with this special placeholder
-                    pattern = pattern.Replace(ImagePatternKeys.SensorTemp, "$$DSLR_SENSORTEMP$$");
-                }
-
                 var imagePatterns = GetImagePatterns();
                 foreach (var cp in customPatterns) {
                     imagePatterns.Add(cp);
                 }
+
+                if (pattern.Contains(ImagePatternKeys.SensorTemp) && double.IsNaN(MetaData.Camera.Temperature) && ShouldSaveNativeRaw(fileSaveInfo, forceFileType)) {
+                    imagePatterns.Set(ImagePatternKeys.SensorTemp, GetSensorTempOfRawData());
+                }
+
                 var fileName = imagePatterns.GetImageFileString(pattern);
 
                 actualPath = await SaveToDiskAsync(fileSaveInfo, fileName, token, forceFileType);
-
-                if (pattern.Contains("$$DSLR_SENSORTEMP$$") && double.IsNaN(MetaData.Camera.Temperature) && !string.IsNullOrEmpty(Data.RAWType)) {
-                    // Extract the temperature from the EXIF info for DSLRs
-                    actualPath = ExtractDSLRTemperatureAndMoveFile(actualPath);
-                }
                 Logger.Info($"Saved image to {actualPath}");
             } catch (OperationCanceledException) {
                 throw;
@@ -352,30 +309,7 @@ namespace NINA.Image.ImageData {
             } 
             return actualPath;
         }
-        
-        private string ExtractDSLRTemperatureAndMoveFile(string actualPath) {
-            var oldPath = actualPath;
-            try {
-                string sensorTemp = GetSensorTempFromExifTool(actualPath);
-                actualPath = actualPath.Replace("$$DSLR_SENSORTEMP$$", sensorTemp.ToString(CultureInfo.InvariantCulture));
 
-                // Create a folder in case this pattern was set up to be a folder
-                var fi = new FileInfo(actualPath);
-                if (!fi.Directory.Exists) {
-                    fi.Directory.Create();
-                }
-
-                File.Move(oldPath, actualPath);
-            } catch (Exception ex) {
-                // In case of any error point to the original file
-                actualPath = oldPath;
-                Logger.Error(ex);
-
-            }
-            return actualPath;
-        }
-        
-        
         public Task<string> SaveToDisk(FileSaveInfo fileSaveInfo, CancellationToken token, bool forceFileType = false) {
             return SaveToDisk(fileSaveInfo, token, forceFileType, new List<ImagePattern>());
         }

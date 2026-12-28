@@ -61,6 +61,7 @@ This allows you to safely return to a stable release if needed.
 - Images with upper case extensions such as `.FITS` can now be loaded with Turkish regional settings, and the camera simulator also recognizes `.fts`, `.rw2` and `.fz` files.
 - Manual rotator moves now clean up their moving state correctly when the rotation prompt is cancelled.
 - Fixed an issue where custom popout windows and message boxes could briefly render incorrectly when opened.
+- File names of DSLR images with the sensor temperature now also show temperatures below zero, and they no longer keep the placeholder when a file with the same name exists.
 - Firmware version is now correctly displayed for certain QHY camera models.
 - Image save failures in the asynchronous save queue now raise a persistent notification and are forwarded into the active sequence failure event stream.
 - Images are now saved even when their preview fails, for example because of low memory.
@@ -102,6 +103,7 @@ This allows you to safely return to a stable release if needed.
 - Debayer algorithm has been optimized to work fast even on older CPUs
 - Star detection and image statistics calculations have been optimized to process pixels in parallel using SIMD vectorization, resulting in a significant speedup on most CPUs.
 - DSLR RAW conversion now uses LibRaw instead of the legacy DCRaw and FreeImage converters.
+- DSLR images with the sensor temperature in the file name are saved much faster, because N.I.N.A. no longer starts exiftool for every image.
 - Native Nikon and Canon camera drivers can now be configured to use the file format selection, such as FITS or XISF, instead of always saving native camera RAW files.
 - Sky brightness readings in the Weather device windows have been increased from 2 decimal places to 5 so that measurements obtained in low light conditions are adequately displayed.
 - Improved Sky Atlas search performance.

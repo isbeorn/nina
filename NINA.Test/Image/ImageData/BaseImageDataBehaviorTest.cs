@@ -8,6 +8,7 @@ using NINA.Image.ImageAnalysis;
 using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using NINA.Profile.Interfaces;
+using NINA.Test.Image.RawConverter;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
@@ -270,6 +271,114 @@ namespace NINA.Test.Image.ImageData {
         }
 
         /// <summary>
+        /// Verifies the temperature of a DSLR, which only its RAW file contains, ends up in the file name. Swedish has another minus sign.
+        /// </summary>
+        [TestCase(23, "frame_23c_1.cr2")]
+        [TestCase(0, "frame_0c_1.cr2")]
+        [TestCase(-3, "frame_-3c_1.cr2")]
+        [TestCase(null, "frame__1.cr2")]
+        [SetCulture("sv-SE")]
+        public async Task SaveToDisk_RawFileNameContainsTheSensorTemperature(int? temperature, string expectedName) {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataSaveTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                byte[] rawData = TestDng.CreateCanon(temperature);
+
+                string savedPath = await SaveRawAsync(directory, $"frame_{ImagePatternKeys.SensorTemp}_1", rawData);
+
+                savedPath.Should().Be(Path.Combine(directory, expectedName));
+                File.ReadAllBytes(savedPath).Should().Equal(rawData);
+                Directory.GetFiles(directory).Should().Equal(savedPath);
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies the sensor temperature can be a folder, which is left out for files without a temperature.
+        /// </summary>
+        [TestCase(23, @"23c\frame.cr2")]
+        [TestCase(null, "frame.cr2")]
+        public async Task SaveToDisk_SensorTemperatureOfRawFileAsFolder(int? temperature, string expectedName) {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataSaveTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                string savedPath = await SaveRawAsync(directory, $@"{ImagePatternKeys.SensorTemp}\frame", TestDng.CreateCanon(temperature));
+
+                savedPath.Should().Be(Path.Combine(directory, expectedName));
+                Directory.GetFileSystemEntries(directory).Should().ContainSingle();
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies a RAW file that LibRaw cannot open is saved without a temperature.
+        /// </summary>
+        [Test]
+        public async Task SaveToDisk_UnknownRawFileIsSavedWithoutSensorTemperature() {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataSaveTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                string savedPath = await SaveRawAsync(directory, $"frame_{ImagePatternKeys.SensorTemp}_1", [1, 2, 3]);
+
+                Path.GetFileName(savedPath).Should().Be("frame__1.cr2");
+                File.ReadAllBytes(savedPath).Should().Equal(1, 2, 3);
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies a second RAW file with the same name gets a number like any other file instead of keeping the temperature placeholder.
+        /// </summary>
+        [Test]
+        public async Task SaveToDisk_RawFileWithTakenNameGetsANumber() {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataSaveTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                string pattern = $"frame_{ImagePatternKeys.SensorTemp}_1";
+
+                string first = await SaveRawAsync(directory, pattern, TestDng.CreateCanon(23));
+                string second = await SaveRawAsync(directory, pattern, TestDng.CreateCanon(23));
+                string third = await SaveRawAsync(directory, pattern, TestDng.CreateCanon(23));
+
+                Path.GetFileName(first).Should().Be("frame_23c_1.cr2");
+                Path.GetFileName(second).Should().Be("frame_23c_1(1).cr2");
+                Path.GetFileName(third).Should().Be("frame_23c_1(2).cr2");
+                Directory.GetFiles(directory).Should().BeEquivalentTo(first, second, third);
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies a RAW file that is written in several parts is complete.
+        /// </summary>
+        [TestCase(1)]
+        [TestCase(1024 * 1024)]
+        [TestCase((2 * 1024 * 1024) + 1)]
+        public async Task SaveToDisk_RawFileIsComplete(int length) {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataSaveTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                byte[] rawData = new byte[length];
+                new Random(length).NextBytes(rawData);
+
+                string savedPath = await SaveRawAsync(directory, "frame", rawData);
+
+                File.ReadAllBytes(savedPath).AsSpan().SequenceEqual(rawData).Should().BeTrue();
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies raw-capable camera data is saved in the selected file format when native RAW saving is disabled.
         /// </summary>
         [Test]
@@ -505,6 +614,17 @@ namespace NINA.Test.Image.ImageData {
                 profileService: null,
                 starDetection: starDetection.Object,
                 starAnnotator: Mock.Of<IStarAnnotator>());
+        }
+
+        private static Task<string> SaveRawAsync(string directory, string pattern, byte[] rawData) {
+            var saveInfo = new FileSaveInfo {
+                FilePath = directory,
+                FilePattern = pattern,
+                SaveNativeCameraRaw = true
+            };
+
+            return CreateImageData(CreateMetadata(), hfr: double.NaN, detectedStars: -1, new ImageArray([1, 2, 3, 4], rawData, "cr2"))
+                .SaveToDisk(saveInfo, CancellationToken.None);
         }
 
         private static IProfileService CreateProfileService(double innerCrop, double outerCrop, int brightestStars, bool annotateUnlimitedStars) {
