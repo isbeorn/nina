@@ -11,50 +11,53 @@ namespace NINA.Image.FileFormat.FITS {
     public class CFitsioFITS {
         private readonly nint filePtr;
 
-        private CFitsioFITS(string filePath, COMPRESSION compression) {
-            CfitsioNative.fits_create_diskfile(out var ptr, filePath, out var status);
-            CheckStatus("fits_create_diskfile", status);
-            this.filePtr = ptr;
+        private delegate int PixelWriter(nint filePtr, long numberOfPixels, out int status);
 
-            if (compression != COMPRESSION.NOCOMPRESS) {
-                CfitsioNative.fits_set_compression_type(ptr, compression, out status);
-                CheckStatus("fits_set_compression_type", status);
+        private CFitsioFITS(string filePath, BITPIX bitpix, int width, int height, COMPRESSION compression, PixelWriter writePixels) {
+            CfitsioNative.fits_create_diskfile(out filePtr, filePath, out var status);
+            CheckStatus("fits_create_diskfile", status);
+
+            try {
+                if (compression != COMPRESSION.NOCOMPRESS) {
+                    CfitsioNative.fits_set_compression_type(filePtr, compression, out status);
+                    CheckStatus("fits_set_compression_type", status);
+                }
+
+                CfitsioNative.fits_create_img(filePtr, bitpix, 2, new int[] { width, height }, out status);
+                CheckStatus("fits_create_img", status);
+
+                writePixels(filePtr, width * height, out status);
+                CheckStatus("fits_write_img", status);
+            } catch {
+                // The caller gets no instance to close, so the file handle has to be released here
+                CfitsioNative.fits_close_file(filePtr, out _);
+                throw;
             }
         }
 
-        public CFitsioFITS(string filePath, ushort[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.USHORT_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img(filePtr, CfitsioNative.DATATYPE.TUSHORT, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, ushort[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.USHORT_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img(file, DATATYPE.TUSHORT, 1, count, data, out status)) {
         }
 
-        public CFitsioFITS(string filePath, uint[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.ULONG_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_uint(filePtr, CfitsioNative.DATATYPE.TUINT, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, uint[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.ULONG_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_uint(file, DATATYPE.TUINT, 1, count, data, out status)) {
         }
 
-        public CFitsioFITS(string filePath, int[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.LONG_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_int(filePtr, CfitsioNative.DATATYPE.TINT, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, int[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.LONG_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_int(file, DATATYPE.TINT, 1, count, data, out status)) {
         }
 
-        public CFitsioFITS(string filePath, float[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.FLOAT_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_float(filePtr, CfitsioNative.DATATYPE.TDOUBLE, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, float[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.FLOAT_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_float(file, DATATYPE.TFLOAT, 1, count, data, out status)) {
         }
 
-        public CFitsioFITS(string filePath, double[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.DOUBLE_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_double(filePtr, CfitsioNative.DATATYPE.TDOUBLE, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, double[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.DOUBLE_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_double(file, DATATYPE.TDOUBLE, 1, count, data, out status)) {
         }
 
         public void AddHeader(string keyword, string value, string comment) {
@@ -224,10 +227,10 @@ namespace NINA.Image.FileFormat.FITS {
             if (!double.IsNaN(metaData.Observer.Elevation)) {
                 AddHeader("SITEELEV", metaData.Observer.Elevation, "[m] Observation site elevation");
             }
-            if (!double.IsNaN(metaData.Observer.Elevation)) {
+            if (!double.IsNaN(metaData.Observer.Latitude)) {
                 AddHeader("SITELAT", metaData.Observer.Latitude, "[deg] Observation site latitude");
             }
-            if (!double.IsNaN(metaData.Observer.Elevation)) {
+            if (!double.IsNaN(metaData.Observer.Longitude)) {
                 AddHeader("SITELONG", metaData.Observer.Longitude, "[deg] Observation site longitude");
             }
             if (!string.IsNullOrEmpty(metaData.Observer.Name)) {
@@ -236,7 +239,7 @@ namespace NINA.Image.FileFormat.FITS {
             if (!string.IsNullOrEmpty(metaData.Observer.Observatory)) {
                 AddHeader("OBSERVAT", metaData.Observer.Observatory, "Observatory name");
             }
-            if (!string.IsNullOrEmpty(metaData.Observer.Name)) {
+            if (!string.IsNullOrEmpty(metaData.Observer.Site)) {
                 AddHeader("SITENAME", metaData.Observer.Site, "Observatory site name");
             }
 
