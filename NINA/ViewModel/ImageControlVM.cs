@@ -189,18 +189,35 @@ namespace NINA.ViewModel {
         private async Task<bool> InspectAberration() {
             try {
                 if(ShowAberration) { 
-                    var vm = new AberrationInspectorVM(profileService);
-                    await vm.Initialize(RenderedImage.Image);
-                    Image = vm.MosaicImage;                    
+                    await Task.Run(ShowNewestAberrationMosaic);
                 } else {
                     await ProcessImageHelper();
                 }
                 return ShowAberration;
+            } catch (OperationCanceledException) {
+                // A newer request processes the image.
+                return false;
             } catch (Exception ex) {
                 Logger.Error(ex);
                 Notification.ShowError(ex.Message);
                 return false;
             }
+        }
+
+        private async Task ShowNewestAberrationMosaic() {
+            await ss.WaitAsync();
+
+            try {
+                await ShowAberrationMosaic();
+            } finally {
+                ss.Release();
+            }
+        }
+
+        private async Task ShowAberrationMosaic() {
+            var vm = new AberrationInspectorVM(profileService);
+            await vm.Initialize(RenderedImage.Image);
+            Image = vm.MosaicImage;
         }
 
         private void Rectangle_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) {
@@ -257,8 +274,12 @@ namespace NINA.ViewModel {
         }
 
         private void BahtinovDragMove(object obj) {
+            if (!ShowBahtinovAnalyzer || Image == null) {
+                return;
+            }
+
             BahtinovRectangle.PropertyChanged -= Rectangle_PropertyChanged;
-            if (ShowBahtinovAnalyzer && Image != null) {
+            try {
                 var dragResult = (DragResult)obj;
 
                 if (dragResult.Mode == DragMode.Move) {
@@ -270,7 +291,7 @@ namespace NINA.ViewModel {
                 if (!IsLiveViewEnabled) {
                     AnalyzeBahtinov();
                 }
-
+            } finally {
                 BahtinovRectangle.PropertyChanged += Rectangle_PropertyChanged;
             }
         }
@@ -517,25 +538,31 @@ namespace NINA.ViewModel {
 
         private async Task<bool> ProcessImageHelper() {
             try { _prepImageCancellationSource?.Cancel(); } catch { }
-            try {
-                _prepImageTask?.Wait(_prepImageCancellationSource.Token);
-            } catch (OperationCanceledException) {
-            }
             _prepImageCancellationSource?.Dispose();
             _prepImageCancellationSource = new CancellationTokenSource();
-            var renderedImage = RenderedImage;
             var token = _prepImageCancellationSource.Token;
-            if (renderedImage != null) {
-                // Image processing can run synchronously even when it returns a Task.
-                _prepImageTask = Task.Run(() => ProcessAndUpdateImage(renderedImage.ReRender(), new PrepareImageParameters(), token), token);
-                await _prepImageTask;
-            }
+
+            // Image processing can run synchronously even when it returns a Task.
+            await Task.Run(() => ReprocessImage(token), token);
             return true;
+        }
+
+        private async Task ReprocessImage(CancellationToken token) {
+            await ss.WaitAsync(token);
+
+            try {
+                // Read after the wait, a frame that was still being prepared is the one to process now.
+                var renderedImage = RenderedImage;
+                if (renderedImage != null) {
+                    await ProcessAndUpdateImage(renderedImage.ReRender(), new PrepareImageParameters(), token);
+                }
+            } finally {
+                ss.Release();
+            }
         }
 
         public AsyncCommand<bool> PrepareImageCommand { get; private set; }
 
-        private Task _prepImageTask;
         private CancellationTokenSource _prepImageCancellationSource;
 
         private bool _showCrossHair;
@@ -650,7 +677,16 @@ namespace NINA.ViewModel {
 
             this.RenderedImage = processedImage;
             if (ShowAberration) {
-                await this.InspectAberration();
+                try {
+                    if (new AberrationInspectorVM(profileService).IsLargeEnough(processedImage.Image)) {
+                        await ShowAberrationMosaic();
+                    } else {
+                        this.Image = processedImage.Image;
+                    }
+                } catch (Exception ex) {
+                    Logger.Error(ex);
+                    Notification.ShowError(ex.Message);
+                }
             } else {
                 this.Image = processedImage.Image;
             }            

@@ -52,6 +52,10 @@ In practice, `NINA` is the composition root for the whole application even thoug
 
 This project should not become the home for reusable abstractions. If a type is not shell-specific, the existing codebase usually places it in one of the library projects above.
 
+## Image Preparation
+
+- `ImageControlVM` prepares one image at a time under its semaphore `ss`: new frames, manual reprocessing and the aberration mosaic. Only worker threads may hold it, because a save can wait for the preparation while the UI thread is blocked. Read the current image after entering, otherwise an older frame can replace a newer one. `ImagePrepared` is raised inside, so a handler must not wait for another preparation.
+
 ## Plugin And Docking Integration
 
 Two app-level coordinators are worth knowing before changing UI composition:
