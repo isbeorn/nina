@@ -38,6 +38,27 @@ namespace NINA.Test.Image.ImageAnalysis {
 
     [TestFixture]
     public class ColorToGrayConversionTest {
+        [TestCase(1.0)]
+        [TestCase(0.55)]
+        public async Task ContrastDetection_MeasuresColorImageLikeItsLuminance(double innerCropRatio) {
+            const int size = 200;
+            ushort[] stars = CreateStarField(size, amplitude: 60000);
+            BitmapSource color = CreateRgb48(size, size, (x, y) => (stars[y * size + x], (ushort)(stars[y * size + x] / 2), (ushort)(stars[y * size + x] / 3)));
+            ushort[] luminance = stars.Select(x => (ushort)(0.2125 * (x / 3) + 0.7154 * (x / 2) + 0.0721 * x)).ToArray();
+            var parameters = new ContrastDetectionParams() {
+                Method = ContrastDetectionMethodEnum.Sobel,
+                NoiseReduction = NoiseReductionEnum.None,
+                UseROI = innerCropRatio < 1,
+                InnerCropRatio = innerCropRatio
+            };
+
+            ContrastDetectionResult expected = await new ContrastDetection().Measure(CreateRenderedImage(CreateSource(luminance, size, size, PixelFormats.Gray16), stars), parameters, null, CancellationToken.None);
+            ContrastDetectionResult actual = await new ContrastDetection().Measure(CreateRenderedImage(color, stars), parameters, null, CancellationToken.None);
+
+            expected.AverageContrast.Should().BeGreaterThan(0);
+            actual.AverageContrast.Should().Be(expected.AverageContrast);
+        }
+
         [Test]
         public void ToGray8_EqualsAccordConversion([Values(1, 2, 3, 8, 9, 10, 17, 35, 257)] int width, [Values(1, 2, 7)] int height, [Values] PixelPattern pattern) {
             BitmapSource source = CreateSource(CreatePixels(width * height * 3, pattern), width, height, PixelFormats.Rgb48);
@@ -191,6 +212,53 @@ namespace NINA.Test.Image.ImageAnalysis {
             AssertEqual(actual, expected);
         }
 
+        [Test]
+        public async Task ContrastDetection_CropsLikeAccord() {
+            const int width = 201;
+            const int height = 163;
+            const double cropRatio = 0.55;
+            BitmapSource source = CreateSource(CreatePixels(width * height, PixelPattern.Random), width, height, PixelFormats.Gray16);
+            using Bitmap gray = ImageUtility.Convert16BppTo8Bpp(source);
+            using Bitmap cropped = new Crop(DetectionUtility.GetCropRectangle(gray, cropRatio)).Apply(gray);
+            ushort[] croppedPixels = ReadPixels(cropped).Select(x => (ushort)(x << 8)).ToArray();
+            var parameters = new ContrastDetectionParams() { Method = ContrastDetectionMethodEnum.Laplace };
+
+            ContrastDetectionResult expected = await new ContrastDetection().Measure(CreateRenderedImage(CreateSource(croppedPixels, cropped.Width, cropped.Height, PixelFormats.Gray16), croppedPixels), parameters, null, CancellationToken.None);
+            parameters.UseROI = true;
+            parameters.InnerCropRatio = cropRatio;
+            ContrastDetectionResult actual = await new ContrastDetection().Measure(CreateRenderedImage(source, croppedPixels), parameters, null, CancellationToken.None);
+
+            expected.AverageContrast.Should().BeGreaterThan(0);
+            actual.AverageContrast.Should().Be(expected.AverageContrast);
+        }
+
+        /// <summary>
+        /// Gray8 sources are converted before they are resized. Gray16 sources with the same upper bytes have to give the same contrast.
+        /// </summary>
+        [Test]
+        public async Task ContrastDetection_LargeImage_MatchesReductionOfFullSizeConversion(
+            [Values(ContrastDetectionMethodEnum.Sobel, ContrastDetectionMethodEnum.Laplace)] ContrastDetectionMethodEnum method,
+            [Values] NoiseReductionEnum noiseReduction,
+            [Values(1.0, 0.8)] double innerCropRatio) {
+            const int width = 2003;
+            const int height = 141;
+            ushort[] pixels = CreatePixels(width * height, PixelPattern.Random);
+            var parameters = new ContrastDetectionParams() {
+                Method = method,
+                NoiseReduction = noiseReduction,
+                UseROI = innerCropRatio < 1,
+                InnerCropRatio = innerCropRatio
+            };
+
+            BitmapSource gray8 = CreateSource(pixels.Select(x => (byte)(x >> 8)).ToArray(), width, height, PixelFormats.Gray8);
+            BitmapSource gray16 = CreateSource(pixels, width, height, PixelFormats.Gray16);
+            ContrastDetectionResult expected = await new ContrastDetection().Measure(CreateRenderedImage(gray8, pixels), parameters, null, CancellationToken.None);
+            ContrastDetectionResult actual = await new ContrastDetection().Measure(CreateRenderedImage(gray16, pixels), parameters, null, CancellationToken.None);
+
+            expected.AverageContrast.Should().BeGreaterThan(0);
+            actual.AverageContrast.Should().Be(expected.AverageContrast);
+        }
+
         public enum PixelPattern { Black, White, Random, NearWhite, MultiplesOf256, Ramp }
 
         private static ushort[] CreatePixels(int count, PixelPattern pattern) {
@@ -259,6 +327,15 @@ namespace NINA.Test.Image.ImageAnalysis {
             image.SetupGet(x => x.Image).Returns(source);
             image.SetupGet(x => x.OriginalImage).Returns(source);
             return image.Object;
+        }
+
+        private static BitmapSource CreateRgb48(int width, int height, Func<int, int, (ushort Red, ushort Green, ushort Blue)> pixelFactory) {
+            var pixels = new ushort[width * height * 3];
+            for (int i = 0; i < width * height; i++) {
+                (pixels[i * 3], pixels[i * 3 + 1], pixels[i * 3 + 2]) = pixelFactory(i % width, i / width);
+            }
+
+            return CreateSource(pixels, width, height, PixelFormats.Rgb48);
         }
 
         private static BitmapSource CreateSource(Array pixels, int width, int height, PixelFormat format) {

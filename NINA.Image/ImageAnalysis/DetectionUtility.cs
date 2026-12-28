@@ -22,10 +22,14 @@ namespace NINA.Image.ImageAnalysis {
     public static class DetectionUtility {
 
         public static Rectangle GetCropRectangle(Bitmap image, double cropRatio) {
-            int xcoord = (int)Math.Floor((image.Width - image.Width * cropRatio) / 2d);
-            int ycoord = (int)Math.Floor((image.Height - image.Height * cropRatio) / 2d);
-            int width = (int)Math.Floor(image.Width * cropRatio);
-            int height = (int)Math.Floor(image.Height * cropRatio);
+            return GetCropRectangle(image.Width, image.Height, cropRatio);
+        }
+
+        internal static Rectangle GetCropRectangle(int imageWidth, int imageHeight, double cropRatio) {
+            int xcoord = (int)Math.Floor((imageWidth - imageWidth * cropRatio) / 2d);
+            int ycoord = (int)Math.Floor((imageHeight - imageHeight * cropRatio) / 2d);
+            int width = (int)Math.Floor(imageWidth * cropRatio);
+            int height = (int)Math.Floor(imageHeight * cropRatio);
             return new Rectangle(xcoord, ycoord, width, height);
         }
 
