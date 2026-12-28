@@ -186,3 +186,28 @@ How the measurement avoids common errors:
 - The two builds of a pair run directly after each other. BenchmarkDotNet keeps the power plan of the PC.
 
 `Error` is half of the 99.9% confidence interval over all calls of one run. It does not cover the difference between processes and between runs: on a desktop with other work, the same stage took 49 ms in one run and 42 ms in another, and some stages that write files settle at a different time in every process. Compare ratios, and repeat a comparison before trusting a difference below 10%. Stage times do not add up to the time of a frame: builds move work between stages, for example from debayering to the stretch, which is why both are one stage here.
+
+Reference results from 2026-12-28, develop 217bd4c91 compared with the state after the image processing, camera download and image file changes of version 3.3, on a Ryzen 9 7950X with Windows 11, .NET 10.0.16 and the power plan High performance, without other work on the PC. Times are medians, memory is the managed allocation of one call. The baseline of `save-xisf/none` on LowPower has two groups of times, 30 ms in one process and 75 ms in the other, so its mean would describe neither.
+
+| Setup | Complete frame | Baseline | Current | Ratio | Allocated |
+| --- | --- | ---: | ---: | ---: | ---: |
+| LowPower | Mono, 26 MP | 760 ms | 104 ms | 0.14 | 420 to 1.3 MB |
+| LowPower | Color, 12 MP | 596 ms | 96 ms | 0.16 | 398 to 25 MB |
+| LowPower | Dark, 26 MP | 5822 ms | 131 ms | 0.02 | 6807 to 2.6 MB |
+| Normal | Mono, 26 MP | 757 ms | 102 ms | 0.13 | 420 to 1.3 MB |
+| Normal | Color, 12 MP | 533 ms | 81 ms | 0.15 | 398 to 28 MB |
+| Normal | Dark, 26 MP | 5999 ms | 131 ms | 0.02 | 6807 to 2.6 MB |
+
+| Stage | Frame | LowPower | Ratio | Normal | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `statistics/create` | Mono | 26.2 to 6.1 ms | 0.23 | 25.9 to 6.1 ms | 0.23 |
+| `render/stretch` | Mono | 22.0 to 18.3 ms | 0.83 | 23.2 to 18.4 ms | 0.79 |
+| `render/debayer-stretch` | Color | 143 to 44 ms | 0.31 | 83 to 29 ms | 0.35 |
+| `detect/high-none` | Mono | 473 to 28 ms | 0.06 | 469 to 26 ms | 0.05 |
+| `detect/high-none` | Color | 302 to 21 ms | 0.07 | 302 to 20 ms | 0.07 |
+| `save-fits/legacy` | Mono | 120 to 13 ms | 0.11 | 114 to 14 ms | 0.12 |
+| `save-xisf/none` | Mono | 75 to 11 ms | 0.14 | 76 to 11 ms | 0.14 |
+| `save-xisf/lz4-shuffle` | Mono | 81 to 40 ms | 0.50 | 79 to 40 ms | 0.50 |
+| `load/xisf` | Mono | 9.9 to 6.9 ms | 0.69 | 9.7 to 6.5 ms | 0.67 |
+
+These numbers do not cover the first frames after a start, the display in the image panel, the download from a camera, files that are not in the file cache and the speed of a real low power processor.
