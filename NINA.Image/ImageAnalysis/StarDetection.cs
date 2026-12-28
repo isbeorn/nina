@@ -954,7 +954,8 @@ namespace NINA.Image.ImageAnalysis {
                 return false;
             }
 
-            var limit = background + (1.5 * sigma);
+            // Neighboring pixels of debayered images share their noise, so noise alone often has enough pixels above 1.5 sigma in one place
+            var limit = background + (3 * sigma);
             var brightPixelCount = 0;
             foreach (var pixelValue in starPixels) {
                 if (pixelValue > limit) {

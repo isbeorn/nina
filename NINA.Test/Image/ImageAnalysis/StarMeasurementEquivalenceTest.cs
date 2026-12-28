@@ -115,7 +115,25 @@ namespace NINA.Test.Image.ImageAnalysis {
                 }
             }
 
-            accepted.Should().BeInRange(runs / 4, runs * 3 / 4);
+            accepted.Should().BeInRange(runs / 5, runs * 4 / 5);
+        }
+
+        [TestCase(35, false, Description = "2.4 sigma, as noise in debayered images")]
+        [TestCase(60, true, Description = "4 sigma")]
+        public void StandsOutFromBackground_OnlyAcceptsPixelsClearlyAboveTheNoise(int brightness, bool expected) {
+            var box = new Rectangle(20, 20, 8, 8);
+            var region = new Rectangle(12, 12, 24, 24);
+            var image = new ushort[Width * Height];
+            for (var i = 0; i < image.Length; i++) {
+                var x = i % Width;
+                var y = i / Width;
+                var noise = (x + y) % 2 == 0 ? 10 : -10;
+                image[i] = (ushort)(1000 + (box.Contains(x, y) ? brightness : noise));
+            }
+
+            var star = new StarDetection.Star { Position = new Accord.Point(24, 24), Radius = 4, Rectangle = box };
+
+            StarDetection.StandsOutFromBackground(star, image, Width, region, 7, new int[ushort.MaxValue + 1]).Should().Be(expected);
         }
 
         [Test]
@@ -273,7 +291,7 @@ namespace NINA.Test.Image.ImageAnalysis {
         private sealed record Measurements(double HFR, double FWHM, double Eccentricity, double Average);
 
         /// <summary>
-        /// The implementation of version 3.3 with one object per pixel, without vector instructions
+        /// The implementation of version 3.3 with one object per pixel, without vector instructions. The brightness limit was 1.5 instead of 3 sigma.
         /// </summary>
         private static class Reference {
 
@@ -321,7 +339,7 @@ namespace NINA.Test.Image.ImageAnalysis {
                 star.MaxPixelValue = starPixels.Max();
                 star.SurroundingMean = background;
                 return star.MeanBrightness >= background + Math.Min(0.1 * background, sigma)
-                    && starPixels.Count(value => value > background + (1.5 * sigma)) > minimumNumberOfPixels;
+                    && starPixels.Count(value => value > background + (3 * sigma)) > minimumNumberOfPixels;
             }
 
             public static void Calculate(StarDetection.Star star, List<StarDetection.PixelData> pixels, out Measurements measurements) {
