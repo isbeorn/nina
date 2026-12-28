@@ -37,23 +37,7 @@ namespace NINA.Image.ImageAnalysis {
 
         public BahtinovImage GrabBahtinov() {
             var bahtinovImage = new BahtinovImage();
-            Bitmap convertedSource;
-
-            if (originalSource.Format != System.Windows.Media.PixelFormats.Gray8) {
-                if (originalSource.Format != System.Windows.Media.PixelFormats.Gray16) {
-                    using (var imgToConvert = ImageUtility.BitmapFromSource(originalSource, System.Drawing.Imaging.PixelFormat.Format48bppRgb)) {
-                        using (var graySource = new Grayscale(0.2125, 0.7154, 0.0721).Apply(imgToConvert)) {
-                            var grayBitmapSource = ImageUtility.ConvertBitmap(graySource, System.Windows.Media.PixelFormats.Gray16);
-                            convertedSource = ImageUtility.Convert16BppTo8Bpp(grayBitmapSource);
-                        }
-                    }
-                } else {
-                    convertedSource = ImageUtility.Convert16BppTo8Bpp(originalSource);
-                }
-            } else {
-                convertedSource = ImageUtility.BitmapFromSource(originalSource, System.Drawing.Imaging.PixelFormat.Format8bppIndexed);
-                convertedSource.Palette = ImageUtility.GetGrayScalePalette();
-            }
+            using var convertedSource = ConvertToGray8(originalSource);
 
             using (var focusEllipsePen = new System.Drawing.Pen(System.Drawing.Brushes.Green, 1)) {
                 using (var intersectEllipsePen = new System.Drawing.Pen(System.Drawing.Brushes.Red, 1)) {
@@ -145,7 +129,6 @@ namespace NINA.Image.ImageAnalysis {
                             }
 
                                 var img = ImageUtility.ConvertBitmap(bahtinovedBitmap, System.Windows.Media.PixelFormats.Bgr24);
-                                convertedSource.Dispose();
                                 img.Freeze();
                                 bahtinovImage.Image = img;
                                 return bahtinovImage;
@@ -154,6 +137,16 @@ namespace NINA.Image.ImageAnalysis {
                     }
                 }
             }
+        }
+
+        private static Bitmap ConvertToGray8(BitmapSource source) {
+            if (source.Format == System.Windows.Media.PixelFormats.Gray8) {
+                var bitmap = ImageUtility.BitmapFromSource(source, System.Drawing.Imaging.PixelFormat.Format8bppIndexed);
+                bitmap.Palette = ImageUtility.GetGrayScalePalette();
+                return bitmap;
+            }
+
+            return GrayConversion.ToGray8(source);
         }
 
         private Line TranslateHughLineToLine(HoughLine line, int width, int height) {

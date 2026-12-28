@@ -38,13 +38,71 @@ namespace NINA.Test.Image.ImageAnalysis {
 
     [TestFixture]
     public class ColorToGrayConversionTest {
+        private const byte RedAsGray = (int)(0.2125 * ushort.MaxValue) >> 8;
+        private const byte GreenAsGray = (int)(0.7154 * ushort.MaxValue) >> 8;
+        private const byte BlueAsGray = (int)(0.0721 * ushort.MaxValue) >> 8;
+
+        [TestCase(ushort.MaxValue, 0, 0, RedAsGray)]
+        [TestCase(0, ushort.MaxValue, 0, GreenAsGray)]
+        [TestCase(0, 0, ushort.MaxValue, BlueAsGray)]
+        public async Task StarAnnotator_WeightsColorChannelsByLuminance(int red, int green, int blue, byte expected) {
+            BitmapSource source = CreateRgb48(16, 9, (_, _) => ((ushort)red, (ushort)green, (ushort)blue));
+
+            BitmapSource annotated = await new StarAnnotator().GetAnnotatedImage(new StarDetectionParams(), new StarDetectionResult(), source);
+
+            ReadPixels(annotated).Should().OnlyContain(x => x == expected);
+        }
+
+        [TestCase(ushort.MaxValue, 0, 0, RedAsGray)]
+        [TestCase(0, ushort.MaxValue, 0, GreenAsGray)]
+        [TestCase(0, 0, ushort.MaxValue, BlueAsGray)]
+        public void BahtinovAnalysis_WeightsColorChannelsByLuminance(int red, int green, int blue, byte expected) {
+            BitmapSource source = CreateRgb48(32, 32, (_, _) => ((ushort)red, (ushort)green, (ushort)blue));
+
+            BahtinovImage result = new BahtinovAnalysis(source, Colors.White).GrabBahtinov();
+
+            ReadPixels(result.Image).Should().OnlyContain(x => x == expected);
+        }
+
+        /// <summary>
+        /// The stars are so faint that they only survive the conversion to 8 bit gray with the red weight of 0.2125, but not with the blue weight of 0.0721.
+        /// </summary>
+        [TestCase(true, 4)]
+        [TestCase(false, 0)]
+        public async Task StarDetection_WeightsColorChannelsByLuminance(bool redStars, int expectedStars) {
+            const int size = 200;
+            ushort[] stars = CreateStarField(size, amplitude: 3500);
+            BitmapSource source = CreateRgb48(size, size, (x, y) => redStars ? (stars[y * size + x], (ushort)0, (ushort)0) : ((ushort)0, (ushort)0, stars[y * size + x]));
+            IRenderedImage image = CreateRenderedImage(source, stars);
+
+            StarDetectionResult result = await new StarDetection().Detect(
+                image,
+                PixelFormats.Rgb48,
+                new StarDetectionParams() { Sensitivity = StarSensitivityEnum.Normal, NoiseReduction = NoiseReductionEnum.None },
+                progress: null,
+                CancellationToken.None);
+
+            result.StarList.Count.Should().Be(expectedStars);
+        }
+
+        [Test]
+        public void BahtinovAnalysis_AcceptsAnnotatedImage() {
+            var pixels = new byte[32 * 32 * 3];
+            Array.Fill(pixels, (byte)100);
+            BitmapSource source = CreateSource(pixels, 32, 32, PixelFormats.Bgr24);
+
+            BahtinovImage result = new BahtinovAnalysis(source, Colors.White).GrabBahtinov();
+
+            ReadPixels(result.Image).Should().OnlyContain(x => x == 100);
+        }
+
         [TestCase(1.0)]
         [TestCase(0.55)]
         public async Task ContrastDetection_MeasuresColorImageLikeItsLuminance(double innerCropRatio) {
             const int size = 200;
             ushort[] stars = CreateStarField(size, amplitude: 60000);
             BitmapSource color = CreateRgb48(size, size, (x, y) => (stars[y * size + x], (ushort)(stars[y * size + x] / 2), (ushort)(stars[y * size + x] / 3)));
-            ushort[] luminance = stars.Select(x => (ushort)(0.2125 * (x / 3) + 0.7154 * (x / 2) + 0.0721 * x)).ToArray();
+            ushort[] luminance = stars.Select(x => (ushort)(0.0721 * (x / 3) + 0.7154 * (x / 2) + 0.2125 * x)).ToArray();
             var parameters = new ContrastDetectionParams() {
                 Method = ContrastDetectionMethodEnum.Sobel,
                 NoiseReduction = NoiseReductionEnum.None,
@@ -100,9 +158,9 @@ namespace NINA.Test.Image.ImageAnalysis {
                 // The division sees the sum without its lower 12 bits. The channel values lead to a sum right below the next step
                 int target = (int)Math.Min((i + 1) * 4096L - 1, maxSum);
                 int green = Math.Min(target / 7154, ushort.MaxValue);
-                int blue = Math.Min((target - 7154 * green) / 2125, ushort.MaxValue);
-                int red = (target - 7154 * green - 2125 * blue) / 721;
-                dividends.Add((721 * red + 7154 * green + 2125 * blue) >> 12);
+                int red = Math.Min((target - 7154 * green) / 2125, ushort.MaxValue);
+                int blue = (target - 7154 * green - 2125 * red) / 721;
+                dividends.Add((2125 * red + 7154 * green + 721 * blue) >> 12);
 
                 int position = (i / columns * width + i % columns) * 3;
                 (pixels[position], pixels[position + 1], pixels[position + 2]) = ((ushort)red, (ushort)green, (ushort)blue);
@@ -130,7 +188,7 @@ namespace NINA.Test.Image.ImageAnalysis {
 
             using Bitmap actual = GrayConversion.ToGray8(source);
 
-            ReadPixels(actual).Should().HaveCount(20 * 3).And.OnlyContain(x => x == 96);
+            ReadPixels(actual).Should().HaveCount(20 * 3).And.OnlyContain(x => x == 118);
         }
 
         [Test]
@@ -167,14 +225,14 @@ namespace NINA.Test.Image.ImageAnalysis {
         [Test]
         public void ToGray8_KeepsRoundingOnGrayValueBoundaries() {
             const int divisor = 256 * 10000;
-            const int inverseOfRedWeight = 1029681; // 721 * 1029681 = 1 modulo divisor
+            const int inverseOfBlueWeight = 1029681; // 721 * 1029681 = 1 modulo divisor
             var random = new Random(3);
             var pixels = new List<ushort>();
             while (pixels.Count < 3 * 4096) {
-                int blue = random.Next(ushort.MaxValue + 1);
+                int red = random.Next(ushort.MaxValue + 1);
                 int green = random.Next(ushort.MaxValue + 1);
-                long red = (long)(divisor - (2125 * blue + 7154 * green) % divisor) * inverseOfRedWeight % divisor;
-                if (red <= ushort.MaxValue) {
+                long blue = (long)(divisor - (2125 * red + 7154 * green) % divisor) * inverseOfBlueWeight % divisor;
+                if (blue <= ushort.MaxValue) {
                     pixels.AddRange(new[] { (ushort)red, (ushort)green, (ushort)blue });
                 }
             }
@@ -183,7 +241,7 @@ namespace NINA.Test.Image.ImageAnalysis {
             using Bitmap expected = ConvertWithAccord(source);
             using Bitmap actual = GrayConversion.ToGray8(source);
 
-            byte[] exact = pixels.Chunk(3).Select(x => (byte)((721 * x[0] + 7154 * x[1] + 2125 * x[2]) / divisor)).ToArray();
+            byte[] exact = pixels.Chunk(3).Select(x => (byte)((2125 * x[0] + 7154 * x[1] + 721 * x[2]) / divisor)).ToArray();
             ReadPixels(expected).Should().NotEqual(exact);
             AssertEqual(actual, expected);
         }
@@ -278,7 +336,7 @@ namespace NINA.Test.Image.ImageAnalysis {
         /// </summary>
         private static Bitmap ConvertWithAccord(BitmapSource source) {
             using Bitmap color = ImageUtility.BitmapFromSource(source, DrawingPixelFormat.Format48bppRgb);
-            using Bitmap gray = new Grayscale(0.2125, 0.7154, 0.0721).Apply(color);
+            using Bitmap gray = new Grayscale(cr: 0.0721, cg: 0.7154, cb: 0.2125).Apply(color);
             return Accord.Imaging.Image.Convert16bppTo8bpp(gray);
         }
 

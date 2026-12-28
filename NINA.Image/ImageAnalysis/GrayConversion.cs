@@ -35,10 +35,10 @@ namespace NINA.Image.ImageAnalysis {
     internal static class GrayConversion {
         private const int StripBytes = 128 * 1024;
 
-        // The weights that Accord's Grayscale filter applies to Rgb48, whose first channel is red, in units of 1/10000
-        private const int RedWeight = 721;
+        // BT.709 luminance in units of 1/10000
+        private const int RedWeight = 2125;
         private const int GreenWeight = 7154;
-        private const int BlueWeight = 2125;
+        private const int BlueWeight = 721;
         private const int WeightSum = RedWeight + GreenWeight + BlueWeight;
 
         /// <summary>
@@ -195,7 +195,7 @@ namespace NINA.Image.ImageAnalysis {
         }
 
         private static unsafe byte ConvertRgb48Pixel(ushort* pixel) {
-            return (byte)((ushort)(0.2125 * pixel[2] + 0.7154 * pixel[1] + 0.0721 * pixel[0]) >> 8);
+            return (byte)((ushort)(0.0721 * pixel[2] + 0.7154 * pixel[1] + 0.2125 * pixel[0]) >> 8);
         }
 
         /// <summary>
