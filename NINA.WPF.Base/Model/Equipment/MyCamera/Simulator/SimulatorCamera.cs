@@ -539,9 +539,15 @@ namespace NINA.WPF.Base.Model.Equipment.MyCamera.Simulator {
             if(File.Exists(path)) { 
                 var rawData = await imageDataFactory.CreateFromFile(path, BitDepth, Settings.ImageSettings.IsBayered);
                 // Check if we need to crop the image
-                if (_enabledSubSampleDuringImaging && SubSampleWidth != rawData.Properties.Width && SubSampleHeight != rawData.Properties.Height) {
-                    var roiImage = ExtractROI(rawData.Data.FlatArray, rawData.Properties.Width);
-                    rawData = imageDataFactory.CreateBaseImageData(roiImage, SubSampleWidth, SubSampleHeight, 16, rawData.Properties.IsBayered, rawData.MetaData);
+                if (_enabledSubSampleDuringImaging && (SubSampleWidth != rawData.Properties.Width || SubSampleHeight != rawData.Properties.Height)) {
+                    if (SubSampleX >= 0 && SubSampleY >= 0
+                        && SubSampleX + SubSampleWidth <= rawData.Properties.Width
+                        && SubSampleY + SubSampleHeight <= rawData.Properties.Height) {
+                        var roiImage = ExtractROI(rawData.Data.FlatArray, rawData.Properties.Width);
+                        rawData = imageDataFactory.CreateBaseImageData(roiImage, SubSampleWidth, SubSampleHeight, 16, rawData.Properties.IsBayered, rawData.MetaData);
+                    } else {
+                        Logger.Warning($"Sub sample area does not fit into the {rawData.Properties.Width}x{rawData.Properties.Height} image. Using the full image");
+                    }
                 }
                 this.SimulatorImage = rawData.RenderImage();
 

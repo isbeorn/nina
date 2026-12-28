@@ -174,6 +174,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         }
 
         private DateTime lastExposureStartTime;
+        private ExposurePolling exposurePolling = new ExposurePolling(0, growPauseAfterTheEnd: false);
 
         public int CameraXSize { get; private set; }
         public int CameraYSize { get; private set; }
@@ -1126,7 +1127,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
                 Logger.Debug("QHYCCD: Downloading exposure...");
 
                 while (Sdk.GetExposureRemaining() > 0) {
-                    await Task.Delay(10, ct);
+                    await exposurePolling.Pause(ct);
                 }
                 lastExposureEndTime = DateTime.UtcNow;
 
@@ -1321,6 +1322,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
             Logger.Debug("QHYCCD: Starting exposure...");
             CameraState = CameraStates.Exposing;
             lastExposureStartTime = DateTime.UtcNow;
+            exposurePolling = new ExposurePolling(sequence.ExposureTime, growPauseAfterTheEnd: false);
             uint ret = Sdk.ExpSingleFrame();
             if (ret == QhySdk.QHYCCD_ERROR) {
                 Logger.Error("QHYCCD: Failed to initiate the exposure!");

@@ -40,6 +40,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         private readonly SBIG.CCD exposureCcd;
         private readonly IProfileService profileService;
         private readonly IExposureDataFactory exposureDataFactory;
+        private ExposurePolling exposurePolling = new ExposurePolling(0);
         private SDK.CameraSDKs.SBIGSDK.DeviceInfo? connectedDevice;
 
         public SBIGCamera(ISbigSdk sdk, SBIG.CCD exposureCcd, DeviceQueryInfo queriedCameraInfo, IProfileService profileService, IExposureDataFactory exposureDataFactory) {
@@ -604,6 +605,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
                 exposureSize = new Size(CameraXSize / BinX, CameraYSize / BinY);
             }
 
+            exposurePolling = new ExposurePolling(sequence.ExposureTime);
             sdk.StartExposure(ConnectedDevice.DeviceId, this.exposureCcd, readoutMode, isDarkFrame, sequence.ExposureTime, exposureStart, exposureSize);
             CameraStatus = SBIGCameraStatus.EXPOSING;
         }
@@ -644,7 +646,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
             using (token.Register(() => AbortExposure())) {
                 try {
                     while (sdk.GetExposureState(ConnectedDevice.DeviceId, this.exposureCcd) == CommandState.IN_PROGRESS) {
-                        await Task.Delay(100, token);
+                        await exposurePolling.Pause(token);
                     }
                 } finally {
                     sdk.EndExposure(ConnectedDevice.DeviceId, this.exposureCcd);

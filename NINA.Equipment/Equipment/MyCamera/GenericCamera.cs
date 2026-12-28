@@ -212,6 +212,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
             exposureTaskWidth = width;
             exposureTaskHeight = height;
             exposureTaskTime = sequence.ExposureTime;
+            exposurePolling = new ExposurePolling(sequence.ExposureTime);
             lastExposureStartTime = sdk.StartExposure(sequence.ExposureTime, width, height);
 
         }
@@ -221,11 +222,12 @@ namespace NINA.Equipment.Equipment.MyCamera {
         private double exposureTaskTime;
         private DateTime lastExposureStartTime;
         private DateTime lastExposureEndTime;
+        private ExposurePolling exposurePolling = new ExposurePolling(0);
 
         public async Task WaitUntilExposureIsReady(CancellationToken token) {
             using (token.Register(() => AbortExposure())) {
                 while (!sdk.IsExposureReady()) {
-                    await CoreUtil.Wait(TimeSpan.FromMilliseconds(10), token);
+                    await exposurePolling.Pause(token);
                 }
                 lastExposureEndTime = DateTime.UtcNow;
             }

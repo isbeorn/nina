@@ -970,9 +970,8 @@ namespace NINA.Equipment.Equipment.MyCamera {
         }
 
         public Task<IExposureData> DownloadLiveView(CancellationToken token) {
-            var localCTS = CancellationTokenSource.CreateLinkedTokenSource(token);
             lastExposureStartTime = DateTime.UtcNow;
-            return DownloadExposure(localCTS.Token);
+            return DownloadExposure(token);
         }
 
         public void SetBinning(short x, short y) {

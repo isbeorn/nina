@@ -75,6 +75,9 @@ This allows you to safely return to a stable release if needed.
 - Captures now switch to the exposure's readout mode before applying gain and offset, so the first frame after a mode change is digitized and logged with the settings for that mode.
 - ASCOM cameras that report extremely large binning ranges no longer take minutes to connect while N.I.N.A. builds the selectable binning modes.
 - ASCOM camera downloads now use N.I.N.A.'s exposure timestamps when the driver reports a missing or invalid exposure start time.
+- A failed download from an ASCOM camera is now reported instead of returning the previous image. The same applies when the driver fails to answer whether the image is ready.
+- A failed download from an Atik camera in fast mode is now reported instead of returning the previous image.
+- Atik cameras in fast mode now keep fractions of a second in the exposure time. Before, 0.5 seconds became 0 and 1.5 seconds became 1.
 - Canceling a native Nikon automatic shutter exposure no longer sends an unsupported Bulb termination command that could terminate N.I.N.A.
 
 ## Improvements
@@ -94,6 +97,8 @@ This allows you to safely return to a stable release if needed.
 - Charts and loading spinners need less CPU, and charts on hidden tabs are no longer redrawn.
 - The simple sequencer's Active Sequence Details now shows the configured camera readout mode when multiple modes are available.
 - Mount Dither can now enforce a configurable minimum movement between exposures, preventing randomly selected offsets that are too small to be useful.
+- ASCOM, Alpaca, Atik, Moravian, PlayerOne, SBIG, SVBony and ASTPAN cameras notice the end of an exposure sooner, which speeds up flats, bias frames and other short exposures.
+- Images of ASCOM cameras are taken over faster and with less memory when the driver delivers whole numbers with 32 bits, as most drivers do.
 - PHD2 users can optionally show guide-star mass and SNR in the guide graphs, using PHD2-style independent scaling in the upper half of the chart.
 - **Autofocus after HFR Increase Trigger**
     - new Trend per Filter checkbox to consider HFR Trend per filter (default) or across all filters to earlier trigger autofocus runs when imaging with continues filter loops 

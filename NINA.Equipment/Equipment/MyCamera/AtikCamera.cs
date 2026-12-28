@@ -37,6 +37,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
 
         private List<PresetInformation> presetInformation;
         private TaskCompletionSource<bool> fastExposureSpeedTCS;
+        private ExposurePolling exposurePolling = new ExposurePolling(0);
         private AtikCameraDll.ArtemisSetFastCallback fastModeCallback;
         private readonly object exposureDataLock = new object();
         private IExposureData exposureData = null;
@@ -734,7 +735,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         public async Task WaitUntilExposureIsReady(CancellationToken token) {
             using (token.Register(() => AbortExposure())) {
                 while (!ImageReady(_cameraP)) {
-                    await Task.Delay(100, token);
+                    await exposurePolling.Pause(token);
                 }
             }
         }
@@ -752,7 +753,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
                             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
                             using (cts.Token.Register(() => { Logger.Error($"{Category} - No Image Callback Event received"); fastExposureSpeedTCS.TrySetResult(true); })) {
                                 var imageReady = await fastExposureSpeedTCS.Task;
-                                exposureData = GetExposureData();
+                                exposureData = TakeExposureData();
                                 AtikCameraDll.StopExposure(_cameraP);
                             }
                         }
@@ -768,6 +769,10 @@ namespace NINA.Equipment.Equipment.MyCamera {
                             Logger.Error(ex);
                             Notification.ShowError(ex.Message);
                         }
+                    }
+
+                    if (exposureData == null) {
+                        return null;
                     }
 
                     exposureData.MetaData.FromCamera(this);
@@ -816,12 +821,16 @@ namespace NINA.Equipment.Equipment.MyCamera {
                 SetDarkMode(_cameraP, !isLightFrame);
             }
 
+            exposurePolling = new ExposurePolling(sequence.ExposureTime);
+
             if (AtikCameraDll.HasFastMode(_cameraP) && ExposureSpeed == 2) {
                 fastExposureSpeedTCS?.TrySetCanceled();
+                // A frame that was never downloaded must not be taken for the one of this exposure
+                SetExposureData(null);
                 fastExposureSpeedTCS = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 Logger.Debug($"{Category} - created new downloadExposure Task with Id {fastExposureSpeedTCS.Task.Id}");
 
-                AtikCameraDll.StartFastExposure(_cameraP, (int)sequence.ExposureTime * 1000);
+                AtikCameraDll.StartFastExposure(_cameraP, (int)Math.Round(sequence.ExposureTime * 1000));
             } else {
                 AtikCameraDll.StartExposure(_cameraP, sequence.ExposureTime);
             }
@@ -913,10 +922,12 @@ namespace NINA.Equipment.Equipment.MyCamera {
             fastExposureSpeedTCS.TrySetResult(true);
         }
 
-        private IExposureData GetExposureData() {
+        private IExposureData TakeExposureData() {
             lock (exposureDataLock) {
-                Logger.Debug($"{Category} - GetExposureData");
-                return exposureData;
+                Logger.Debug($"{Category} - TakeExposureData");
+                var data = exposureData;
+                exposureData = null;
+                return data;
             }
         }
 

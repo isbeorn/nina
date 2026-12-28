@@ -252,7 +252,7 @@ namespace NINA.Equipment.SDK.CameraSDKs.SVBonySDK {
 
             try {
                 if (exposureTime > 0.1) {
-                    await CoreUtil.Wait(TimeSpan.FromSeconds(exposureTime), exposureCts.Token);
+                    await CoreUtil.Delay(TimeSpan.FromSeconds(exposureTime), exposureCts.Token);
                 }
 
                 while (true) {

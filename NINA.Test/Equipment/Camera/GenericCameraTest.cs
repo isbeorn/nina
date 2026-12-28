@@ -22,6 +22,7 @@ using NINA.Profile.Interfaces;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -524,6 +525,107 @@ namespace NINA.Test.Equipment.Camera {
             sdk.Verify(x => x.GetTemperature(), Times.Never);
             sdk.Verify(x => x.GetCoolerOnOff(), Times.Never);
             sdk.Verify(x => x.GetCoolerPower(), Times.Never);
+        }
+
+        [Test]
+        public async Task WaitUntilExposureIsReady_ExposureEndsBetweenTwoSlowQueries_NoticesTheEndQuickly() {
+            const double ExposureTime = 0.25;
+            var delays = new List<TimeSpan>();
+
+            for (int i = 0; i < 5; i++) {
+                (GenericCamera sut, FakeExposure exposure) = await CreateExposingCamera();
+                sut.StartExposure(CreateSequence(ExposureTime));
+                await sut.WaitUntilExposureIsReady(default);
+                delays.Add(exposure.SinceEnd);
+            }
+
+            // The fastest of several runs, because a busy PC can delay each of them
+            delays.Min().Should().BeLessThan(TimeSpan.FromMilliseconds(30));
+        }
+
+        [Test]
+        public async Task WaitUntilExposureIsReady_LongExposure_DoesNotQueryMoreOftenBeforeTheEnd() {
+            (GenericCamera sut, FakeExposure exposure) = await CreateExposingCamera();
+
+            sut.StartExposure(CreateSequence(1.5));
+            await sut.WaitUntilExposureIsReady(default);
+
+            exposure.QueriesBeforeEnd.Should().BeLessThanOrEqualTo(17, "the driver is asked every 100 ms, now and at the expected end");
+        }
+
+        [Test]
+        public async Task WaitUntilExposureIsReady_DriverReportsLate_StillFinishesWithFewQueries() {
+            (GenericCamera sut, FakeExposure exposure) = await CreateExposingCamera(driverDelay: 1);
+
+            sut.StartExposure(CreateSequence(0.1));
+            await sut.WaitUntilExposureIsReady(default);
+
+            exposure.IsReady.Should().BeTrue();
+            exposure.Queries.Should().BeLessThanOrEqualTo(40);
+        }
+
+        [TestCase(30)]
+        [TestCase(0)]
+        [TestCase(double.NaN)]
+        public async Task WaitUntilExposureIsReady_Cancelled_AbortsTheExposure(double exposureTime) {
+            (GenericCamera sut, FakeExposure exposure) = await CreateExposingCamera(driverDelay: 60);
+            using var cts = new CancellationTokenSource();
+
+            sut.StartExposure(CreateSequence(exposureTime));
+            Task wait = sut.WaitUntilExposureIsReady(cts.Token);
+            cts.CancelAfter(50);
+
+            Func<Task> act = () => wait.WaitAsync(TimeSpan.FromSeconds(10));
+            await act.Should().ThrowAsync<OperationCanceledException>();
+            exposure.Stopped.Should().BeTrue();
+        }
+
+        private async Task<(GenericCamera Camera, FakeExposure Exposure)> CreateExposingCamera(double driverDelay = 0) {
+            var exposure = new FakeExposure(driverDelay);
+            var sdk = new Mock<IGenericCameraSDK>();
+            sdk.Setup(x => x.GetBinningInfo()).Returns([1]);
+            sdk.SetupGet(x => x.Connected).Returns(true);
+            sdk.Setup(x => x.GetDimensions()).Returns((100, 100));
+            sdk.Setup(x => x.GetROI()).Returns((0, 0, 100, 100, 1));
+            sdk.Setup(x => x.StartExposure(It.IsAny<double>(), It.IsAny<int>(), It.IsAny<int>()))
+                .Returns((double exposureTime, int _, int _) => exposure.Start(exposureTime));
+            sdk.Setup(x => x.IsExposureReady()).Returns(exposure.Query);
+            sdk.Setup(x => x.StopExposure()).Callback(() => exposure.Stopped = true);
+            var sut = new GenericCamera("12345", "", "", "Generic Camera", true, sdk.Object, Mock.Of<IProfileService>(), dataFactoryUtility.ExposureDataFactory);
+            await sut.Connect(default);
+            return (sut, exposure);
+        }
+
+        private static CaptureSequence CreateSequence(double exposureTime) {
+            return new CaptureSequence(exposureTime, CaptureSequence.ImageTypes.LIGHT, null, new BinningMode(1, 1), 1);
+        }
+
+        private sealed class FakeExposure(double driverDelay) {
+            private readonly Stopwatch elapsed = new Stopwatch();
+            private double readyAfter;
+
+            public int Queries { get; private set; }
+            public int QueriesBeforeEnd { get; private set; }
+            public bool Stopped { get; set; }
+            public bool IsReady => elapsed.Elapsed.TotalSeconds >= readyAfter;
+            public TimeSpan SinceEnd => elapsed.Elapsed - TimeSpan.FromSeconds(readyAfter);
+
+            public DateTime Start(double exposureTime) {
+                readyAfter = (double.IsNaN(exposureTime) ? 0 : exposureTime) + driverDelay;
+                elapsed.Restart();
+                return DateTime.UtcNow;
+            }
+
+            public bool Query() {
+                bool ready = IsReady;
+                Queries++;
+
+                if (!ready) {
+                    QueriesBeforeEnd++;
+                }
+
+                return ready;
+            }
         }
     }
 }

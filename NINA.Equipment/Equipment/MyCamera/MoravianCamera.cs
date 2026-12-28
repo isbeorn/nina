@@ -342,6 +342,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         private double exposureTaskTime;
         private DateTime lastExposureStartTime;
         private DateTime lastExposureEndTime;
+        private ExposurePolling exposurePolling = new ExposurePolling(0);
 
         public void StartExposure(CaptureSequence sequence) {
             var isSnap = sequence.ImageType == CaptureSequence.ImageTypes.SNAPSHOT;
@@ -373,6 +374,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
                 exposureTaskCts = new CancellationTokenSource();
                 exposureTask = TakeExposureTask(computerTimingExposure, handle, useShutter, TimeSpan.FromSeconds(exposureTaskTime), exposureTaskCts.Token);
             } else if (sdk is IMoravianCameraTimingExposure asyncExposure) {                
+                exposurePolling = new ExposurePolling(sequence.ExposureTime);
                 if (!asyncExposure.StartExposure(handle, sequence.ExposureTime, useShutter, x, y, w, h)) {
                     throw new Exception($"{Category} - Failed to trigger camera exposure");
                 }
@@ -456,7 +458,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
                         if (rc && ready)
                             break;
 
-                        await CoreUtil.Wait(TimeSpan.FromMilliseconds(10), token);
+                        await exposurePolling.Pause(token);
                     }
                     lastExposureEndTime = DateTime.UtcNow;
                 }
