@@ -53,6 +53,7 @@ This allows you to safely return to a stable release if needed.
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata
 - Fixed excessive debug logging after disconnecting the OpenMeteo weather client
 - The native star detector now rejects stars whose refined centroid falls on any edge of the detection rectangle, preventing truncated stars from biasing autofocus measurements
+- Star detection no longer rejects all stars when they have exactly the same size.
 - Star detection, star annotation and the Bahtinov analyzer now weight red and blue correctly in color images. Star count and HFR of color cameras can change slightly.
 - Contrast detection now works with debayered images.
 - Star annotation no longer fails when two images are annotated at the same time.

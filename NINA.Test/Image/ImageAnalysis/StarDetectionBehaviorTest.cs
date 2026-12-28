@@ -109,6 +109,25 @@ namespace NINA.Test.Image.ImageAnalysis {
             (star.Position, star.HFR, star.FWHM, star.AverageBrightness).Should().Be((expected.Position, expected.HFR, expected.FWHM, expected.Average));
         }
 
+        /// <summary>
+        /// The resize factor is 194 / 195, so stars with a distance of 195 pixels look the same after the resize
+        /// </summary>
+        [TestCase(3, 2.6)]
+        [TestCase(5, 1.5)]
+        [TestCase(7, 2)]
+        public async Task Detect_StarsOfTheSameSize_AreNotRejectedAsOutliers(int count, double sigma) {
+            const int width = 1560;
+            var field = Enumerable.Repeat(1000d, width * Height).ToArray();
+            for (var star = 0; star < count; star++) {
+                AddStar(field, width, 100 + (star * 195), 200, sigma, sigma, 0, 30000);
+            }
+
+            var image = Render(Array.ConvertAll(field, value => (ushort)value), width);
+            var result = await detector.Detect(image, PixelFormats.Gray16, new StarDetectionParams(), null, CancellationToken.None);
+
+            result.StarList.Should().HaveCount(count);
+        }
+
         [Test]
         public async Task Detect_ConcurrentCalls_DoNotShareState() {
             var widths = Enumerable.Range(0, 6).Select(index => images.Keys.ElementAt(index % 2)).ToList();

@@ -774,8 +774,6 @@ namespace NINA.Image.ImageAnalysis {
                 detectedStars = 0;
                 SimpleShapeChecker checker = new SimpleShapeChecker();
                 List<Star> starList = new List<Star>();
-                double sumRadius = 0;
-                double sumSquares = 0;
                 int minimumNumberOfPixels = (int)Math.Ceiling(Math.Max(state._originalBitmapSource.PixelWidth, state._originalBitmapSource.PixelHeight) / 1000d);
                 using var valueCounts = new ScratchBuffer<int>(ushort.MaxValue + 1);
                 var points = new List<Accord.IntPoint>();
@@ -818,6 +816,9 @@ namespace NINA.Image.ImageAnalysis {
                         if (eccentricity > 0.8) {
                             continue;
                         }
+
+                        // The integer division is kept on purpose. For odd sizes it matches the radius of IsCircle.
+                        // Changing it moves the HFR without a measurable gain in accuracy.
                         s = new Star { Position = new Point(centerPoint.X * (float)state._inverseResizefactor, centerPoint.Y * (float)state._inverseResizefactor), Radius = Math.Max(rect.Width, rect.Height) / 2, Rectangle = rect };
                     }
 
@@ -826,8 +827,6 @@ namespace NINA.Image.ImageAnalysis {
                         //It's a local maximum, and has enough bright pixels, so likely to be a star.
                         if (s.Position.X > (s.Rectangle.X + 1) && s.Position.Y > (s.Rectangle.Y + 1) && s.Position.X < (s.Rectangle.X + s.Rectangle.Width - 2) && s.Position.Y < (s.Rectangle.Y + s.Rectangle.Height - 2)) {
                             // Only add star when centroid is not touching the rectangle edges
-                            sumRadius += s.Radius;
-                            sumSquares += s.Radius * s.Radius;
                             starList.Add(s);
                         }
                     }
@@ -840,8 +839,9 @@ namespace NINA.Image.ImageAnalysis {
 
                 //Now that we have a properly filtered star list, let's compute stats and further filter out from the mean
                 if (starList.Count > 0) {
-                    double avg = sumRadius / starList.Count;
-                    double stdev = Math.Sqrt((sumSquares - (starList.Count * avg * avg)) / starList.Count);
+                    double avg = starList.Average(s => s.Radius);
+                    // The shortcut with the sum of squares can get negative by rounding when all stars have the same size
+                    double stdev = Math.Sqrt(starList.Sum(s => (s.Radius - avg) * (s.Radius - avg)) / starList.Count);
                     if (p.Sensitivity != StarSensitivityEnum.Highest) {
                         starList = starList.Where(s => s.Radius <= avg + (1.5 * stdev) && s.Radius >= avg - (1.5 * stdev)).ToList<Star>();
                     } else {
