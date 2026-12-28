@@ -62,6 +62,8 @@ This allows you to safely return to a stable release if needed.
 - Fixed "Slew To Alt/Az" sequence instruction incorrectly using SlewToCoordinatesAsync instead of SlewToAltAzAsync
 - Trained flat exposure settings now update the exact matching filter, binning, gain, and offset entry instead of accidentally reusing a nearby fallback match.
 - Fixed a freeze that could occur when a light exposure with new settings was added to the exposure list of a target.
+- Fixed a freeze of the sequence editor that could occur when a screen reader or automation tool was running and an instruction contained an invalid value.
+- Screen readers and automation tools can now reach the content of tabs.
 - FITS headers now write observer site latitude, longitude, and site name correctly when those values are present.
 - XISF metadata import now reads Bayer offsets, focal ratio, target coordinates, and wind speed/gust units correctly.
 - Images with invalid metadata entries, for example from a plugin or a driver, are now saved without the invalid entries.
