@@ -44,6 +44,8 @@ The root node is `Container/SequenceRootContainer.cs`, which adds sequence-wide 
 - reset/clear behavior
 - change tracking through `HasChanges`
 
+`ExposureInfoLookup` finds and creates the entries of `DeepSkyObjectContainer.ExposureInfoList`. It holds no lock while the list changes, because the list waits for the UI thread and the UI thread reads the entries in layout passes.
+
 ## Entity Discovery Model
 
 The sequence entity palette is not hard-coded in one place. Instead:
