@@ -78,6 +78,41 @@ namespace NINA.Test.ViewModel {
             history.ImageHistory.Should().Equal(point);
         }
 
+        [Test]
+        public void AppendImageProperties_FromWorker_PublishesInOrderWithOneDispatcherCall() {
+            var sut = new ImageHistoryVM(profileService, Mock.Of<IImageSaveMediator>());
+            sut.Add(1, CaptureSequence.ImageTypes.LIGHT);
+            var published = new List<string>();
+            sut.ObservableImageHistory.CollectionChanged += (_, _) => published.Add($"history {sut.ObservableImageHistory[0].Filter}");
+            sut.FilterList.CollectionChanged += (_, _) => published.Add($"filter {sut.FilterList[^1]}");
+            sut.ObservableImageHistoryView.CollectionChanged += (_, _) => published.Add($"view {sut.ObservableImageHistoryView[0].Index}");
+            int dispatcherThread = Environment.CurrentManagedThreadId;
+            int dispatcherCalls = 0;
+            DispatcherHookEventHandler countCalls = (_, _) => {
+                if (Environment.CurrentManagedThreadId != dispatcherThread) {
+                    Interlocked.Increment(ref dispatcherCalls);
+                }
+            };
+
+            application.Dispatcher.Hooks.OperationPosted += countCalls;
+            try {
+                int visibleAfterAppend = 0;
+                Task append = Task.Run(() => {
+                    sut.AppendImageProperties(CreateImageSavedArgs(1, "L"));
+                    visibleAfterAppend = sut.ObservableImageHistoryView.Count;
+                });
+                PumpUntil(() => append.IsCompleted);
+                append.GetAwaiter().GetResult();
+
+                visibleAfterAppend.Should().Be(1, "later image saved handlers read the updated history");
+            } finally {
+                application.Dispatcher.Hooks.OperationPosted -= countCalls;
+            }
+
+            published.Should().Equal("history L", "filter L", "view 1");
+            dispatcherCalls.Should().Be(1);
+        }
+
         private AnchorableSnapshotVM CreateSnapshotVM(
             IImagingMediator imagingMediator,
             IImageSaveMediator saveMediator,
