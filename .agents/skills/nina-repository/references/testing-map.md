@@ -82,6 +82,7 @@ Use the solution-root [`.runsettings`](../../../../.runsettings) for Visual Stud
 | App/shared view models | `NINA.Test.ViewModel`, plus specific VM fixtures such as `FocuserVMTest`, `DomeVMTest`, `FlatDeviceVMTest`, `RotatorVMTest`, `AutofocusVMTest` | DI registration, mediator consumers, profile-setting tests |
 | WPF base mediators | `NINA.Test.Mediator` | affected equipment/view-model tests for the concrete mediator consumers |
 | WPF base sky-survey cache/factory/offline map | `NINA.Test.SkySurvey` | run `NINA.Benchmark` sky-map comparisons for render-path changes; include framing assistant callers and image/file-format tests when image loading behavior changes |
+| App startup, main navigation, camera connection, sequence run or automation ids | matching unit tests | `dotnet test NINA.UITest/NINA.UITest.csproj` operates the built application, see [NINA.UITest](../../../../NINA.UITest/ARCHITECTURE.md) |
 | Installer/runtime file changes | no direct unit-test filter | build `NINA`, inspect output layout, check `NINA.Setup/Product.wxs` and `NINA.SetupBundle` if bundle behavior changed |
 | Expression source generator and plugin diagnostics | `NINA.Test.Sequencer.ExpressionGeneratorTest`, `NINA.Test.Sequencer.ExpressionBackedEntityContractTest` | build `NINA.Sequencer.Generators`, `NINA.Sequencer` and affected consumers including `NINA`; broaden to logic, serialization, entity lifecycle and WPF groups below |
 

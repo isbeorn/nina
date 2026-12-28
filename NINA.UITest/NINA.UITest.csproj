@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" Version="5.0.0" />
+    <PackageReference Include="FluentAssertions" Version="[7.0.0]" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+    <PackageReference Include="NUnit" Version="4.4.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+  <!-- The tests operate the built application from outside, so they need it to be built but do not use its assemblies. -->
+  <ItemGroup>
+    <ProjectReference Include="..\NINA\NINA.csproj" ReferenceOutputAssembly="false" />
+    <AssemblyMetadata Include="NinaExecutable" Value="$(MSBuildThisFileDirectory)..\NINA\bin\$(Configuration)\$(TargetFramework)\win-x64\NINA.exe" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Assets\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

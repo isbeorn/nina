@@ -206,7 +206,7 @@ Select focused local checks for the changed behavior using the [testing map](.ag
 
 For prose-only changes, check links, anchors, moved references and formatting instead of building the application. Skill changes also need metadata/discovery checks; changes to test commands need filter discovery checks. For behavior changes, add or update focused regression coverage and broaden verification when shared contracts, persistence, numerical results or UI integration are affected.
 
-Required upstream CI remains separate from local check selection. The [Build and Test workflow](.github/workflows/build-and-test.yml) runs release-policy tests, restores the solution, builds the application and test project and runs the unit suite on Windows. Focused local verification does not waive those checks. Record actual local results and any gaps in the PR; do not claim CI passed before it runs.
+Required upstream CI remains separate from local check selection. The [Build and Test workflow](.github/workflows/build-and-test.yml) runs release-policy tests, restores the solution, builds the application and test projects and runs the unit and UI tests on Windows. UI test failures are reported without failing the workflow until the tests have proven to be stable there. Focused local verification does not waive those checks. Record actual local results and any gaps in the PR; do not claim CI passed before it runs.
 
 ## Running AUTs in Visual Studio
 
@@ -218,6 +218,7 @@ Required upstream CI remains separate from local check selection. The [Build and
   * Test -> Windows -> Test Explorer
 * Inside the test explorer you will see all detected AUTs (after building the project)
 * To run all AUTs simply click on "Run All"
+  * This includes the [UI tests](NINA.UITest/ARCHITECTURE.md), which open and close N.I.N.A. windows. They do not use your profiles, mouse or keyboard
 * You can also run and/or debug single AUTs by right clicking inside the respective method and selecting "Run Test" or "Debug Test"
 
 ## Localization

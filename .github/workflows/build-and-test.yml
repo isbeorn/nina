@@ -43,6 +43,9 @@ jobs:
     - name: Build test project
       run: dotnet build NINA.Test/NINA.Test.csproj --configuration Debug --no-restore
 
+    - name: Build UI test project
+      run: dotnet build NINA.UITest/NINA.UITest.csproj --configuration Debug --no-restore
+
     - name: Run unit tests
       run: dotnet test NINA.Test/NINA.Test.csproj --configuration Debug --no-build -p:PlatformTarget=x64 --logger "trx;LogFileName=test-results.trx" --results-directory ./TestResults
 
@@ -53,6 +56,22 @@ jobs:
         name: NUnit Tests
         path: TestResults/test-results.trx
         reporter: dotnet-trx
+
+    # Failures are only reported until the UI tests have proven to be stable on the runners
+    - name: Run UI tests
+      continue-on-error: true
+      timeout-minutes: 10
+      run: dotnet test NINA.UITest/NINA.UITest.csproj --configuration Debug --no-build --logger "trx;LogFileName=ui-test-results.trx" --results-directory ./TestResults
+
+    - name: Publish UI test results
+      uses: dorny/test-reporter@v3
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      with:
+        name: UI Tests
+        path: TestResults/ui-test-results.trx
+        reporter: dotnet-trx
+        fail-on-error: false
 
   merge-version-pull-request:
     name: Merge Validated Version Pull Request
