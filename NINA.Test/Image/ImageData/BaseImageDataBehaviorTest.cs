@@ -12,10 +12,12 @@ using NUnit.Framework;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace NINA.Test.Image.ImageData {
@@ -46,6 +48,109 @@ namespace NINA.Test.Image.ImageData {
                 missing.Should().Throw<FileNotFoundException>();
             } finally {
                 Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies every extension that FromFile loads is recognized, and nothing that only contains one of them.
+        /// </summary>
+        [TestCase("frame.gif", true)]
+        [TestCase("frame.tif", true)]
+        [TestCase("frame.tiff", true)]
+        [TestCase("frame.jpg", true)]
+        [TestCase("frame.jpeg", true)]
+        [TestCase("frame.png", true)]
+        [TestCase("frame.xisf", true)]
+        [TestCase("frame.fit", true)]
+        [TestCase("frame.fits", true)]
+        [TestCase("frame.fts", true)]
+        [TestCase("frame.fz", true)]
+        [TestCase("frame.fits.fz", true)]
+        [TestCase("frame.cr2", true)]
+        [TestCase("frame.cr3", true)]
+        [TestCase("frame.nef", true)]
+        [TestCase("frame.raf", true)]
+        [TestCase("frame.raw", true)]
+        [TestCase("frame.pef", true)]
+        [TestCase("frame.dng", true)]
+        [TestCase("frame.arw", true)]
+        [TestCase("frame.orf", true)]
+        [TestCase("frame.rw2", true)]
+        [TestCase("frame.fits.txt", false)]
+        [TestCase("frame.cr2.tmp", false)]
+        [TestCase("frame.fitsx", false)]
+        [TestCase("fits", false)]
+        [TestCase(@"night.fits\notes.txt", false)]
+        public void FileIsSupported_MatchesTheExtensionsThatFromFileLoads(string fileName, bool expected) {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataBehaviorTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                string path = Path.Combine(directory, fileName);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, string.Empty);
+
+                BaseImageData.FileIsSupported(path).Should().Be(expected);
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
+        /// Verifies upper case extensions are recognized and loaded in Turkish, which does not pair the letters I and i,
+        /// and that every culture accepts the dotted capital I that Turkish upper casing creates.
+        /// </summary>
+        [TestCase("tr-TR", ".GIF")]
+        [TestCase("tr-TR", ".TIF")]
+        [TestCase("tr-TR", ".TIFF")]
+        [TestCase("tr-TR", ".XISF")]
+        [TestCase("tr-TR", ".FIT")]
+        [TestCase("tr-TR", ".FITS")]
+        [TestCase("tr-TR", ".T\u0130F")]
+        [TestCase("tr-TR", ".F\u0130TS")]
+        [TestCase("en-US", ".T\u0130F")]
+        [TestCase("en-US", ".F\u0130TS")]
+        public async Task FromFile_LoadsUpperCaseExtensionsInEveryCulture(string culture, string extension) {
+            CultureInfo previousCulture = CultureInfo.CurrentCulture;
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataBehaviorTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                string path = Path.Combine(directory, "frame" + extension);
+                await CreateFile(path);
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
+
+                BaseImageData.FileIsSupported(path).Should().BeTrue();
+                IImageData loaded = await BaseImageData.FromFile(path, 16, false, null, new ImageDataFactoryTestUtility().ImageDataFactory);
+
+                loaded.Properties.Width.Should().Be(2);
+                loaded.Properties.Height.Should().Be(2);
+            } finally {
+                CultureInfo.CurrentCulture = previousCulture;
+                Directory.Delete(directory, recursive: true);
+            }
+
+            static async Task CreateFile(string path) {
+                char format = Path.GetExtension(path)[1];
+                if (format == 'G') {
+                    var encoder = new GifBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(2, 2, 96, 96, PixelFormats.Gray8, null, new byte[4], 2)));
+                    using var stream = File.Create(path);
+                    encoder.Save(stream);
+                    return;
+                }
+
+                var saveInfo = new FileSaveInfo {
+                    FilePath = Path.GetDirectoryName(path),
+                    FilePattern = "saved",
+                    FileType = format switch {
+                        'X' => FileTypeEnum.XISF,
+                        'F' => FileTypeEnum.FITS,
+                        _ => FileTypeEnum.TIFF
+                    }
+                };
+                string saved = await CreateImageData(CreateMetadata(), hfr: double.NaN, detectedStars: -1).SaveToDisk(saveInfo, CancellationToken.None);
+                File.Move(saved, path);
             }
         }
 

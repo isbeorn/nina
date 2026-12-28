@@ -600,7 +600,7 @@ namespace NINA.Image.ImageData {
                     throw new FileNotFoundException();
                 }
                 BitmapDecoder decoder;
-                switch (Path.GetExtension(path).ToLower()) {
+                switch (GetLowerCaseExtension(path)) {
                     case ".gif":
                         decoder = new GifBitmapDecoder(new Uri(path), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
                         return BitmapToImageArray(decoder, isBayered, imageDataFactory);
@@ -651,8 +651,15 @@ namespace NINA.Image.ImageData {
                 throw new FileNotFoundException();
             }
 
-            var supportedExtensions = new Regex(@".*\.(gif|tiff?|jpe?g|[dp]ng|xisf|fits?|cr[23]|nef|ra[fw]|pef|arw|orf)", RegexOptions.IgnoreCase);
-            return supportedExtensions.IsMatch(path);
+            var supportedExtensions = new Regex(@"\.(gif|tiff?|jpe?g|[dp]ng|xisf|fits?|fts|fz|cr[23]|nef|ra[fw]|pef|arw|orf|rw2)$");
+            return supportedExtensions.IsMatch(GetLowerCaseExtension(path));
+        }
+
+        /// <summary>
+        /// Lower cases the extension the same way in every culture. FITS in upper case is F\u0130TS when a tool created the name in Turkish.
+        /// </summary>
+        private static string GetLowerCaseExtension(string path) {
+            return Path.GetExtension(path).ToLowerInvariant().Replace('\u0130', 'i');
         }
 
         private static async Task<IImageData> RawToImageArray(string path, int bitDepth, IRawConverter rawConverter, CancellationToken ct) {

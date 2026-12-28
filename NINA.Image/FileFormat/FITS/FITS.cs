@@ -117,7 +117,8 @@ namespace NINA.Image.FileFormat.FITS {
                 var height = (int)CfitsioNative.fits_read_key_long(fitsPtr, "NAXIS2");
                 var bitPix = (CfitsioNative.BITPIX)(int)CfitsioNative.fits_read_key_long(fitsPtr, "BITPIX");
 
-                var pixels = CfitsioNative.read_ushort_pixels(fitsPtr, bitPix, 2, width * height);
+                // cfitsio needs one start index per axis. Starting every further axis at 1 reads the first plane
+                var pixels = CfitsioNative.read_ushort_pixels(fitsPtr, bitPix, (int)Math.Max(2, dimensions), width * height);
 
                 //Translate CFITSio into N.I.N.A. FITSHeader
                 FITSHeader header = new FITSHeader(width, height);
