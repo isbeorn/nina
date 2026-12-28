@@ -2,6 +2,7 @@ using FluentAssertions;
 using NINA.Astrometry;
 using NINA.Core.Enum;
 using NINA.WPF.Base.SkySurvey;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -437,6 +438,36 @@ namespace NINA.Test.SkySurvey {
             twelveDegreeMarker.Y.Should().BeGreaterThan(95);
         }
 
+        [Test]
+        [NonParallelizable]
+        public void CacheSkySurveyImageFactory_ManyRows_ReleasesLoadedFramesAfterEachRow() {
+            const int size = 2000;
+            Coordinates center = new Coordinates(5, 20, Epoch.J2000, Coordinates.RAType.Hours);
+            CacheSkySurvey cache = new CacheSkySurvey(cachePath);
+            cache.SaveImageToCache(new SkySurveyImage {
+                Name = "Wide frame",
+                Source = "NASASkySurvey",
+                Coordinates = center,
+                FoVWidth = 60,
+                FoVHeight = 60,
+                Image = CreateGradientBitmapSource(size, size)
+            });
+
+            // The first row also loads codecs and fonts
+            BitmapSource firstRow = new CacheSkySurveyImageFactory(400, 190, cache).Render(center, 0.15, 0);
+            byte[] firstPixels = GetPixels(firstRow);
+            long before = GetPrivateBytes();
+
+            // Each row needs the full frame, about 16 MB of native memory
+            for (int i = 0; i < 12; i++) {
+                new CacheSkySurveyImageFactory(400, 190, cache).Render(center, 0.15, 0);
+            }
+
+            (GetPrivateBytes() - before).Should().BeLessThan(80L * 1024 * 1024);
+            firstPixels.Should().Contain(x => x != 0);
+            GetPixels(firstRow).Should().Equal(firstPixels, "a row that is still shown must not depend on released frames");
+        }
+
         [TestCase(50, 45, 180, 38, 205, 11)]
         [TestCase(50, 45, 180, 38, 155, 11)]
         [TestCase(50, 70, 350, 60, 10, 0)]
@@ -530,6 +561,35 @@ namespace NINA.Test.SkySurvey {
             BitmapSource source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
             source.Freeze();
             return source;
+        }
+
+        private static BitmapSource CreateGradientBitmapSource(int width, int height) {
+            byte[] pixels = new byte[width * height * 4];
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    int offset = (y * width + x) * 4;
+                    pixels[offset] = (byte)(x + y);
+                    pixels[offset + 1] = (byte)(x / 8);
+                    pixels[offset + 2] = (byte)(y / 8);
+                    pixels[offset + 3] = 255;
+                }
+            }
+
+            BitmapSource source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
+            source.Freeze();
+            return source;
+        }
+
+        private static byte[] GetPixels(BitmapSource source) {
+            int stride = source.PixelWidth * 4;
+            byte[] pixels = new byte[stride * source.PixelHeight];
+            source.CopyPixels(pixels, stride, 0);
+            return pixels;
+        }
+
+        private static long GetPrivateBytes() {
+            using Process process = Process.GetCurrentProcess();
+            return process.PrivateMemorySize64;
         }
 
         private static BitmapSource CreateDirectionalBitmapSource() {
