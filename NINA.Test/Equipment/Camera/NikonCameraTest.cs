@@ -17,6 +17,7 @@ using Moq;
 using Nikon;
 using NINA.Equipment.Equipment.MyCamera;
 using NINA.Equipment.Interfaces.Mediator;
+using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using NINA.Profile.Interfaces;
 using System.Reflection;
@@ -204,11 +205,33 @@ public class NikonCameraTest {
         await waitTask.WaitAsync(TimeSpan.FromSeconds(1));
     }
 
-    private static NikonCamera CreateCamera() {
+    [Test]
+    public async Task DownloadExposure_AfterImageReady_PassesTheImageBufferOnAndReleasesIt() {
+        var factory = new Mock<IExposureDataFactory>();
+        byte[]? rawBytes = null;
+        factory.Setup(x => x.CreateRAWExposureData(It.IsAny<byte[]>(), "nef", It.IsAny<int>(), It.IsAny<ImageMetaData>()))
+            .Callback((byte[] bytes, string rawType, int bitDepth, ImageMetaData metaData) => rawBytes = bytes)
+            .Returns((byte[] bytes, string rawType, int bitDepth, ImageMetaData metaData) => new RAWExposureData(
+                Mock.Of<IRawConverter>(), bytes, rawType, bitDepth, bitScaling: false, metaData, Mock.Of<IImageDataFactory>()));
+        var sut = CreateCamera(factory.Object);
+        SetDownloadExposure(sut);
+        NikonImage image = RaiseImageReady(sut);
+
+        IExposureData exposure = await sut.DownloadExposure(CancellationToken.None);
+
+        rawBytes.Should().BeSameAs(image.Buffer);
+        ((RAWExposureData)exposure).OwnsRawBytes.Should().BeTrue();
+        GetField(sut, "_rawImage").Should().BeNull();
+    }
+
+    private static NikonCamera CreateCamera(IExposureDataFactory? exposureDataFactory = null) {
+        var profileService = new Mock<IProfileService>();
+        profileService.SetupGet(x => x.ActiveProfile.CameraSettings.BitDepth).Returns(14);
+
         return new NikonCamera(
-            Mock.Of<IProfileService>(),
+            profileService.Object,
             Mock.Of<ITelescopeMediator>(),
-            Mock.Of<IExposureDataFactory>());
+            exposureDataFactory ?? Mock.Of<IExposureDataFactory>());
     }
 
     private static TaskCompletionSource<object> SetDownloadExposure(NikonCamera camera) {
@@ -217,7 +240,7 @@ public class NikonCameraTest {
         return downloadExposure;
     }
 
-    private static void RaiseImageReady(NikonCamera camera) {
+    private static NikonImage RaiseImageReady(NikonCamera camera) {
         var image = (NikonImage)Activator.CreateInstance(
             typeof(NikonImage),
             BindingFlags.Instance | BindingFlags.NonPublic,
@@ -226,6 +249,12 @@ public class NikonCameraTest {
             culture: null)!;
 
         Invoke(camera, "Camera_ImageReady", null, image);
+        return image;
+    }
+
+    private static object? GetField(NikonCamera camera, string fieldName) {
+        return typeof(NikonCamera).GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(camera);
     }
 
     private static void RaiseCaptureComplete(NikonCamera camera) {

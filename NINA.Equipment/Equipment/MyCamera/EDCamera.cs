@@ -564,11 +564,14 @@ namespace NINA.Equipment.Equipment.MyCamera {
 
                         var metaData = new ImageMetaData();
                         metaData.FromCamera(this);
-                        return this.exposureDataFactory.CreateRAWExposureData(
+                        var exposureData = this.exposureDataFactory.CreateRAWExposureData(
                             rawBytes: rawImageData,
                             rawType: GetFileType(directoryItemInfo),
                             bitDepth: BitDepth,
                             metaData: metaData);
+                        exposureData?.OwnsRawBytes = true;
+
+                        return exposureData;
                     }
                 } finally {
                     /* Memory cleanup */

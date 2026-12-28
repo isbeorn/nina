@@ -271,6 +271,11 @@ namespace NINA.Image.ImageData {
             this.bitScaling = bitScaling;
         }
 
+        /// <summary>
+        /// Set by a driver that never touches the array again after it was handed over. The image then keeps it instead of a copy.
+        /// </summary>
+        internal bool OwnsRawBytes { get; set; }
+
         [Obsolete("Use the constructor with the bitScaling parameter.")]
         public RAWExposureData(
             IRawConverter rawConverter,
@@ -285,7 +290,7 @@ namespace NINA.Image.ImageData {
         public override async Task<IImageData> ToImageData(IProgress<ApplicationStatus> progress = default, CancellationToken cancelToken = default) {
             try {
                 progress?.Report(new ApplicationStatus { Status = Loc.Instance["LblPrepareExposure"] });
-                using (var memoryStream = new System.IO.MemoryStream(this.rawBytes)) {
+                using (var memoryStream = OwnsRawBytes ? new RawBytesStream(this.rawBytes) : new System.IO.MemoryStream(this.rawBytes)) {
                     var data = await this.rawConverter.Convert(
                         s: memoryStream,
                         rawType: this.rawType,

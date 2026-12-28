@@ -65,7 +65,7 @@ namespace NINA.Image.RawConverter {
                 using (MyStopWatch.Measure()) {
                     token.ThrowIfCancellationRequested();
 
-                    var rawBytes = s.ToArray();
+                    var rawBytes = s is RawBytesStream owned ? owned.Buffer : s.ToArray();
                     return Open(rawBytes, processor => {
                         token.ThrowIfCancellationRequested();
 

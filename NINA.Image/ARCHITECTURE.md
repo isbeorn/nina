@@ -40,6 +40,7 @@ The data flow is explicit in the code:
   The main rendered-image wrapper used by higher layers. It bridges raw image data, WPF bitmap output, star detection, star annotation, stretching, and thumbnail generation.
 - `ImageData/ExposureData.cs`
   Contains the `BaseExposureData` hierarchy and `ExposureDataFactory`.
+  `RawBytesStream` marks the content of a RAW file that NINA read or downloaded itself, so the converter can keep the array as `RAWData`. Bytes from the public exposure data types are copied during the conversion, because a camera plugin may fill its buffer again. Do not wrap them in this type.
 - `ImageData/BaseImageData.cs`
   Hosts the internal image representation and `ImageDataFactory`, and contains the central file load/save path for FITS, XISF, TIFF, RAW, and WIC-backed bitmap formats such as GIF/JPEG/PNG.
 - `ImageAnalysis/StarDetection.cs`
