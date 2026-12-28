@@ -127,7 +127,17 @@ namespace NINA.Image.ImageData {
         }
 
         public void UpdateAnalysis(StarDetectionParams p, StarDetectionResult result) {
-            starDetection.UpdateAnalysis(this.RawImageData.StarDetectionAnalysis, p, result);
+            var analysis = this.RawImageData.StarDetectionAnalysis;
+            starDetection.UpdateAnalysis(analysis, p, result);
+
+            // Detectors report NaN when they find no stars. In the shared analysis NaN means that no detection ran, consumers expect 0 after a detection.
+            if (double.IsNaN(analysis.HFR)) {
+                analysis.HFR = 0;
+            }
+
+            if (double.IsNaN(analysis.HFRStDev)) {
+                analysis.HFRStDev = 0;
+            }
         }
 
         private static Dispatcher _dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;

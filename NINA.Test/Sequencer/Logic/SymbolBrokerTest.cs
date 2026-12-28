@@ -1009,6 +1009,23 @@ namespace NINA.Test.Sequencer.Logic {
         }
 
         [Test]
+        public void SymbolBroker_SetImageSymbols_WithoutStarDetection_LeavesImageAnalysisUntouched() {
+            profileServiceMock.SetupGet(x => x.ActiveProfile.CameraSettings.PixelSize).Returns(3.76);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.TelescopeSettings.FocalLength).Returns(952);
+            var imageData = new ImageDataFactoryTestUtility().ImageDataFactory.CreateBaseImageData(
+                new ushort[] { 1, 2, 3, 4 }, 2, 2, 16, false, new ImageMetaData());
+
+            broker.SetImageSymbols(this, new ImagePreparedEventArgs { RenderedImage = Mock.Of<IRenderedImage>(x => x.RawImageData == imageData) });
+
+            imageData.StarDetectionAnalysis.HFR.Should().Be(double.NaN);
+            imageData.GetImagePatterns().GetImageFileString("dark_$$HFR$$").Should().Be("dark_", "an unmeasured HFR must not show up as 0.00 in the file name");
+            ValidateSymbol(key: "Image_HFR", expectedSuccess: true, expectedValue: 0d);
+            ValidateSymbol(key: "Image_HFRPixels", expectedSuccess: true, expectedValue: 0d, isHidden: true);
+            ValidateSymbol(key: "Image_HFRArcseconds", expectedSuccess: true, expectedValue: 0d, isHidden: true);
+            ValidateSymbol(key: "Image_HFRStDev", expectedSuccess: true, expectedValue: double.NaN);
+        }
+
+        [Test]
         public void SymbolBroker_SetImageSymbols_LegacyAnalysisConcreteOptionalFields_HasSymbols() {
             // Arrange
             var renderedImageMock = new Mock<IRenderedImage>();

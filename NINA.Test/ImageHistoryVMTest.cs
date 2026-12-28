@@ -230,6 +230,28 @@ namespace NINA.Test {
         }
 
         [Test]
+        public async Task DetectStars_NoStarsInFrame_SharesHfrOfZero() {
+            profileServiceMock.SetupGet(x => x.ActiveProfile).Returns(CreateProfile());
+            var starDetection = new StarDetection();
+            var imageData = new BaseImageData(new ushort[200 * 150], 200, 150, 16, false, new ImageMetaData { Image = new ImageParameter { Id = 1 } },
+                profileServiceMock.Object, starDetection, Mock.Of<IStarAnnotator>());
+            var history = new ImageHistoryVM(profileServiceMock.Object, imageSaveMediatorMock.Object);
+            history.Add(1, "LIGHT");
+            IRenderedImage image = imageData.RenderImage();
+
+            await image.DetectStars(annotateImage: false, StarSensitivityEnum.Normal, NoiseReductionEnum.None);
+            history.AppendImageProperties(new ImageSavedEventArgs { StarDetectionAnalysis = imageData.StarDetectionAnalysis, MetaData = imageData.MetaData });
+
+            imageData.StarDetectionAnalysis.DetectedStars.Should().Be(0);
+            imageData.StarDetectionAnalysis.HFR.Should().Be(0);
+            imageData.StarDetectionAnalysis.HFRStDev.Should().Be(0);
+            imageData.GetImagePatterns().GetImageFileString("$$HFR$$").Should().Be("0.00");
+            history.ImageHistory.Single().HFR.Should().Be(0);
+            StarDetectionResult result = await starDetection.Detect(image, image.Image.Format, new StarDetectionParams(), null, CancellationToken.None);
+            result.AverageHFR.Should().Be(double.NaN, "detectors keep reporting that there was nothing to measure");
+        }
+
+        [Test]
         public void ImageHistory_EccentricitySelection_UsesPointPropertyKey() {
             var profile = CreateProfile();
             profile.ImageHistorySettings.ImageHistoryLeftSelected = ImageHistoryEnum.Eccentricity;
