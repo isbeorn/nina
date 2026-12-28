@@ -11,6 +11,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Windows.Media;
 using static NINA.Sequencer.Logic.UserSymbol;
 
@@ -23,6 +24,12 @@ namespace NINA.Sequencer.Logic {
         private NCalc.Expression _cachedNCalcExpression = null;
         private bool isEvaluating;
         private double evaluatedValue = double.NaN;
+
+        // An evaluation starts without an error and may find the previous one again. Until it ends only its own thread sees the new error.
+        // Another thread would display the missing error and, because an unchanged error is not announced, never correct it.
+        private bool isCollecting;
+        private string collectedError;
+        private bool IsCollecting => isCollecting && Monitor.IsEntered(this);
 
         // Parameters are NCalc Parameters used in the call to NCalc.Evaluate()
         private Dictionary<string, object> parameters = new Dictionary<string, object>();
@@ -74,6 +81,7 @@ namespace NINA.Sequencer.Logic {
             set {
                 field = value;
                 RaisePropertyChanged();
+                RaisePropertyChanged(nameof(Value));
             }
         } = double.NaN;
 
@@ -262,6 +270,7 @@ namespace NINA.Sequencer.Logic {
                 RaisePropertyChanged(nameof(Value));
                 RaisePropertyChanged(nameof(ValueString));
                 RaisePropertyChanged(nameof(StringValue));
+                RaisePropertyChanged(nameof(IsExpression));
                 RaisePropertyChanged(nameof(IsAnnotated));
                 RaisePropertyChanged(nameof(DefaultString));
             }
@@ -269,9 +278,11 @@ namespace NINA.Sequencer.Logic {
 
         public bool Dirty { get; set; }
         public virtual string Error {
-            get => field;
+            get => IsCollecting ? collectedError : field;
             set {
-                if (value != field) {
+                if (IsCollecting) {
+                    collectedError = value;
+                } else if (value != field) {
                     field = value;
                     RaisePropertyChanged(nameof(ValueString));
                     RaisePropertyChanged(nameof(IsExpression));
@@ -300,6 +311,9 @@ namespace NINA.Sequencer.Logic {
             set {
                 if (value != field) {
                     field = value;
+                    // The evaluation announces its result when it is complete.
+                    if (IsCollecting) return;
+
                     RaisePropertyChanged();
                     RaisePropertyChanged(nameof(IsAnnotated));
                 }
@@ -405,12 +419,14 @@ namespace NINA.Sequencer.Logic {
                         if (StringValue != null) {
                             Error = Loc.Instance["LblMustBeInteger"];
                         }
-                        ForceAnnotated = false;
-                        if (Definition.Length > 0 && Double.Floor(value) != value) {
+                        bool isTruncated = Definition.Length > 0 && Double.Floor(value) != value;
+                        if (isTruncated) {
                             value = Double.Floor(value);
-                            ForceAnnotated = true;
                         }
-                        RaisePropertyChanged(nameof(IsAnnotated));
+                        ForceAnnotated = isTruncated;
+                        if (!IsCollecting) {
+                            RaisePropertyChanged(nameof(IsAnnotated));
+                        }
                     }
                     evaluatedValue = value;
                     if (Range != null) {
@@ -419,6 +435,9 @@ namespace NINA.Sequencer.Logic {
                     if (Validator != null) {
                         Validator(this);
                     }
+                    // The evaluation announces its result when it is complete.
+                    if (IsCollecting) return;
+
                     RaisePropertyChanged(nameof(StringValue));
                     RaisePropertyChanged(nameof(Value));
                     RaisePropertyChanged(nameof(ValueString));
@@ -605,215 +624,215 @@ namespace NINA.Sequencer.Logic {
                         return;
                     }
 
-                    if (Volatile || GlobalVolatile) {
-                        IList<string> volatiles = new List<string>();
-                        foreach (KeyValuePair<string, UserSymbol> kvp in Resolved) {
-                            if (kvp.Value == null || kvp.Value.Expr.GlobalVolatile) {
-                                volatiles.Add(kvp.Key);
-                            }
-                        }
-                        foreach (string key in volatiles) {
-                            ReleaseConsumerNoLock(key);
-                            parameters.Remove(key);
-                        }
-                    }
-
-                    Volatile = GlobalVolatile;
-
-                    //ImageVolatile = false;
-
-                    StringValue = null;
-
-                    if (parameters.Count < resolved.Count) {
-                        parameters.Clear();
-                        ReleaseConsumersNoLock();
-                    }
-
-                    if (SymbolBroker == null && Context != null) {
-                        SymbolBroker = Context.SymbolBroker;
-                    }
-                    if (SymbolBroker == null && Symbol != null) {
-                        SymbolBroker = Symbol.SymbolBroker;
-                    }
-
-                    // First, validate References
-                    foreach (string sRef in References) {
-                        UserSymbol sym;
-                        string symReference = sRef;
-                        // Remember if we have any image data
-                        //if (!ImageVolatile && symReference.StartsWith("Image_")) {
-                        //    ImageVolatile = true;
-                        //}
-                        bool found = resolved.TryGetValue(symReference, out sym);
-                        if (!found || sym == null) {
-                            // !found -> couldn't find it; sym == null -> it's a DataSymbol
-                            if (!found) {
-                                sym = FindSymbol(symReference, Symbol?.Parent ?? Context.Parent);
-                            }
-                            if (sym != null) {
-                                // Link Expression to the Symbol
-                                Resolve(symReference, sym);
-                                sym.AddConsumer(this);
-                            } else if (SymbolBroker != null) {
-                                found = false;
-                                // Try SymbolBroker
-                                object val = null;
-                                if (!found && SymbolBroker.TryGetValue(symReference, out val)) {
-                                    // We don't want these resolved, just added to Parameters
-                                    ReleaseConsumerNoLock(symReference);
-                                    resolved.Add(symReference, null);
-                                    parameters.Remove(symReference);
-                                    AddParameter(symReference, ToExpressionParameterValue(val));
-                                    Volatile = true;
-                                } else if (val is AmbiguousSymbol a) {
-                                    StringBuilder sb = new StringBuilder("'" + a.Key + "' " + Loc.Instance["LblIsAmbiguous"]);
-                                    Symbol[] symbols = a.Symbols;
-                                    for (int i = 0; i < symbols.Length; i++) {
-                                        sb.Append(" " + symbols[i].Category + Logic.SymbolBroker.QUALIFIED_DELIMITER + symbols[i].Key);
-                                        if (i < symbols.Length - 1) {
-                                            sb.Append("; ");
-                                        }
-                                    }
-
-                                    ClearEvaluatedResultNoLock();
-                                    Error = sb.ToString();
-                                    RaisePropertyChanged(nameof(Value));
-                                    RaisePropertyChanged(nameof(ValueString));
-                                    RaisePropertyChanged(nameof(StringValue));
-                                    return;
-                                }
-                            } else if (Context != null && Context.Parent is not IImmutableContainer) {
-                                // This is fine if we're in a SmartExposure, TakeManyExposures, etc.
-                                Logger.Warning("SymbolBroker not found in " + Context.Name);
-                            }
-                        }
-                    }
-
-                    NCalc.Expression e;
-                    if (_cachedNCalcExpression != null) {
-                        e = _cachedNCalcExpression;
-                    } else {
-                        e = NCalcExpressionAdapter.Create(Definition);
-                        e.EvaluateFunction += ExtensionFunction;
-                        _cachedNCalcExpression = e;
-                    }
-                    e.Parameters.Clear();
-                    foreach (KeyValuePair<string, object> parameter in parameters) {
-                        e.Parameters[parameter.Key] = parameter.Value;
-                    }
-
-                    // HasErrors reparses the text, discarding any restored qualified names.
-                    if (e.LogicalExpression == null && e.HasErrors()) {
-                        ClearEvaluatedResultNoLock();
-                        IsSyntaxError = true;
-                        Error = Loc.Instance["LblSyntaxError"];
-                        RaisePropertyChanged(nameof(Value));
-                        RaisePropertyChanged(nameof(ValueString));
-                        RaisePropertyChanged(nameof(StringValue));
-                        return;
-                    }
-
-                    IsSyntaxError = false;
-                    Error = null;
+                    var previousResult = (StringValue, Value, ForceAnnotated);
+                    string error;
+                    collectedError = Error;
+                    isCollecting = true;
                     try {
-                        if (parameters.Count != references.Count) {
-                            ClearEvaluatedResultNoLock();
-                            foreach (string r in References) {
-                                string symReference = r;
-                                if (!parameters.ContainsKey(symReference)) {
-                                    // Not defined or evaluated
-                                    UserSymbol s = FindSymbol(symReference, Symbol?.Parent ?? Context.Parent);
-                                    if (s is Variable sv && !sv.Executed) {
-                                        AddError(Loc.Instance["LblNotEvaluated"] + ": " + r);
-                                    } else if (s != null && s.Expr?.Error != null) {
-                                        AddError(s.Expr.Error + ": " + r);
-                                    } else if (s is Variable svInvalid && !svInvalid.Expr.HasEvaluatedResult) {
-                                        AddError("Invalid value: " + r);
-                                        //                           } else if (r.StartsWith("_")) {
-                                        //                               AddError("Reference: " + r);
-                                    } else {
-                                        //                                if (r.StartsWith('$') && ext && validateOnly) {
-                                        //                                    AddError("External: " + symReference);
-                                        //                                } else {
-                                        AddError(Loc.Instance["LblUndefined"] + ": " + r);
-                                        //                                }
-                                    }
-                                }
-                            }
-                            RaisePropertyChanged(nameof(Error));
-                            RaisePropertyChanged(nameof(ValueString));
-                            RaisePropertyChanged(nameof(StringValue));
-                            RaisePropertyChanged(nameof(Value));
-                        } else {
-                            Error = null;
-                            object eval = e.Evaluate();
-                            // We got an actual value
-                            if (eval is Boolean b) {
-                                Value = b ? 1 : 0;
-                            } else {
-                                try {
-                                    Value = Convert.ToDouble(eval, CultureInfo.InvariantCulture);
-                                    // Validate numeric values
-                                    if (Range != null) {
-                                        CheckRange(Value);
-                                    }
-                                } catch (Exception) {
-                                    string str = eval as string;
-                                    if (STRING_VALUES_ALLOWED) {
-                                        if (str != null) {
-                                            StringValue = str;
-                                            Value = double.NegativeInfinity;
-                                        } else {
-                                            ClearEvaluatedResultNoLock();
-                                            Error = Loc.Instance["LblSyntaxError"];
-                                        }
-                                    } else {
-                                        // This can't happen as we allow strings.  Don't localize.  But don't delete the if just in case...
-                                        ClearEvaluatedResultNoLock();
-                                        Error = (str != null) ? "Strings are now allowed as values" : Loc.Instance["LblSyntaxError"];
-                                    }
-                                }
-                            }
-                            RaisePropertyChanged(nameof(Error));
-                            RaisePropertyChanged(nameof(StringValue));
-                            RaisePropertyChanged(nameof(ValueString));
-                            RaisePropertyChanged(nameof(Value));
-                        }
-
-                    } catch (NCalc.Exceptions.NCalcParameterNotDefinedException ex) {
-                        ClearEvaluatedResultNoLock();
-                        Error = Loc.Instance["LblUndefined"] + ": " + ex.ParameterName;
-                        RaisePropertyChanged(nameof(Value));
-                        RaisePropertyChanged(nameof(ValueString));
-                        RaisePropertyChanged(nameof(StringValue));
-                    } catch (NCalc.Exceptions.NCalcEvaluationException ex) {
-                        ClearEvaluatedResultNoLock();
-                        Error = ex.Message;
-                        RaisePropertyChanged(nameof(Value));
-                        RaisePropertyChanged(nameof(ValueString));
-                        RaisePropertyChanged(nameof(StringValue));
-                        return;
-                    } catch (NCalc.Exceptions.NCalcParserException) {
-                        ClearEvaluatedResultNoLock();
-                        IsSyntaxError = true;
-                        Error = Loc.Instance["LblSyntaxError"];
-                        RaisePropertyChanged(nameof(Value));
-                        RaisePropertyChanged(nameof(ValueString));
-                        RaisePropertyChanged(nameof(StringValue));
-                        return;
-                    } catch (Exception ex) {
-                        ClearEvaluatedResultNoLock();
-                        Error = Loc.Instance["LblError"] + ": " + ex.Message;
-                        Logger.Error("Exception evaluating " + Definition + ": " + ex.Message);
-                        RaisePropertyChanged(nameof(Value));
-                        RaisePropertyChanged(nameof(ValueString));
-                        RaisePropertyChanged(nameof(StringValue));
+                        EvaluateNoLock();
+                        error = Error;
+                    } finally {
+                        isCollecting = false;
                     }
-                    Dirty = false;
+
+                    // Listeners read the value again, which evaluates again. An unchanged error has to stay silent or this never ends.
+                    bool isKnownError = error != null && error == Error && previousResult.Equals((StringValue, Value, ForceAnnotated));
+                    Error = error;
+                    if (isKnownError) return;
+
+                    RaisePropertyChanged(nameof(Error));
+                    RaisePropertyChanged(nameof(StringValue));
+                    RaisePropertyChanged(nameof(ValueString));
+                    RaisePropertyChanged(nameof(Value));
+                    RaisePropertyChanged(nameof(IsExpression));
+                    RaisePropertyChanged(nameof(ForceAnnotated));
+                    RaisePropertyChanged(nameof(IsAnnotated));
                 } finally {
                     isEvaluating = false;
                 }
             }
+        }
+
+        private void EvaluateNoLock() {
+            if (Volatile || GlobalVolatile) {
+                IList<string> volatiles = new List<string>();
+                foreach (KeyValuePair<string, UserSymbol> kvp in Resolved) {
+                    if (kvp.Value == null || kvp.Value.Expr.GlobalVolatile) {
+                        volatiles.Add(kvp.Key);
+                    }
+                }
+                foreach (string key in volatiles) {
+                    ReleaseConsumerNoLock(key);
+                    parameters.Remove(key);
+                }
+            }
+
+            Volatile = GlobalVolatile;
+
+            //ImageVolatile = false;
+
+            StringValue = null;
+
+            if (parameters.Count < resolved.Count) {
+                parameters.Clear();
+                ReleaseConsumersNoLock();
+            }
+
+            if (SymbolBroker == null && Context != null) {
+                SymbolBroker = Context.SymbolBroker;
+            }
+            if (SymbolBroker == null && Symbol != null) {
+                SymbolBroker = Symbol.SymbolBroker;
+            }
+
+            // First, validate References
+            foreach (string sRef in References) {
+                UserSymbol sym;
+                string symReference = sRef;
+                // Remember if we have any image data
+                //if (!ImageVolatile && symReference.StartsWith("Image_")) {
+                //    ImageVolatile = true;
+                //}
+                bool found = resolved.TryGetValue(symReference, out sym);
+                if (!found || sym == null) {
+                    // !found -> couldn't find it; sym == null -> it's a DataSymbol
+                    if (!found) {
+                        sym = FindSymbol(symReference, Symbol?.Parent ?? Context.Parent);
+                    }
+                    if (sym != null) {
+                        // Link Expression to the Symbol
+                        Resolve(symReference, sym);
+                        sym.AddConsumer(this);
+                    } else if (SymbolBroker != null) {
+                        found = false;
+                        // Try SymbolBroker
+                        object val = null;
+                        if (!found && SymbolBroker.TryGetValue(symReference, out val)) {
+                            // We don't want these resolved, just added to Parameters
+                            ReleaseConsumerNoLock(symReference);
+                            resolved.Add(symReference, null);
+                            parameters.Remove(symReference);
+                            AddParameter(symReference, ToExpressionParameterValue(val));
+                            Volatile = true;
+                        } else if (val is AmbiguousSymbol a) {
+                            StringBuilder sb = new StringBuilder("'" + a.Key + "' " + Loc.Instance["LblIsAmbiguous"]);
+                            Symbol[] symbols = a.Symbols;
+                            for (int i = 0; i < symbols.Length; i++) {
+                                sb.Append(" " + symbols[i].Category + Logic.SymbolBroker.QUALIFIED_DELIMITER + symbols[i].Key);
+                                if (i < symbols.Length - 1) {
+                                    sb.Append("; ");
+                                }
+                            }
+
+                            ClearEvaluatedResultNoLock();
+                            Error = sb.ToString();
+                            return;
+                        }
+                    } else if (Context != null && Context.Parent is not IImmutableContainer) {
+                        // This is fine if we're in a SmartExposure, TakeManyExposures, etc.
+                        Logger.Warning("SymbolBroker not found in " + Context.Name);
+                    }
+                }
+            }
+
+            NCalc.Expression e;
+            if (_cachedNCalcExpression != null) {
+                e = _cachedNCalcExpression;
+            } else {
+                e = NCalcExpressionAdapter.Create(Definition);
+                e.EvaluateFunction += ExtensionFunction;
+                _cachedNCalcExpression = e;
+            }
+            e.Parameters.Clear();
+            foreach (KeyValuePair<string, object> parameter in parameters) {
+                e.Parameters[parameter.Key] = parameter.Value;
+            }
+
+            // HasErrors reparses the text, discarding any restored qualified names.
+            if (e.LogicalExpression == null && e.HasErrors()) {
+                ClearEvaluatedResultNoLock();
+                IsSyntaxError = true;
+                Error = Loc.Instance["LblSyntaxError"];
+                return;
+            }
+
+            IsSyntaxError = false;
+            Error = null;
+            try {
+                if (parameters.Count != references.Count) {
+                    ClearEvaluatedResultNoLock();
+                    foreach (string r in References) {
+                        string symReference = r;
+                        if (!parameters.ContainsKey(symReference)) {
+                            // Not defined or evaluated
+                            UserSymbol s = FindSymbol(symReference, Symbol?.Parent ?? Context.Parent);
+                            if (s is Variable sv && !sv.Executed) {
+                                AddError(Loc.Instance["LblNotEvaluated"] + ": " + r);
+                            } else if (s != null && s.Expr?.Error != null) {
+                                AddError(s.Expr.Error + ": " + r);
+                            } else if (s is Variable svInvalid && !svInvalid.Expr.HasEvaluatedResult) {
+                                AddError("Invalid value: " + r);
+                                //                           } else if (r.StartsWith("_")) {
+                                //                               AddError("Reference: " + r);
+                            } else {
+                                //                                if (r.StartsWith('$') && ext && validateOnly) {
+                                //                                    AddError("External: " + symReference);
+                                //                                } else {
+                                AddError(Loc.Instance["LblUndefined"] + ": " + r);
+                                //                                }
+                            }
+                        }
+                    }
+                } else {
+                    Error = null;
+                    object eval = e.Evaluate();
+                    // We got an actual value
+                    if (eval is Boolean b) {
+                        Value = b ? 1 : 0;
+                    } else {
+                        try {
+                            Value = Convert.ToDouble(eval, CultureInfo.InvariantCulture);
+                            // Validate numeric values
+                            if (Range != null) {
+                                CheckRange(Value);
+                            }
+                        } catch (Exception) {
+                            string str = eval as string;
+                            if (STRING_VALUES_ALLOWED) {
+                                if (str != null) {
+                                    StringValue = str;
+                                    Value = double.NegativeInfinity;
+                                } else {
+                                    ClearEvaluatedResultNoLock();
+                                    Error = Loc.Instance["LblSyntaxError"];
+                                }
+                            } else {
+                                // This can't happen as we allow strings.  Don't localize.  But don't delete the if just in case...
+                                ClearEvaluatedResultNoLock();
+                                Error = (str != null) ? "Strings are now allowed as values" : Loc.Instance["LblSyntaxError"];
+                            }
+                        }
+                    }
+                }
+
+            } catch (NCalc.Exceptions.NCalcParameterNotDefinedException ex) {
+                ClearEvaluatedResultNoLock();
+                Error = Loc.Instance["LblUndefined"] + ": " + ex.ParameterName;
+            } catch (NCalc.Exceptions.NCalcEvaluationException ex) {
+                ClearEvaluatedResultNoLock();
+                Error = ex.Message;
+                return;
+            } catch (NCalc.Exceptions.NCalcParserException) {
+                ClearEvaluatedResultNoLock();
+                IsSyntaxError = true;
+                Error = Loc.Instance["LblSyntaxError"];
+                return;
+            } catch (Exception ex) {
+                ClearEvaluatedResultNoLock();
+                Error = Loc.Instance["LblError"] + ": " + ex.Message;
+                Logger.Error("Exception evaluating " + Definition + ": " + ex.Message);
+            }
+            Dirty = false;
         }
 
         private static object ToExpressionParameterValue(object value) {

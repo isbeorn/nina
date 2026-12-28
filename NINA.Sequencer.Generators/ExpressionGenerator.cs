@@ -224,7 +224,7 @@ namespace NINA.Sequencer.Generators {
         }}
 
         private void Notify{propName}Changed(Expression expression) {{
-            // Expressions announce their value after every evaluation, even when it did not change.
+            // Expressions can announce their value although it did not change.
             if (expression.{valueSource}.Equals({notifiedValue})) return;
             {notifiedValue} = expression.{valueSource};
             RaiseExpressionValueChanged(nameof({propName}));
