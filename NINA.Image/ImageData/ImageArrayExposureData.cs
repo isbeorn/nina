@@ -100,9 +100,9 @@ namespace NINA.Image.ImageData {
             byte[] pixels = new byte[arraySize];
             source.CopyPixels(pixels, stride, 0);
 
-            ushort[] array = new ushort[pixels.Length];
+            ushort[] array = GC.AllocateUninitializedArray<ushort>(pixels.Length);
             for (int i = 0; i < array.Length; i++) {
-                array[i] = (ushort)(pixels[i] * (ushort.MaxValue / (double)byte.MaxValue));
+                array[i] = (ushort)(pixels[i] * (ushort.MaxValue / byte.MaxValue));
             }
 
             return array;
@@ -110,8 +110,8 @@ namespace NINA.Image.ImageData {
 
         private static ushort[] ArrayFrom16BitSource(BitmapSource source) {
             int stride = (source.PixelWidth * source.Format.BitsPerPixel + 7) / 8;
-            int arraySize = stride * source.PixelHeight;
-            ushort[] pixels = new ushort[arraySize];
+            // The stride is in bytes, so it must not be used to size the ushort array
+            ushort[] pixels = new ushort[source.PixelWidth * source.PixelHeight];
             source.CopyPixels(pixels, stride, 0);
 
             return pixels;

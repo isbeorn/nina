@@ -56,6 +56,34 @@ namespace NINA.Test.Image {
             image.Properties.IsBayered.Should().BeFalse();
         }
 
+        [TestCase(1, 1)]
+        [TestCase(3, 5)]
+        [TestCase(5, 1)]
+        public async Task CreateImageArrayExposureDataFromBitmapSource_Gray16_HasOneElementPerPixel(int width, int height) {
+            ushort[] pixels = Enumerable.Range(0, width * height).Select(value => (ushort)(ushort.MaxValue - value)).ToArray();
+            BitmapSource source = BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray16, null, pixels, width * 2);
+            source.Freeze();
+            ImageDataFactoryTestUtility factories = new ImageDataFactoryTestUtility();
+
+            IExposureData exposure = await factories.ExposureDataFactory.CreateImageArrayExposureDataFromBitmapSource(source);
+            IImageData image = await exposure.ToImageData();
+
+            image.Data.FlatArray.Should().Equal(pixels);
+        }
+
+        [Test]
+        public async Task CreateImageArrayExposureDataFromBitmapSource_Gray8_ScalesEveryValueToSixteenBit() {
+            byte[] pixels = Enumerable.Range(0, 256).Select(value => (byte)value).ToArray();
+            BitmapSource source = BitmapSource.Create(256, 1, 96, 96, PixelFormats.Gray8, null, pixels, 256);
+            source.Freeze();
+            ImageDataFactoryTestUtility factories = new ImageDataFactoryTestUtility();
+
+            IExposureData exposure = await factories.ExposureDataFactory.CreateImageArrayExposureDataFromBitmapSource(source);
+            IImageData image = await exposure.ToImageData();
+
+            image.Data.FlatArray.Should().Equal(pixels.Select(value => (ushort)(value * (ushort.MaxValue / (double)byte.MaxValue))));
+        }
+
         [Test]
         public async Task CreateFlipped2DExposureData_Given2DArrayInt32_ReturnsCorrectlyFlippedImageData() {
 
