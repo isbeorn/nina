@@ -22,6 +22,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using DrawingBitmap = System.Drawing.Bitmap;
 
@@ -44,6 +45,10 @@ namespace NINA.WPF.Base.SkySurvey {
 
         private readonly int decodedImageCapacity;
         private readonly Dictionary<ImageTile, CacheEntry> images = [];
+        /// <summary>
+        /// WPF composes the tiles on the graphics card. Only the software path of the renderer draws them with GDI+.
+        /// </summary>
+        private readonly bool keepRasterImages;
         private readonly SemaphoreSlim loadGate = new SemaphoreSlim(1, 1);
         private readonly object lockObject = new object();
         private readonly long maximumEstimatedBytes;
@@ -60,6 +65,7 @@ namespace NINA.WPF.Base.SkySurvey {
             ArgumentOutOfRangeException.ThrowIfLessThan(maximumEstimatedBytes, 1);
             this.decodedImageCapacity = decodedImageCapacity;
             this.maximumEstimatedBytes = maximumEstimatedBytes;
+            keepRasterImages = RenderOptions.ProcessRenderMode == System.Windows.Interop.RenderMode.SoftwareOnly;
             tiles = cache?.Cache?.Elements("Image").Select(element => new ImageTile(
                 double.Parse(element.Attribute("RA").Value, CultureInfo.InvariantCulture),
                 double.Parse(element.Attribute("Dec").Value, CultureInfo.InvariantCulture),
@@ -156,7 +162,7 @@ namespace NINA.WPF.Base.SkySurvey {
                 }
                 disposed = true;
                 foreach (CacheEntry entry in images.Values) {
-                    entry.RasterImage.Dispose();
+                    entry.RasterImage?.Dispose();
                 }
                 images.Clear();
                 recentlyUsed.Clear();
@@ -195,7 +201,7 @@ namespace NINA.WPF.Base.SkySurvey {
                     return false;
                 }
                 token.ThrowIfCancellationRequested();
-                rasterImage = SkyMapRasterRenderer.CreateRasterImage(image);
+                rasterImage = keepRasterImages ? SkyMapRasterRenderer.CreateRasterImage(image) : null;
                 token.ThrowIfCancellationRequested();
 
                 lock (lockObject) {
@@ -245,7 +251,7 @@ namespace NINA.WPF.Base.SkySurvey {
             recentlyUsed.Remove(removed.Node);
             images.Remove(tile);
             estimatedBytes -= removed.EstimatedBytes;
-            removed.RasterImage.Dispose();
+            removed.RasterImage?.Dispose();
         }
 
         private static long EstimateBytes(BitmapSource image) {

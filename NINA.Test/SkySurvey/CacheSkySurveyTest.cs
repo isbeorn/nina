@@ -493,6 +493,28 @@ namespace NINA.Test.SkySurvey {
             }
         }
 
+        [TestCase(System.Windows.Interop.RenderMode.Default, false)]
+        [TestCase(System.Windows.Interop.RenderMode.SoftwareOnly, true)]
+        [NonParallelizable]
+        public async Task SkyMapImageCache_KeepsGdiCopiesOnlyForSoftwareComposition(System.Windows.Interop.RenderMode renderMode, bool expectCopy) {
+            System.Windows.Interop.RenderMode previousMode = RenderOptions.ProcessRenderMode;
+            try {
+                RenderOptions.ProcessRenderMode = renderMode;
+                CacheSkySurvey cache = new CacheSkySurvey(cachePath);
+                cache.SaveImageToCache(CreateSkySurveyImage("Tile", 0, 0, 0, 60, 60, "NASASkySurvey"));
+                ViewportFoV viewport = new ViewportFoV(new Coordinates(0, 0, Epoch.J2000, Coordinates.RAType.Hours), 1, 800, 600, 0);
+                using SkyMapImageCache sut = new SkyMapImageCache(cache);
+
+                await sut.LoadAsync(viewport, CancellationToken.None);
+                SkyMapImagePlacement placement = sut.GetPlacements(new SkyMapViewportProjection(viewport)).Single();
+
+                placement.Image.Should().NotBeNull();
+                (placement.RasterImage != null).Should().Be(expectCopy);
+            } finally {
+                RenderOptions.ProcessRenderMode = previousMode;
+            }
+        }
+
         [TestCase(50, 45, 180, 38, 205, 11)]
         [TestCase(50, 45, 180, 38, 155, 11)]
         [TestCase(50, 70, 350, 60, 10, 0)]

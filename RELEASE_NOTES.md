@@ -103,6 +103,7 @@ This allows you to safely return to a stable release if needed.
 - Native Nikon and Canon camera drivers can now be configured to use the file format selection, such as FITS or XISF, instead of always saving native camera RAW files.
 - Sky brightness readings in the Weather device windows have been increased from 2 decimal places to 5 so that measurements obtained in low light conditions are adequately displayed.
 - Improved Sky Atlas search performance.
+- The Sky Atlas and the offline framing map need less memory for cached images.
 - The user interface stays responsive while a framing image is saved to the offline cache.
 - The Sky Atlas minimum altitude filter can now be selected in 5° steps up to 85°, instead of 10° steps up to 80°, allowing finer control over which targets a search returns.
 - The Sky Atlas apparent size filter now offers 2°, 3° and 4° entries, which previously jumped straight from 1° to 5°. These sizes cover the field of view of many long focal length refractor and camera combinations.
