@@ -89,6 +89,7 @@ This allows you to safely return to a stable release if needed.
 - A failed download from an Atik camera in fast mode is now reported instead of returning the previous image.
 - Atik cameras in fast mode now keep fractions of a second in the exposure time. Before, 0.5 seconds became 0 and 1.5 seconds became 1.
 - Canceling a native Nikon automatic shutter exposure no longer sends an unsupported Bulb termination command that could terminate N.I.N.A.
+- Corrected how names and serial numbers are read from Atik devices and how the list of FLI devices is released.
 
 ## Improvements
 - XISF images with ZLIB compression are saved 3 to 5 times faster at the same compression level, using the zlib built into .NET for saving and reading. The file format does not change.
