@@ -31,10 +31,20 @@ namespace NINA.Test.Sequencer.SequenceItem.Utility {
     [Apartment(ApartmentState.STA)]
     public class LoadImagingLayoutDataTemplateTest {
         private static bool resourcesLoaded;
+        private Window? mainWindow;
 
         [OneTimeSetUp]
         public void OneTimeSetUp() {
             EnsureApplicationResources();
+        }
+
+        [OneTimeTearDown]
+        public void OneTimeTearDown() {
+            // Other tests open windows that belong to the main window. That fails with a main window that was never shown
+            if (mainWindow != null) {
+                Application.Current.MainWindow = null;
+                mainWindow.Close();
+            }
         }
 
         [Test]
@@ -60,7 +70,7 @@ namespace NINA.Test.Sequencer.SequenceItem.Utility {
             item.OpenDialogCommand.Should().NotBeNull();
         }
 
-        private static void EnsureApplicationResources() {
+        private void EnsureApplicationResources() {
             if (resourcesLoaded) {
                 return;
             }
@@ -68,7 +78,7 @@ namespace NINA.Test.Sequencer.SequenceItem.Utility {
             Application app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             if (app.MainWindow == null) {
                 var rootGrid = new Grid { Name = "RootGrid" };
-                var mainWindow = new Window { Content = rootGrid };
+                mainWindow = new Window { Content = rootGrid };
                 NameScope.SetNameScope(mainWindow, new NameScope());
                 mainWindow.RegisterName(rootGrid.Name, rootGrid);
                 app.MainWindow = mainWindow;

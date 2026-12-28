@@ -25,6 +25,7 @@ using NINA.ViewModel;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -150,6 +151,51 @@ namespace NINA.Test.ViewModel {
         }
 
         [Test]
+        public void BahtinovRectangle_ChangedDuringAnalysis_ShowsOnlyTheNewestSelection() {
+            using ImageControlVM sut = CreateImageControl(autoStretch: false);
+            List<int> published = RecordAnalyzedWidths(sut);
+            sut.Image = CreateImage(1600, 1600, gray: 0);
+            sut.BahtinovRectangle.Width = 1200;
+            sut.BahtinovRectangle.Height = 1200;
+
+            sut.ShowBahtinovAnalyzer = true;
+            sut.BahtinovRectangle.Height = 200;
+            sut.BahtinovRectangle.Width = 400;
+            sut.BahtinovRectangle.Width = 300;
+
+            published.Should().BeEmpty("the dispatcher must not wait for the analysis");
+            PumpUntil(() => published.Count > 0);
+            PumpFor(TimeSpan.FromMilliseconds(200));
+            published.Should().Equal(300);
+        }
+
+        [Test]
+        public void ShowBahtinovAnalyzer_DisabledDuringAnalysis_DiscardsTheResult() {
+            using ImageControlVM sut = CreateImageControl(autoStretch: false);
+            List<int> published = RecordAnalyzedWidths(sut);
+            sut.Image = CreateImage(1600, 1600, gray: 0);
+            sut.BahtinovRectangle.Width = 1000;
+            sut.BahtinovRectangle.Height = 1000;
+
+            sut.ShowBahtinovAnalyzer = true;
+            sut.ShowBahtinovAnalyzer = false;
+            PumpFor(TimeSpan.FromSeconds(1.5));
+
+            published.Should().BeEmpty();
+        }
+
+        [Test]
+        public void PrepareImage_BahtinovAnalyzerShown_AnalyzesTheNewFrame() {
+            using ImageControlVM sut = CreateImageControl(autoStretch: false);
+            List<int> published = RecordAnalyzedWidths(sut);
+            sut.ShowBahtinovAnalyzer = true;
+
+            Prepare(sut, CreateImage(400, 400, gray: 0));
+
+            published.Should().Equal(200);
+        }
+
+        [Test]
         public void BahtinovRectangle_AnalyzerEnabledBeforeFirstImage_IsStillKeptInsideImage() {
             using ImageControlVM sut = CreateImageControl(autoStretch: false);
             sut.IsLiveViewEnabled = true;
@@ -222,6 +268,16 @@ namespace NINA.Test.ViewModel {
             var pixel = new byte[4];
             image.CopyPixels(new Int32Rect(0, 0, 1, 1), pixel, 4, 0);
             return pixel[0];
+        }
+
+        private static List<int> RecordAnalyzedWidths(ImageControlVM imageControl) {
+            var widths = new List<int>();
+            imageControl.PropertyChanged += (_, e) => {
+                if (e.PropertyName == nameof(ImageControlVM.BahtinovImage)) {
+                    widths.Add(imageControl.BahtinovImage.Image.PixelWidth);
+                }
+            };
+            return widths;
         }
 
         private static void Prepare(ImageControlVM imageControl, BitmapSource pixels) {

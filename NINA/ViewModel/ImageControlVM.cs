@@ -296,10 +296,39 @@ namespace NINA.ViewModel {
             }
         }
 
-        private void AnalyzeBahtinov() {
+        /// <summary>
+        /// The analysis takes long for a large rectangle. While the rectangle is dragged only its newest position counts.
+        /// </summary>
+        private Task AnalyzeBahtinov() {
+            var selection = Interlocked.Increment(ref bahtinovSelection);
+
             /* Get Pixels */
             var crop = new CroppedBitmap(Image, new Int32Rect((int)BahtinovRectangle.X, (int)BahtinovRectangle.Y, (int)BahtinovRectangle.Width, (int)BahtinovRectangle.Height));
-            BahtinovImage = new BahtinovAnalysis(crop, profileService.ActiveProfile.ColorSchemaSettings.ColorSchema.BackgroundColor).GrabBahtinov();
+            var pixels = BitmapCopy.Create(crop);
+            var backgroundColor = profileService.ActiveProfile.ColorSchemaSettings.ColorSchema.BackgroundColor;
+
+            return Task.Run(async () => {
+                await bahtinovGate.WaitAsync();
+
+                try {
+                    if (!IsNewestBahtinovSelection(selection)) {
+                        return;
+                    }
+
+                    var result = new BahtinovAnalysis(pixels, backgroundColor).GrabBahtinov();
+                    if (IsNewestBahtinovSelection(selection)) {
+                        BahtinovImage = result;
+                    }
+                } catch (Exception ex) {
+                    Logger.Error(ex);
+                } finally {
+                    bahtinovGate.Release();
+                }
+            });
+        }
+
+        private bool IsNewestBahtinovSelection(int selection) {
+            return ShowBahtinovAnalyzer && selection == Volatile.Read(ref bahtinovSelection);
         }
 
         private void ResizeRectangleBounds(ObservableRectangle rect, Vector vector, DragMode mode) {
@@ -610,6 +639,8 @@ namespace NINA.ViewModel {
         public bool IsLiveViewEnabled { get; internal set; }
 
         public static SemaphoreSlim ss = new SemaphoreSlim(1, 1);
+        private readonly SemaphoreSlim bahtinovGate = new SemaphoreSlim(1, 1);
+        private int bahtinovSelection;
         private ICameraMediator cameraMediator;
         private IImagingMediator imagingMediator;
         private CameraInfo cameraInfo = DeviceInfo.CreateDefaultInstance<CameraInfo>();
@@ -695,7 +726,7 @@ namespace NINA.ViewModel {
             GC.Collect();
 
             if (ShowBahtinovAnalyzer) {
-                AnalyzeBahtinov();
+                await AnalyzeBahtinov();
             }
             return processedImage;
         }

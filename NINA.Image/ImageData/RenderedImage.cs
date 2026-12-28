@@ -119,17 +119,26 @@ namespace NINA.Image.ImageData {
         }
 
         public async Task<BitmapSource> GetThumbnail() {
-            BitmapSource image = null;
-            await _dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => {
-                try {
-                    var factor = 300 / this.Image.Width;
-                    image = new WriteableBitmap(new TransformedBitmap(this.Image, new ScaleTransform(factor, factor)));
-                    image.Freeze();
-                } catch(Exception e) {
-                    Logger.Error(e);
-                }                
-            }));
-            return image;
+            var source = this.Image;
+
+            // Scaling reads the full frame. Frozen bitmaps do not need the dispatcher for that.
+            if (source?.CheckAccess() == true && source.IsFrozen) {
+                return await Task.Run(() => CreateThumbnail(source));
+            }
+
+            BitmapSource thumbnail = null;
+            await _dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => thumbnail = CreateThumbnail(source)));
+            return thumbnail;
+        }
+
+        private static BitmapSource CreateThumbnail(BitmapSource source) {
+            try {
+                var factor = 300 / source.Width;
+                return BitmapCopy.Create(new TransformedBitmap(source, new ScaleTransform(factor, factor)));
+            } catch (Exception e) {
+                Logger.Error(e);
+                return null;
+            }
         }
 
         public void UpdateAnalysis(StarDetectionParams p, StarDetectionResult result) {

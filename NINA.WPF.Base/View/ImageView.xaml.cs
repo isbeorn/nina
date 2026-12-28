@@ -150,16 +150,16 @@ namespace NINA.WPF.Base.View {
             DependencyProperty.Register(nameof(ImageFlip), typeof(double), typeof(ImageView), new PropertyMetadata(1d));
 
         public double RectangleOpacity {
-            get => (double)GetValue(OpacityProperty);
-            set => SetValue(OpacityProperty, value);
+            get => (double)GetValue(RectangleOpacityProperty);
+            set => SetValue(RectangleOpacityProperty, value);
         }
 
         public static readonly DependencyProperty RectangleOpacityProperty =
             DependencyProperty.Register(nameof(RectangleOpacity), typeof(double), typeof(ImageView));
 
         public int RectangleFontSize {
-            get => (int)GetValue(OpacityProperty);
-            set => SetValue(OpacityProperty, value);
+            get => (int)GetValue(RectangleFontSizeProperty);
+            set => SetValue(RectangleFontSizeProperty, value);
         }
 
         public static readonly DependencyProperty RectangleFontSizeProperty =
