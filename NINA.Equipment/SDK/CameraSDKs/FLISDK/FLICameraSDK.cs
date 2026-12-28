@@ -422,36 +422,39 @@ namespace FLI {
         private static object lockObj = new object();
         [SecurityCritical]
         public static List<string> N_FLIList(uint domain) {
-            lock(lockObj) { 
-                List<string> cameralist = new List<string>();
-                IntPtr p1;
-                string s;
-                Int64 n;
-
+            lock(lockObj) {
                 CheckReturn(FLIList(domain, out IntPtr names), MethodBase.GetCurrentMethod(), domain, new object[] { names });
 
-                unsafe {
-                    if (names != IntPtr.Zero) {
-                        for (int i = 0; i < 64; i++) {
-                            p1 = *((IntPtr*)names.ToPointer());
-                            s = Marshal.PtrToStringAnsi(p1);
-
-                            if (string.IsNullOrEmpty(s)) {
-                                break;
-                            }
-
-                            cameralist.Add(s);
-
-                            n = names.ToInt64() + Marshal.SizeOf(typeof(IntPtr));
-                            names = (IntPtr)n;
-                        }
-                    }
-                }
+                List<string> cameralist = ReadNameList(names);
 
                 FLIFreeList(names);
 
                 return cameralist;
             }
+        }
+
+        /// <summary>
+        /// Copies the entries of a null terminated array of ANSI strings, as returned by FLIList.
+        /// The pointer to the array is taken by value, so the caller can still free the list with it.
+        /// </summary>
+        internal static List<string> ReadNameList(IntPtr names) {
+            List<string> list = new List<string>();
+
+            if (names == IntPtr.Zero) {
+                return list;
+            }
+
+            for (int i = 0; i < 64; i++) {
+                string name = Marshal.PtrToStringAnsi(Marshal.ReadIntPtr(names, i * IntPtr.Size));
+
+                if (string.IsNullOrEmpty(name)) {
+                    break;
+                }
+
+                list.Add(name);
+            }
+
+            return list;
         }
 
         #endregion "FLI SDK prototypes"

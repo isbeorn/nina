@@ -29,6 +29,9 @@ namespace NINA.Equipment.SDK.CameraSDKs.AtikSDK {
     public class AtikCameraDll {
         private const string DLLNAME = "AtikCameras.dll";
 
+        // The SDK copies device texts into the caller's buffer without taking a length
+        private const int DeviceTextCapacity = 256;
+
         static AtikCameraDll() {
             DllLoader.LoadDll(Path.Combine("Atik", "Atik.Core.dll"));
             DllLoader.LoadDll(Path.Combine("Atik", DLLNAME));
@@ -384,13 +387,13 @@ namespace NINA.Equipment.SDK.CameraSDKs.AtikSDK {
         }
 
         public static string GetDeviceName(int cameraId) {
-            StringBuilder cameraName = new StringBuilder();
+            StringBuilder cameraName = new StringBuilder(DeviceTextCapacity);
             ArtemisDeviceName(cameraId, cameraName);
             return cameraName.ToString();
         }
 
         public static string GetDeviceSerialNumber(int cameraId) {
-            StringBuilder cameraSerial = new StringBuilder();
+            StringBuilder cameraSerial = new StringBuilder(DeviceTextCapacity);
             ArtemisDeviceSerial(cameraId, cameraSerial);
             return cameraSerial.ToString();
         }
@@ -777,20 +780,50 @@ namespace NINA.Equipment.SDK.CameraSDKs.AtikSDK {
         /// </summary>
         /// <param name="deviceId"></param>
         /// <param name="type"></param>
-        /// <param name="serialNumber"></param>
+        /// <param name="serialNumber">Receives the serial number text. Needs a capacity of at least 100 characters</param>
         /// <returns></returns>
         [DllImport(DLLNAME, EntryPoint = "ArtemisEFWGetDeviceDetails", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        public static extern ArtemisErrorCode ArtemisEfwGetDeviceDetails(int deviceId, out ArtemisEfwType type, out char serialNumber);
+        public static extern ArtemisErrorCode ArtemisEfwGetDeviceDetails(int deviceId, out ArtemisEfwType type, StringBuilder serialNumber);
 
         /// <summary>
-        /// Get device details of an connected artemis EFW
+        /// Get device details of an artemis EFW. Only provides the first character of the serial number
         /// </summary>
         /// <param name="deviceId"></param>
         /// <param name="type"></param>
         /// <param name="serialNumber"></param>
         /// <returns></returns>
+        public static ArtemisErrorCode ArtemisEfwGetDeviceDetails(int deviceId, out ArtemisEfwType type, out char serialNumber) {
+            StringBuilder serial = new StringBuilder(DeviceTextCapacity);
+            ArtemisErrorCode result = ArtemisEfwGetDeviceDetails(deviceId, out type, serial);
+
+            serialNumber = serial.Length > 0 ? serial[0] : '\0';
+            return result;
+        }
+
+        /// <summary>
+        /// Get device details of an connected artemis EFW
+        /// </summary>
+        /// <param name="device"></param>
+        /// <param name="type"></param>
+        /// <param name="serialNumber">Receives the serial number text. Needs a capacity of at least 100 characters</param>
+        /// <returns></returns>
         [DllImport(DLLNAME, EntryPoint = "ArtemisEFWGetDetails", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
-        public static extern ArtemisErrorCode ArtemisEfwGetDetails(IntPtr device, out ArtemisEfwType type, out char serialNumber);
+        public static extern ArtemisErrorCode ArtemisEfwGetDetails(IntPtr device, out ArtemisEfwType type, StringBuilder serialNumber);
+
+        /// <summary>
+        /// Get device details of an connected artemis EFW. Only provides the first character of the serial number
+        /// </summary>
+        /// <param name="device"></param>
+        /// <param name="type"></param>
+        /// <param name="serialNumber"></param>
+        /// <returns></returns>
+        public static ArtemisErrorCode ArtemisEfwGetDetails(IntPtr device, out ArtemisEfwType type, out char serialNumber) {
+            StringBuilder serial = new StringBuilder(DeviceTextCapacity);
+            ArtemisErrorCode result = ArtemisEfwGetDetails(device, out type, serial);
+
+            serialNumber = serial.Length > 0 ? serial[0] : '\0';
+            return result;
+        }
 
         /// <summary>
         /// Connect to device with specified device id
