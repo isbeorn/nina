@@ -20,6 +20,8 @@ using System;
 using System.Drawing.Imaging;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Media.Imaging;
 
 namespace NINA.Test.Image.ImageAnalysis {
 
@@ -166,6 +168,35 @@ namespace NINA.Test.Image.ImageAnalysis {
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// More threads hardly shorten it, but they cost CPU time and take cores from the controls of the application
+        /// </summary>
+        [Test]
+        public void Process_ManyCpus_UsesFewThreads() {
+            const int width = 4096;
+            const int height = 1024;
+            var source = BitmapSource.Create(width, height, 96, 96, System.Windows.Media.PixelFormats.Gray16, null, new ushort[width * height], width * 2);
+            source.Freeze();
+            var filter = new BayerFilter16bpp { BayerPattern = new int[,] { { RGB.R, RGB.G }, { RGB.G, RGB.B } } };
+            var counterLock = new Lock();
+            int active = 0;
+            int mostActive = 0;
+
+            filter.Process(source, delegate {
+                lock (counterLock) {
+                    active++;
+                    mostActive = Math.Max(mostActive, active);
+                }
+
+                Thread.Yield();
+                lock (counterLock) {
+                    active--;
+                }
+            });
+
+            mostActive.Should().BeInRange(1, 5);
         }
 
         private static ushort[] CreateSource(Random random, int content, int width, int height, int stride) {

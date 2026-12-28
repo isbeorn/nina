@@ -45,14 +45,20 @@ namespace NINA.Image.ImageData {
             }
         }
 
-        public BitmapSource OriginalImage { get; private set; }
+        private readonly BitmapSource originalImage;
+
+        public BitmapSource OriginalImage => GetOriginalImage();
 
         public RenderedImage(BitmapSource image, IImageData rawImageData, IProfileService profileService, IStarDetection starDetection, IStarAnnotator starAnnotator) {
-            this.OriginalImage = image;
+            this.originalImage = image;
             this.RawImageData = rawImageData;
             this.profileService = profileService;
             this.starDetection = starDetection;
             this.starAnnotator = starAnnotator;
+        }
+
+        private protected virtual BitmapSource GetOriginalImage() {
+            return originalImage;
         }
 
         public static async Task<IRenderedImage> FromBitmapSource(BitmapSource source, IExposureDataFactory exposureDataFactory, IProfileService profileService, IStarDetection starDetection, IStarAnnotator starAnnotator, bool calculateStatistics = false) {

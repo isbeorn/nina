@@ -18,13 +18,17 @@ using NINA.Core.Utility;
 using NINA.Image.ImageData;
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media.Imaging;
 
 namespace NINA.Image.ImageAnalysis {
 
     public class BayerFilter16bpp : BayerFilter {
+        private const int StripBytes = 128 * 1024;
 
         public BayerFilter16bpp() : base() {
             // initialize format translation dictionary
@@ -36,6 +40,81 @@ namespace NINA.Image.ImageAnalysis {
         public bool SaveLumChannel { get; set; }
 
         public LRGBArrays LRGBArrays { get; private set; }
+
+        /// <summary>
+        /// Receives a debayered row of interleaved pixels. Its buffer is reused for the next row.
+        /// </summary>
+        internal unsafe delegate void RowAction(ushort* rgb, int y);
+
+        /// <summary>
+        /// Debayers a frozen Gray16 bitmap without a full size copy of the source or of the result: the source is read in
+        /// strips that stay in the cache, and each row is handed over while it is still there.
+        /// The rows arrive on several threads and in any order.
+        /// </summary>
+        internal unsafe void Process(BitmapSource source, RowAction processRow) {
+            int width = source.PixelWidth;
+            int height = source.PixelHeight;
+            int stripRows = Math.Clamp(StripBytes / (width * sizeof(ushort)), 1, height);
+            int strips = (height + stripRows - 1) / stripRows;
+            int[] pattern = GetFlatPattern(out bool useVectors);
+
+            LRGBArrays = null;
+            LRGBArrays arrays = CreateLRGBArrays(width * height);
+
+            fixed (ushort* redPtr = arrays?.Red)
+            fixed (ushort* greenPtr = arrays?.Green)
+            fixed (ushort* bluePtr = arrays?.Blue)
+            fixed (ushort* lumPtr = arrays?.Lum) {
+                var planes = new PlanePointers(redPtr, greenPtr, bluePtr, lumPtr);
+
+                // One block for each worker: the gray rows of a strip with one more row on each side for the 3x3 window, then the debayered row.
+                // Pooled arrays of this size could keep the memory of released raw data in use, see ScratchMemory
+                nuint graySamples = (nuint)(stripRows + 2) * (nuint)width;
+                nuint rgbSamples = 3 * (nuint)width;
+
+                Parallel.For(
+                    0,
+                    strips,
+                    CreateParallelOptions(),
+                    () => (IntPtr)NativeMemory.Alloc(graySamples + rgbSamples, sizeof(ushort)),
+                    (strip, _, memory) => {
+                        ushort* gray = (ushort*)memory;
+                        ushort* rgb = gray + graySamples;
+
+                        int startY = strip * stripRows;
+                        int endY = Math.Min(startY + stripRows, height);
+                        int firstRow = Math.Max(startY - 1, 0);
+                        int rows = Math.Min(endY + 1, height) - firstRow;
+
+                        source.CopyPixels(
+                            new Int32Rect(0, firstRow, width, rows),
+                            (IntPtr)gray,
+                            rows * width * sizeof(ushort),
+                            width * sizeof(ushort));
+
+                        for (int y = startY; y < endY; y++) {
+                            // Rows are addressed from the top of the frame, so both buffers get shifted accordingly
+                            ProcessRow(
+                                y,
+                                width,
+                                height,
+                                gray - (long)firstRow * width,
+                                rgb - (long)y * width * 3,
+                                width,
+                                width * 3,
+                                pattern,
+                                useVectors,
+                                planes);
+                            processRow?.Invoke(rgb, y);
+                        }
+
+                        return memory;
+                    },
+                    memory => NativeMemory.Free((void*)memory));
+            }
+
+            LRGBArrays = arrays;
+        }
 
         protected override unsafe void ProcessFilter(UnmanagedImage sourceData, UnmanagedImage destinationData) {
             int width = sourceData.Width;

@@ -36,6 +36,7 @@ This allows you to safely return to a stable release if needed.
 - Fixed missing synchronization in native QHY, ToupTek-family, FTDI, SBIG and Moravian SDK calls to prevent overlapping operations and premature handle release.
 - Dome parking now checks that the driver reports it is parked after movement stops and reports a failure if it is not. A fixed 10-minute timeout aborts parking if it does not complete.
 - ASCOM and Alpaca cameras now apply their reported Bayer X/Y offsets when automatically debayering previews, so non-RGGB phases display the correct colors while preserving the original image metadata.
+- Fixed a wrong picture that appeared when the unlinked stretch was switched on and the shown image was processed again.
 - Fixed the auto stretch of images with an odd width and of images with mostly saturated pixels.
 - The Connect All and Disconnect All commands can no longer run at the same time, preventing conflicting device operations during slow connections.
 - Cached Offline Sky Map and Sky Atlas image tiles now keep a stable orientation across zoom levels instead of occasionally rotating by 180 degrees.
@@ -111,7 +112,7 @@ This allows you to safely return to a stable release if needed.
 - Enhanced sequencer exit handling to more reliably detect actual changes and prevent false-positive change prompts.
 - Clicking on slew Alt/Az in the Mount equipment page with Mount drivers that do not support slewing to Alt/Az, will now fallback to slewing to RA/Dec coordinates instead of doing nothing.
 - The manual focuser step buttons now use configurable multipliers. Users can adjust the small step (default 0.5x) and large step (default 5.0x) multipliers in Options > Imaging > Autofocus.
-- Debayer algorithm has been optimized to work fast even on older CPUs
+- Debayering, image statistics and auto stretch need much less time and usually less memory, also on older CPUs. <!-- numbers: debayering, statistics and stretch, before and after on a slow PC -->
 - Star detection and image statistics calculations have been optimized to process pixels in parallel using SIMD vectorization, resulting in a significant speedup on most CPUs.
 - DSLR RAW conversion now uses LibRaw instead of the legacy DCRaw and FreeImage converters.
 - DSLR images with the sensor temperature in the file name are saved much faster, because N.I.N.A. no longer starts exiftool for every image.

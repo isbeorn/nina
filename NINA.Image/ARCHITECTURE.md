@@ -54,6 +54,12 @@ The data flow is explicit in the code:
 - `RawConverter/RawConverterFactory.cs`
   Creates the LibRaw converter. Legacy profile settings are retained only for migration compatibility.
 
+## Pixel Ownership
+
+- Statistics, preview, star detection and the save read the same `IImageArray` at the same time and without a copy. Nobody may write to the array after it was handed over.
+- The stretch takes over the pixels of a `DebayeredImage`. Its `OriginalImage` is created on the first read and then debayers the frame again, so do not read it for every frame.
+- `LRGBArrays` creates the channels of a debayered image when they are read for the first time.
+
 ## File Formats And Native Dependencies
 
 The project is responsible for the code that understands supported image formats, but not for shipping every native dependency. The current code path in `BaseImageData` handles:
