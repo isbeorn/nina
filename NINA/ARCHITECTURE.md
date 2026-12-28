@@ -41,6 +41,10 @@ In practice, `NINA` is the composition root for the whole application even thoug
 - `External/`
   Ships native DLLs that other projects call at runtime.
 
+### Automation Ids
+
+Controls that UI tests and automation tools operate carry `AutomationProperties.AutomationId`, a never localized `Area_Control` name in PascalCase parts such as `Equipment_Camera_Connect`, unique within a window. Set the id where a shared control is used, not in its style; `Connector`, `ImageView` and `CameraControlView` derive their button ids from their own id, and items made from lists bind a stable value such as `ContentId`. Controls without an automation peer, such as the toolkit `SplitButton`, do not expose an id.
+
 ## Dependency Position
 
 `NINA` depends on almost every library project in the solution:

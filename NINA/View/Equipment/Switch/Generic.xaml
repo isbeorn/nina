@@ -113,6 +113,7 @@
                                 VerticalAlignment="Center"
                                 Orientation="Horizontal">
                                 <ninactrl:StepperControl
+                                    AutomationProperties.AutomationId="{Binding Id, StringFormat=Equipment_Switch_{0}_Value}"
                                     MinWidth="100"
                                     Margin="5,0,0,0"
                                     HorizontalAlignment="Right"
@@ -122,6 +123,7 @@
                                     StepSize="{Binding StepSize}"
                                     Value="{Binding TargetValue, Mode=TwoWay}" />
                                 <Button
+                                    AutomationProperties.AutomationId="{Binding Id, StringFormat=Equipment_Switch_{0}_Set}"
                                     Height="25"
                                     Margin="5,0,0,0"
                                     HorizontalContentAlignment="Center"
@@ -173,6 +175,7 @@
                                 Text="{Binding Name}" />
 
                             <ToggleButton
+                                AutomationProperties.AutomationId="{Binding Id, StringFormat=Equipment_Switch_{0}_Toggle}"
                                 Grid.Column="1"
                                 Margin="5,0,0,0"
                                 HorizontalAlignment="Left"

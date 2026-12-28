@@ -24,6 +24,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Margin="0,0,5,0" VerticalAlignment="Center" Text="{Binding Settings.SourceNumber}" />
                                 <equip:Connector
+                                    AutomationProperties.AutomationId="{Binding Settings.SourceNumber, StringFormat=Equipment_Hub_Source{0}}"
                                     Grid.Column="1"
                                     Devices="{Binding Chooser.Devices}"
                                     SelectedDevice="{Binding Chooser.SelectedDevice, Mode=TwoWay}"
@@ -33,6 +34,7 @@
                                     SelectionLocked="{Binding ElementName=Root, Path=DataContext.Hub.IsSessionActive}"
                                     ShowConnectionControls="False" />
                                 <Button
+                                    AutomationProperties.AutomationId="{Binding Settings.SourceNumber, StringFormat=Equipment_Hub_Source{0}_Remove}"
                                     Grid.Column="2"
                                     Width="40"
                                     Height="40"
@@ -54,6 +56,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <Button
+                AutomationProperties.AutomationId="Equipment_Hub_AddDevice"
                 Height="40"
                 Margin="5,0,5,5"
                 HorizontalAlignment="Left"

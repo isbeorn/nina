@@ -1337,6 +1337,7 @@
 
         <Grid Grid.Column="2">
             <wpfbase:ImageView
+                AutomationProperties.AutomationId="Framing_Image"
                 Image="{Binding ImageParameter.Image, IsAsync=True}"
                 ImageRotation="{Binding InverseRectangleRotation}"
                 RectangleFontSize="{Binding FontSize}"

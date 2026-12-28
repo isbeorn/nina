@@ -46,6 +46,7 @@
                             FontSize="20"
                             Text="{ns:Loc LblMount}" />
                         <equip:Connector
+                            AutomationProperties.AutomationId="Equipment_Telescope"
                             Grid.Column="1"
                             CancelCommand="{Binding CancelConnectCommand}"
                             ConnectCommand="{Binding ConnectCommand}"
@@ -291,6 +292,7 @@
                                 <StackPanel Margin="0,6,0,6" Orientation="Horizontal">
                                     <TextBlock MinWidth="60" Text="{ns:Loc LblTargetRA}" />
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_RaHours"
                                         Width="40"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -305,6 +307,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">h</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_RaMinutes"
                                         Width="40"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -319,6 +322,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">m</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_RaSeconds"
                                         Width="40"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -345,6 +349,7 @@
                                 <StackPanel Margin="0,6,0,6" Orientation="Horizontal">
                                     <TextBlock MinWidth="60" Text="{ns:Loc LblTargetDec}" />
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_DecDegrees"
                                         Width="40"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -362,6 +367,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">d</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_DecMinutes"
                                         Width="40"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -376,6 +382,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">m</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_DecSeconds"
                                         Width="40"
                                         Margin="5,0,0,0"
                                         VerticalAlignment="Center"
@@ -395,6 +402,7 @@
                                 </StackPanel>
                             </Border>
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_Slew"
                                 Grid.RowSpan="2"
                                 Grid.Column="2"
                                 Width="50"
@@ -436,6 +444,7 @@
                                         VerticalAlignment="Center"
                                         Text="{ns:Loc LblTargetAlt}" />
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_AltDegrees"
                                         MinWidth="40"
                                         Margin="5,0,0,0"
                                         TextAlignment="Right">
@@ -452,6 +461,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">d</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_AltMinutes"
                                         MinWidth="40"
                                         Margin="5,0,0,0"
                                         TextAlignment="Right">
@@ -465,6 +475,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">m</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_AltSeconds"
                                         MinWidth="40"
                                         Margin="5,0,0,0"
                                         TextAlignment="Right">
@@ -490,6 +501,7 @@
                                         VerticalAlignment="Center"
                                         Text="{ns:Loc LblTargetAz}" />
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_AzDegrees"
                                         MinWidth="40"
                                         Margin="5,0,0,0"
                                         TextAlignment="Right">
@@ -507,6 +519,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">d</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_AzMinutes"
                                         MinWidth="40"
                                         Margin="5,0,0,0"
                                         TextAlignment="Right">
@@ -520,6 +533,7 @@
                                     </TextBox>
                                     <TextBlock VerticalAlignment="Center">m</TextBlock>
                                     <TextBox
+                                        AutomationProperties.AutomationId="Equipment_Telescope_AzSeconds"
                                         MinWidth="40"
                                         Margin="5,0,0,0"
                                         TextAlignment="Right">
@@ -535,6 +549,7 @@
                                 </StackPanel>
                             </Border>
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_SlewAltAz"
                                 Grid.RowSpan="2"
                                 Grid.Column="2"
                                 Width="50"
@@ -593,6 +608,7 @@
                                 Orientation="Horizontal"
                                 Visibility="{Binding TelescopeInfo.CanSetTrackingEnabled, Converter={StaticResource BooleanToVisibilityHiddenConverter}}">
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_Telescope_SetTrackingMode"
                                     Margin="5"
                                     Command="{Binding SetTrackingModeCommand}"
                                     CommandParameter="{Binding Path=SelectedItem, ElementName=TrackingModeComboBox}">
@@ -604,6 +620,7 @@
                                         TextWrapping="Wrap" />
                                 </Button>
                                 <ComboBox
+                                    AutomationProperties.AutomationId="Equipment_Telescope_TrackingMode"
                                     x:Name="TrackingModeComboBox"
                                     Height="30"
                                     Margin="10,0,0,0"
@@ -658,6 +675,7 @@
                                 <ninactrl:StepperControl Value="{Binding Telescope.SecondaryMovingRate, Mode=TwoWay}" />
                             </StackPanel>
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_MoveWest"
                                 Grid.Row="3"
                                 Grid.Column="0"
                                 Width="80"
@@ -693,6 +711,7 @@
                                 </i:Interaction.Triggers>
                             </Button>
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_MoveEast"
                                 Grid.Row="3"
                                 Grid.Column="2"
                                 Width="80"
@@ -728,6 +747,7 @@
                                 </i:Interaction.Triggers>
                             </Button>
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_MoveNorth"
                                 Grid.Row="2"
                                 Grid.Column="1"
                                 Width="80"
@@ -763,6 +783,7 @@
                                 </i:Interaction.Triggers>
                             </Button>
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_MoveSouth"
                                 Grid.Row="4"
                                 Grid.Column="1"
                                 Width="80"
@@ -799,6 +820,7 @@
                                 </i:Interaction.Triggers>
                             </Button>
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_StopSlew"
                                 Grid.Row="3"
                                 Grid.Column="1"
                                 Width="80"
@@ -809,6 +831,7 @@
                             </Button>
 
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_Park"
                                 Grid.Row="4"
                                 Grid.Column="3"
                                 Width="80"
@@ -827,7 +850,7 @@
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Top"
                                 Visibility="{Binding Telescope, Converter={StaticResource NullToVisibilityConverter}}">
-                                <Button Command="{Binding UnparkCommand}" Visibility="{Binding TelescopeInfo.AtPark, Converter={StaticResource VisibilityConverter}}">
+                                <Button AutomationProperties.AutomationId="Equipment_Telescope_Unpark" Command="{Binding UnparkCommand}" Visibility="{Binding TelescopeInfo.AtPark, Converter={StaticResource VisibilityConverter}}">
                                     <TextBlock
                                         Foreground="{StaticResource ButtonForegroundBrush}"
                                         Text="{ns:Loc LblUnpark}"
@@ -836,6 +859,7 @@
                             </Grid>
 
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_SetParkPosition"
                                 Grid.Row="2"
                                 Grid.Column="3"
                                 Width="80"
@@ -863,6 +887,7 @@
                             </Button>
 
                             <Button
+                                AutomationProperties.AutomationId="Equipment_Telescope_FindHome"
                                 Grid.Row="3"
                                 Grid.Column="3"
                                 Width="80"

@@ -36,6 +36,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblRotator}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_Rotator"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"
@@ -135,6 +136,7 @@
                                     </TextBlock.ToolTip>
                                 </TextBlock>
                                 <CheckBox
+                                    AutomationProperties.AutomationId="Equipment_Rotator_Reverse"
                                     Width="70"
                                     Margin="5,0,0,0"
                                     HorizontalAlignment="Left"
@@ -253,6 +255,7 @@
                                 HorizontalAlignment="Left"
                                 Orientation="Horizontal">
                                 <ninactrl:UnitTextBox
+                                    AutomationProperties.AutomationId="Equipment_Rotator_MechanicalTargetPosition"
                                     Height="25"
                                     MinWidth="50"
                                     Margin="5,0,0,0"
@@ -261,6 +264,7 @@
                                     Unit="°" />
                                 <Grid IsEnabled="{Binding RotatorInfo.Connected, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Equipment_Rotator_MoveMechanical"
                                         Height="25"
                                         Margin="5"
                                         Padding="5,0,5,0"
@@ -295,6 +299,7 @@
                                 HorizontalAlignment="Left"
                                 Orientation="Horizontal">
                                 <ninactrl:UnitTextBox
+                                    AutomationProperties.AutomationId="Equipment_Rotator_TargetPosition"
                                     Height="25"
                                     MinWidth="50"
                                     Margin="5,0,0,0"
@@ -303,6 +308,7 @@
                                     Unit="°" />
                                 <Grid IsEnabled="{Binding RotatorInfo.Connected, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Equipment_Rotator_Move"
                                         Height="25"
                                         Margin="5"
                                         HorizontalAlignment="Left"

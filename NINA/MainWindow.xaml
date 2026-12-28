@@ -108,7 +108,7 @@
                     MinWidth="40"
                     SelectedIndex="{Binding AppVM.TabIndex}"
                     TabStripPlacement="Left">
-                    <TabItem>
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_Equipment">
                         <TabItem.Header>
                             <Grid>
                                 <Grid
@@ -148,7 +148,7 @@
                             <equip:TabPage DataContext="{Binding EquipmentVM}" />
                         </TabItem.Content>
                     </TabItem>
-                    <TabItem>
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_SkyAtlas">
                         <TabItem.Header>
                             <Grid>
                                 <Grid Height="50" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -186,7 +186,7 @@
                         </TabItem.Content>
                     </TabItem>
 
-                    <TabItem>
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_Framing">
                         <TabItem.Header>
                             <Grid>
                                 <Grid Height="50" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -222,7 +222,7 @@
                         </TabItem.Content>
                     </TabItem>
 
-                    <TabItem>
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_FlatWizard">
                         <TabItem.Header>
                             <Grid>
                                 <Grid Height="50" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -258,7 +258,7 @@
                         </TabItem.Content>
                     </TabItem>
 
-                    <TabItem>
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_Sequencer">
                         <TabItem.Header>
                             <Grid>
                                 <Grid Height="50" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -294,7 +294,7 @@
                         </TabItem.Content>
                     </TabItem>
 
-                    <TabItem DataContext="{Binding DockManagerVM}">
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_Imaging" DataContext="{Binding DockManagerVM}">
                         <TabItem.Style>
                             <Style BasedOn="{StaticResource LeftTabItem}" TargetType="TabItem">
                                 <Style.Triggers>
@@ -342,7 +342,7 @@
                             <view:OverView x:Name="Overview" />
                         </util:DeferredContent.Content>
                     </TabItem>
-                    <TabItem>
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_Options">
                         <TabItem.Header>
                             <Grid>
                                 <Grid Height="50" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -377,7 +377,7 @@
                             <options:TabPage DataContext="{Binding OptionsVM}" />
                         </TabItem.Content>
                     </TabItem>
-                    <TabItem>
+                    <TabItem AutomationProperties.AutomationId="Main_Tab_Plugins">
                         <TabItem.Header>
                             <Grid>
                                 <Grid Height="50" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -452,7 +452,7 @@
                 HorizontalAlignment="Left"
                 Background="{StaticResource SecondaryBackgroundBrush}"
                 Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
-                <Button Command="{Binding AppVM.CollapseTabControlCommand}" Style="{StaticResource SecondaryBackgroundButton}">
+                <Button AutomationProperties.AutomationId="Main_Sidebar_Collapse" Command="{Binding AppVM.CollapseTabControlCommand}" Style="{StaticResource SecondaryBackgroundButton}">
                     <Button.ToolTip>
                         <TextBlock Text="{ns:Loc LblCollapseSidebarTooltip}" />
                     </Button.ToolTip>
@@ -466,7 +466,7 @@
                 HorizontalAlignment="Left"
                 Background="{StaticResource SecondaryBackgroundBrush}"
                 Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource BooleanToVisibilityCollapsedConverter}}">
-                <Button Command="{Binding AppVM.ExpandTabControlCommand}" Style="{StaticResource SecondaryBackgroundButton}">
+                <Button AutomationProperties.AutomationId="Main_Sidebar_Expand" Command="{Binding AppVM.ExpandTabControlCommand}" Style="{StaticResource SecondaryBackgroundButton}">
                     <Button.ToolTip>
                         <TextBlock Text="{ns:Loc LblExpandSidebarTooltip}" />
                     </Button.ToolTip>
@@ -480,6 +480,7 @@
                 VerticalAlignment="Bottom"
                 Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource BooleanToVisibilityCollapsedConverter}}">
                 <ninactrl:CancellableButton
+                    AutomationProperties.AutomationId="Main_StatusBar_ConnectAll"
                     Grid.Row="0"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
@@ -496,6 +497,7 @@
                     ToolTip="{ns:Loc LblConnect}"
                     Visibility="{Binding ApplicationDeviceConnectionVM.AtLeastOneConnected, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
                 <ninactrl:CancellableButton
+                    AutomationProperties.AutomationId="Main_StatusBar_DisconnectAll"
                     Grid.Row="0"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
@@ -537,6 +539,7 @@
                     <ColumnDefinition />
                 </Grid.ColumnDefinitions>
                 <ninactrl:CancellableButton
+                    AutomationProperties.AutomationId="Main_StatusBar_ConnectAll"
                     Grid.Row="0"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
@@ -553,6 +556,7 @@
                     ToolTip="{ns:Loc LblConnect}"
                     Visibility="{Binding ApplicationDeviceConnectionVM.AtLeastOneConnected, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
                 <ninactrl:CancellableButton
+                    AutomationProperties.AutomationId="Main_StatusBar_DisconnectAll"
                     Grid.Row="0"
                     Grid.Column="0"
                     Grid.ColumnSpan="3"
@@ -578,6 +582,7 @@
                     LoadingImageBrush="{StaticResource PrimaryBrush}"
                     Visibility="{Binding ApplicationDeviceConnectionVM.ConnectAllDevicesCommand.Execution.IsNotCompleted, Converter={StaticResource BooleanToVisibilityCollapsedConverter}, FallbackValue=Collapsed}" />
                 <Button
+                    AutomationProperties.AutomationId="Main_StatusBar_ToggleColors"
                     Grid.Row="1"
                     Grid.Column="0"
                     Width="20"
@@ -600,6 +605,7 @@
                         UseLayoutRounding="True" />
                 </Button>
                 <Button
+                    AutomationProperties.AutomationId="Main_StatusBar_Manual"
                     Grid.Row="2"
                     Grid.Column="1"
                     Width="20"
@@ -622,6 +628,7 @@
                         UseLayoutRounding="True" />
                 </Button>
                 <Button
+                    AutomationProperties.AutomationId="Main_StatusBar_About"
                     Grid.Row="2"
                     Grid.Column="2"
                     Width="20"

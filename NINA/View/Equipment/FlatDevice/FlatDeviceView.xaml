@@ -50,6 +50,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblFlatDevice}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_FlatDevice"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"
@@ -128,6 +129,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <CheckBox
+                                    AutomationProperties.AutomationId="Equipment_FlatDevice_LightState"
                                     x:Name="LightStatus"
                                     Height="25"
                                     Margin="5,0,0,0"
@@ -137,6 +139,7 @@
                                     IsEnabled="False"
                                     Style="{StaticResource CheckmarkCheckbox}" />
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_FlatDevice_ToggleLight"
                                     Grid.Column="1"
                                     MinWidth="80"
                                     Command="{Binding ToggleLightCommand}"
@@ -187,6 +190,7 @@
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <ninactrl:IntStepperControl
+                                    AutomationProperties.AutomationId="Equipment_FlatDevice_Brightness"
                                     Grid.Row="0"
                                     Grid.Column="0"
                                     IsEnabled="{Binding FlatDeviceInfo.Connected}"
@@ -201,6 +205,7 @@
                                     VerticalAlignment="Center"
                                     Text="{Binding FlatDeviceInfo.Brightness}" />
                                 <Button
+                                    AutomationProperties.AutomationId="Equipment_FlatDevice_SetBrightness"
                                     Grid.Column="2"
                                     MinWidth="80"
                                     Margin="5,0,0,0"
@@ -224,6 +229,7 @@
                             <StackPanel MinHeight="25" Orientation="Horizontal">
                                 <Grid IsEnabled="{Binding FlatDeviceInfo, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <Button
+                                        AutomationProperties.AutomationId="Equipment_FlatDevice_OpenCover"
                                         MinWidth="80"
                                         Margin="5,0,0,0"
                                         HorizontalAlignment="Center"
@@ -233,6 +239,7 @@
                                 </Grid>
                                 <Grid IsEnabled="{Binding FlatDeviceInfo, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <Button
+                                        AutomationProperties.AutomationId="Equipment_FlatDevice_CloseCover"
                                         MinWidth="80"
                                         Margin="5,0,0,0"
                                         HorizontalAlignment="Center"

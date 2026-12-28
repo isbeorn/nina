@@ -68,7 +68,7 @@
         MinWidth="40"
         Style="{StaticResource SecondLevelTabControl}"
         TabStripPlacement="Left">
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Camera">
             <TabItem.Header>
                 <Grid>
                     <Grid MinWidth="65" Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -134,7 +134,7 @@
                 <local:CameraView DataContext="{Binding CameraVM}" />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_FilterWheel">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -200,7 +200,7 @@
                 <local:FilterWheelView DataContext="{Binding FilterWheelVM}" />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Focuser">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -267,7 +267,7 @@
             </TabItem.Content>
         </TabItem>
 
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Rotator">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -334,7 +334,7 @@
             </TabItem.Content>
         </TabItem>
 
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Telescope">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -400,7 +400,7 @@
                 <local:TelescopeView DataContext="{Binding TelescopeVM}" />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Guider">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -466,7 +466,7 @@
                 <guider:GuiderView DataContext="{Binding GuiderVM}" />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Switch">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -533,7 +533,7 @@
             </TabItem.Content>
         </TabItem>
 
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_FlatDevice">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -600,7 +600,7 @@
             </TabItem.Content>
         </TabItem>
 
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Weather">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -667,7 +667,7 @@
             </TabItem.Content>
         </TabItem>
 
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_Dome">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
@@ -733,7 +733,7 @@
                 <local:DomeView DataContext="{Binding DomeVM}" />
             </TabItem.Content>
         </TabItem>
-        <TabItem>
+        <TabItem AutomationProperties.AutomationId="Equipment_Tab_SafetyMonitor">
             <TabItem.Header>
                 <Grid>
                     <Grid Visibility="{Binding CollapsedSidebar, Source={x:Static settings:Settings.Default}, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">

@@ -34,6 +34,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblFocuser}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_Focuser"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"
@@ -190,6 +191,7 @@
                                 Columns="2">
                                 <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblTemperatureCompensation}" />
                                 <CheckBox
+                                    AutomationProperties.AutomationId="Equipment_Focuser_TemperatureCompensation"
                                     Height="25"
                                     Margin="5,0,0,0"
                                     HorizontalAlignment="Left"
@@ -223,6 +225,7 @@
                                 Columns="2">
                                 <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblTargetPosition}" />
                                 <TextBox
+                                    AutomationProperties.AutomationId="Equipment_Focuser_TargetPosition"
                                     Height="25"
                                     MinWidth="90"
                                     Margin="5,0,0,0">
@@ -237,6 +240,7 @@
                             </UniformGrid>
                             <Grid IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                 <ninactrl:CancellableButton
+                                    AutomationProperties.AutomationId="Equipment_Focuser_Move"
                                     Width="50"
                                     Height="25"
                                     Margin="5"
@@ -259,6 +263,7 @@
                                 Columns="4">
                                 <Grid IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Equipment_Focuser_MoveInLarge"
                                         Height="25"
                                         Margin="5,0,5,0"
                                         HorizontalAlignment="Stretch"
@@ -272,6 +277,7 @@
                                 </Grid>
                                 <Grid IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Equipment_Focuser_MoveInSmall"
                                         Height="25"
                                         Margin="5,0,5,0"
                                         HorizontalAlignment="Stretch"
@@ -285,6 +291,7 @@
                                 </Grid>
                                 <Grid IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Equipment_Focuser_MoveOutSmall"
                                         Height="25"
                                         Margin="5,0,5,0"
                                         HorizontalAlignment="Stretch"
@@ -298,6 +305,7 @@
                                 </Grid>
                                 <Grid IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Equipment_Focuser_MoveOutLarge"
                                         Height="25"
                                         Margin="5,0,5,0"
                                         HorizontalAlignment="Stretch"

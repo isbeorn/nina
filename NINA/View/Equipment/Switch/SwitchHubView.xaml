@@ -55,6 +55,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblSwitch}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_Switch"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"

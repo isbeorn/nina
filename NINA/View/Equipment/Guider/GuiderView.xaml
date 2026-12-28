@@ -45,6 +45,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblGuider}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_Guider"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"

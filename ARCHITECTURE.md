@@ -24,6 +24,7 @@ The solution separates foundation libraries, runtime domains, shared UI, extensi
 | Packaging | [NINA.Setup](NINA.Setup/ARCHITECTURE.md): WiX MSI | `Product.wxs`, application output and shipped files/directories |
 | Packaging | [NINA.SetupBundle](NINA.SetupBundle/ARCHITECTURE.md): WiX Burn bootstrapper | Bundle UI/theme, release-note conversion and chained MSI |
 | Verification | [NINA.Test](NINA.Test/ARCHITECTURE.md): NUnit suite | Production-area fixtures, shared bootstrap/assets and x64/native dependencies |
+| Verification | [NINA.UITest](NINA.UITest/ARCHITECTURE.md): tests that operate the built application | Automation ids in `NINA` views, startup and complete workflows; not shipped with the app |
 | Verification | [NINA.Benchmark](NINA.Benchmark/ARCHITECTURE.md): BenchmarkDotNet performance checks | Changed production area and matching regression fixtures; not shipped with the app |
 
 The solution project is named `NINA.PlateSolving`; its folder is `NINA.Platesolving`. `Accord.Imaging (NETStandard)` and `nikoncswrapper` are also solution projects and matter during dependency tracing, but have no project architecture documents here.

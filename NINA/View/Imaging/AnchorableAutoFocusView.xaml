@@ -7,6 +7,7 @@
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.-->
 <UserControl
+    AutomationProperties.AutomationId="Imaging_Panel_AutoFocus"
     x:Class="NINA.View.AnchorableAutoFocusView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -45,6 +46,7 @@
                 DataContext="{Binding AutoFocusVM}" /> 
 
             <ComboBox
+                AutomationProperties.AutomationId="Imaging_AutoFocus_Chart"
                 Name="PART_FocusChartComboBox"
                 Grid.Row="2"
                 Height="25"
@@ -66,6 +68,7 @@
             </ComboBox>
 
             <ninactrl:CancellableButton
+                AutomationProperties.AutomationId="Imaging_AutoFocus_Start"
                 Grid.Row="3"
                 Height="25"
                 Margin="10,0,2,0"

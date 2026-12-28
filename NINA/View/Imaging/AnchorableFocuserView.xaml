@@ -7,6 +7,7 @@
     License, v. 2.0. If a copy of the MPL was not distributed with this
     file, You can obtain one at http://mozilla.org/MPL/2.0/.-->
 <UserControl
+    AutomationProperties.AutomationId="Imaging_Panel_Focuser"
     x:Class="NINA.View.AnchorableFocuserView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -174,6 +175,7 @@
                                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblTargetPosition}" />
                                     <StackPanel Orientation="Horizontal">
                                         <TextBox
+                                            AutomationProperties.AutomationId="Imaging_Focuser_TargetPosition"
                                             Height="25"
                                             MinWidth="90"
                                             Margin="5,0,0,0"
@@ -196,6 +198,7 @@
                                 IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}"
                                 Visibility="{Binding ActiveProfile.DockPanelSettings.FocuserInfoOnly, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                                 <ninactrl:CancellableButton
+                                    AutomationProperties.AutomationId="Imaging_Focuser_Move"
                                     Height="25"
                                     Margin="10,5,10,0"
                                     HorizontalContentAlignment="Center"
@@ -213,6 +216,7 @@
                                 Visibility="{Binding ActiveProfile.DockPanelSettings.FocuserInfoOnly, Converter={StaticResource InverseBooleanToVisibilityCollapsedConverter}}">
                                 <Grid HorizontalAlignment="Center" IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Imaging_Focuser_MoveInLarge"
                                         Height="20"
                                         Margin="1,0,1,0"
                                         HorizontalAlignment="Stretch"
@@ -226,6 +230,7 @@
                                 </Grid>
                                 <Grid HorizontalAlignment="Center" IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Imaging_Focuser_MoveInSmall"
                                         Height="20"
                                         Margin="1,0,1,0"
                                         HorizontalAlignment="Stretch"
@@ -239,6 +244,7 @@
                                 </Grid>
                                 <Grid HorizontalAlignment="Center" IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Imaging_Focuser_MoveOutSmall"
                                         Height="20"
                                         Margin="1,0,1,0"
                                         HorizontalAlignment="Stretch"
@@ -252,6 +258,7 @@
                                 </Grid>
                                 <Grid HorizontalAlignment="Center" IsEnabled="{Binding Focuser, Converter={StaticResource InverseNullToBooleanConverter}}">
                                     <ninactrl:CancellableButton
+                                        AutomationProperties.AutomationId="Imaging_Focuser_MoveOutLarge"
                                         Height="20"
                                         Margin="1,0,1,0"
                                         HorizontalAlignment="Stretch"

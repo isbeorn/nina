@@ -33,6 +33,7 @@
             Grid.Column="0"
             IsEnabled="{Binding CameraInfo, Converter={StaticResource InverseNullToBooleanConverter}}">
             <local:CameraControlView
+                AutomationProperties.AutomationId="Imaging_Capture"
                 IsEnabled="{Binding CameraInfo.Connected}"
                 MyBinningModes="{Binding CameraInfo.BinningModes, Mode=TwoWay, Converter={StaticResource DefaultBinningModesConverter}}"
                 MyButtonImage="{StaticResource PictureSVG}"

@@ -395,6 +395,149 @@ namespace NINA.Test.Sequencer.Logic {
             expr.Error.Should().Contain("10");
         }
 
+        /// <summary>
+        /// Listeners read the value again when a change is announced. Announcing an unchanged error keeps them busy forever.
+        /// </summary>
+        [TestCase("double", "5000")]
+        [TestCase("double", "2500 * 2")]
+        [TestCase("int", "5000.5")]
+        [TestCase("int", "2500.25 * 2")]
+        [TestCase("double", "missing")]
+        [TestCase("double", "missing + unknown")]
+        [TestCase("double", "1 +")]
+        [TestCase("double", "fail(1)")]
+        public void Expression_Evaluate_UnchangedError_RaisesNothing(string type, string definition) {
+            _symbolBroker
+                .Setup(b => b.InvokeFunction("fail", It.IsAny<ISymbolFunctionArguments>(), out It.Ref<object>.IsAny, out It.Ref<bool>.IsAny))
+                .Throws(new InvalidOperationException("Boom"));
+            var expr = new Expression("", _context.Object) {
+                SymbolBroker = _symbolBroker.Object,
+                Type = type,
+                Range = [1, 1000, 0]
+            };
+            expr.Definition = definition;
+            expr.Evaluate(ignoreRoot: true);
+            string error = expr.Error;
+            double value = expr.Value;
+            var raised = new List<string?>();
+            expr.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+            expr.Evaluate(ignoreRoot: true);
+            expr.Validate();
+
+            raised.Should().BeEmpty();
+            expr.Error.Should().Be(error).And.NotBeNullOrEmpty();
+            expr.Value.Should().Be(value);
+        }
+
+        /// <summary>
+        /// The end of the evaluation does not announce the unchanged error, so a display that missed it in between would stay wrong.
+        /// </summary>
+        [Test]
+        public void Expression_Evaluate_UnchangedError_StaysVisibleToOtherThreads() {
+            var errors = new List<string?>();
+            var expr = new Expression("", _context.Object) {
+                SymbolBroker = _symbolBroker.Object,
+                Range = [1, 1000, 0]
+            };
+            _symbolBroker
+                .Setup(b => b.InvokeFunction("measure", It.IsAny<ISymbolFunctionArguments>(), out It.Ref<object>.IsAny, out It.Ref<bool>.IsAny))
+                .Callback((string name, ISymbolFunctionArguments args, out object? result, out bool isVolatile) => {
+                    result = 5000d;
+                    isVolatile = false;
+                    var reader = new Thread(() => {
+                        errors.Add(expr.Error);
+                        errors.Add(expr.ValueString);
+                    });
+                    reader.Start();
+                    reader.Join();
+                });
+            expr.Definition = "measure(1)";
+            expr.Evaluate(ignoreRoot: true);
+            string rangeError = expr.RangeString(5000)!;
+            expr.Error.Should().Be(rangeError);
+            errors.Clear();
+
+            expr.Evaluate(ignoreRoot: true);
+
+            errors.Should().Equal(rangeError, rangeError);
+        }
+
+        [Test]
+        public void Expression_EditWithSameResult_AnnouncesIsExpression() {
+            var expr = new Expression("", _context.Object) {
+                SymbolBroker = _symbolBroker.Object,
+                Range = [1, 1000, 0],
+                Default = 5000
+            };
+            expr.Definition = "5000";
+            string rangeError = expr.RangeString(5000)!;
+            expr.Error.Should().Be(rangeError);
+            bool isExpression = expr.IsExpression;
+            expr.PropertyChanged += (_, e) => {
+                if (e.PropertyName == nameof(Expression.IsExpression)) {
+                    isExpression = expr.IsExpression;
+                }
+            };
+
+            expr.Definition = "2500 * 2";
+            expr.Evaluate(ignoreRoot: true);
+
+            expr.Error.Should().Be(rangeError);
+            isExpression.Should().BeTrue();
+        }
+
+        [TestCase("double")]
+        [TestCase("int")]
+        public void Expression_Evaluate_ChangedResult_IsAnnouncedWithoutIntermediateStates(string type) {
+            var expr = new Expression("a", _context.Object) {
+                SymbolBroker = _symbolBroker.Object,
+                Type = type,
+                Range = [1, 1000, 0]
+            };
+            EvaluateWith(5);
+            string rangeError = expr.RangeString(5000)!;
+            string undefinedError = $"{Loc.Instance["LblUndefined"]}: a";
+            var announced = new List<(double Value, string? Error)>();
+            expr.PropertyChanged += (_, e) => {
+                if (announced.Count == 0 || !announced[^1].Equals((expr.Value, expr.Error))) {
+                    announced.Add((expr.Value, expr.Error));
+                }
+            };
+
+            EvaluateWith(5000);
+            EvaluateWith(2000);
+            EvaluateWith(null);
+            EvaluateWith(6);
+
+            announced.Should().Equal((5000, rangeError), (2000, rangeError), (double.NaN, undefinedError), (6, null));
+
+            void EvaluateWith(double? value) {
+                object? symbolValue = value;
+                _symbolBroker.Setup(b => b.TryGetValue("a", out symbolValue)).Returns(value != null);
+                expr.Evaluate(ignoreRoot: true);
+            }
+        }
+
+        [Test]
+        public void Expression_Evaluate_UnchangedErrorWithNewDefault_AnnouncesValue() {
+            var expr = CreateExpression("missing");
+            expr.Default = 5;
+            expr.Evaluate(ignoreRoot: true);
+            var values = new List<double>();
+            expr.PropertyChanged += (_, e) => {
+                if (e.PropertyName == nameof(Expression.Value)) {
+                    values.Add(expr.Value);
+                }
+            };
+
+            expr.Default = 7;
+            expr.Evaluate(ignoreRoot: true);
+            expr.Evaluate(ignoreRoot: true);
+
+            values.Should().Equal(7);
+        }
+
         [Test]
         public void Expression_Evaluate_InRangeValue_ShouldNotProduceRangeError() {
             // arrange

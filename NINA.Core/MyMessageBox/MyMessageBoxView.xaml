@@ -76,6 +76,7 @@
                                     VerticalAlignment="Center"
                                     Orientation="Horizontal">
                                     <Button
+                                        AutomationProperties.AutomationId="MessageBox_Close"
                                         Width="45"
                                         Margin="5,0,0,0"
                                         HorizontalAlignment="Right"
@@ -121,18 +122,21 @@
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
             <Button
+                AutomationProperties.AutomationId="MessageBox_Cancel"
                 Click="Button_Cancel_Click"
                 IsCancel="True"
                 Visibility="{Binding CancelVisibility}">
                 <TextBlock Foreground="{StaticResource ButtonForegroundBrush}" Text="{ns:Loc LblCancel}" />
             </Button>
             <Button
+                AutomationProperties.AutomationId="MessageBox_No"
                 Click="Button_Cancel_Click"
                 IsCancel="True"
                 Visibility="{Binding NoVisibility}">
                 <TextBlock Foreground="{StaticResource ButtonForegroundBrush}" Text="{ns:Loc LblNo}" />
             </Button>
             <Button
+                AutomationProperties.AutomationId="MessageBox_OK"
                 Grid.Column="1"
                 Margin="1,0,0,0"
                 Click="Button_OK_Click"
@@ -141,6 +145,7 @@
                 <TextBlock Foreground="{StaticResource ButtonForegroundBrush}" Text="{ns:Loc LblOK}" />
             </Button>
             <Button
+                AutomationProperties.AutomationId="MessageBox_Yes"
                 Grid.Column="1"
                 Margin="1,0,0,0"
                 Click="Button_OK_Click"

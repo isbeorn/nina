@@ -44,6 +44,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblFilterWheel}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_FilterWheel"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"
@@ -111,6 +112,7 @@
                     </Border>
                     <UniformGrid Margin="0,5,0,0" Columns="2">
                         <ComboBox
+                            AutomationProperties.AutomationId="Equipment_FilterWheel_Filter"
                             Name="PART_FilterComboBox"
                             Margin="0,0,2.5,0"
                             IsEnabled="{Binding FilterWheelInfo.IsMoving, Converter={StaticResource InverseBooleanConverter}}"
@@ -122,7 +124,7 @@
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
                         </ComboBox>
-                        <Button Margin="2.5,0,0,0" Command="{Binding ChangeFilterCommand}">
+                        <Button AutomationProperties.AutomationId="Equipment_FilterWheel_ChangeFilter" Margin="2.5,0,0,0" Command="{Binding ChangeFilterCommand}">
                             <TextBlock Foreground="{StaticResource ButtonForegroundBrush}" Text="{ns:Loc LblChange}" />
                         </Button>
                     </UniformGrid>
@@ -423,6 +425,7 @@
                 </Grid>
             </GroupBox.Header>
             <ListView
+                AutomationProperties.AutomationId="Equipment_FilterWheel_FilterList"
                 Name="PART_FilterListView"
                 Grid.Column="1"
                 MinHeight="200"

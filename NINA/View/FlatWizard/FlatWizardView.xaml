@@ -234,7 +234,7 @@
                     </Border>
 
                     <TabControl x:Name="SettingsHost">
-                        <TabItem>
+                        <TabItem AutomationProperties.AutomationId="FlatWizard_Tab_Single">
                             <TabItem.Header>
                                 <TextBlock Style="{StaticResource TabItemTextBox}" Text="Single Mode" />
                             </TabItem.Header>
@@ -276,6 +276,7 @@
                                 <ContentControl Content="{Binding SingleFlatWizardFilterSettings, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                                 <Grid Height="35" Margin="0,5,0,0">
                                     <ninactrl:AsyncProcessButton
+                                        AutomationProperties.AutomationId="FlatWizard_Single_Start"
                                         ButtonForegroundBrush="{StaticResource ButtonForegroundBrush}"
                                         ButtonImage="{StaticResource PlaySVG}"
                                         CancelButtonImage="{StaticResource CancelSVG}"
@@ -296,7 +297,7 @@
                                 </Grid>
                             </StackPanel>
                         </TabItem>
-                        <TabItem Visibility="{Binding Filters, Converter={StaticResource CollectionContainsItemsToVisibilityConverter}}">
+                        <TabItem AutomationProperties.AutomationId="FlatWizard_Tab_Multi" Visibility="{Binding Filters, Converter={StaticResource CollectionContainsItemsToVisibilityConverter}}">
                             <TabItem.Header>
                                 <TextBlock Style="{StaticResource TabItemTextBox}" Text="Multi Mode" />
                             </TabItem.Header>
@@ -366,6 +367,7 @@
                                 </Grid>
                                 <Grid Height="35" Margin="0,5,0,0">
                                     <ninactrl:AsyncProcessButton
+                                        AutomationProperties.AutomationId="FlatWizard_Multi_Start"
                                         ButtonForegroundBrush="{StaticResource ButtonForegroundBrush}"
                                         ButtonImage="{StaticResource PlaySVG}"
                                         CancelButtonImage="{StaticResource CancelSVG}"
@@ -405,6 +407,7 @@
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
             <wpfbase:ImageView
+                AutomationProperties.AutomationId="FlatWizard_Image"
                 Grid.Row="0"
                 Grid.Column="0"
                 Grid.ColumnSpan="2"

@@ -41,6 +41,7 @@
 
             <TextBlock Text="{ns:Loc LblPixelSize}" />
             <ninactrl:UnitTextBox
+                AutomationProperties.AutomationId="PlateSolvePrompt_PixelSize"
                 Grid.Column="1"
                 Margin="5,0,0,0"
                 VerticalContentAlignment="Center"
@@ -53,6 +54,7 @@
                 Margin="0,5,0,0"
                 Text="{ns:Loc LblFocalLength}" />
             <ninactrl:UnitTextBox
+                AutomationProperties.AutomationId="PlateSolvePrompt_FocalLength"
                 Grid.Row="1"
                 Grid.Column="1"
                 Margin="5,5,0,0"
@@ -65,6 +67,7 @@
                 Margin="0,5,0,0"
                 Text="{ns:Loc LblBinning}" />
             <ninactrl:UnitTextBox
+                AutomationProperties.AutomationId="PlateSolvePrompt_Binning"
                 Grid.Row="2"
                 Grid.Column="1"
                 Margin="5,5,0,0"
@@ -188,6 +191,7 @@
             VerticalAlignment="Bottom"
             Columns="2">
             <Button
+                AutomationProperties.AutomationId="PlateSolvePrompt_BlindSolve"
                 Margin="5"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Bottom"
@@ -205,6 +209,7 @@
             </Button>
 
             <Button
+                AutomationProperties.AutomationId="PlateSolvePrompt_Solve"
                 Margin="5"
                 HorizontalAlignment="Stretch"
                 util:ButtonHelper.DialogResult="True"

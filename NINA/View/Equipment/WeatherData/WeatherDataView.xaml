@@ -31,6 +31,7 @@
                         FontSize="20"
                         Text="{ns:Loc LblWeather}" />
                     <equip:Connector
+                        AutomationProperties.AutomationId="Equipment_Weather"
                         Grid.Column="1"
                         CancelCommand="{Binding CancelConnectCommand}"
                         ConnectCommand="{Binding ConnectCommand}"

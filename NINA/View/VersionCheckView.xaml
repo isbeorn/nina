@@ -45,6 +45,7 @@
                 Text="{Binding Progress}" />
         </Grid>
         <ninactrl:CancellableButton
+            AutomationProperties.AutomationId="VersionCheck_Download"
             Grid.Row="2"
             Margin="5"
             ButtonText="{ns:Loc LblDownload}"
@@ -54,6 +55,7 @@
             Command="{Binding DownloadCommand}"
             Visibility="{Binding UpdateReady, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
         <Button
+            AutomationProperties.AutomationId="VersionCheck_Update"
             Grid.Row="2"
             Margin="5"
             Command="{Binding UpdateCommand}"
