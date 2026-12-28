@@ -63,6 +63,7 @@ Examples from the code:
 ## Camera Driver Contracts
 
 - A failed download returns null or throws. It must never return a previous frame, for example from a property cache or a callback field.
+- Drivers that ask the SDK whether an exposure is ready pause with `Utility/ExposurePolling`. Create it when the exposure starts. It asks every 100 ms and once more at the expected end, then starts at 10 ms and slows down again, so that a driver that is late is not flooded.
 
 ## ASCOM, Alpaca, And Native SDKs
 

@@ -386,7 +386,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         public async Task WaitUntilExposureIsReady(CancellationToken token) {
             using (token.Register(() => AbortExposure())) {
                 while (ExposureStatus == ASICameraDll.ASI_EXPOSURE_STATUS.ASI_EXP_WORKING) {
-                    await Task.Delay(10, token);
+                    await exposurePolling.Pause(token);
                 }
                 lastExposureEndTime = DateTime.UtcNow;
             }
@@ -477,6 +477,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
             }
 
             lastExposureStartTime = DateTime.UtcNow;
+            exposurePolling = new ExposurePolling(sequence.ExposureTime, growPauseAfterTheEnd: false);
             ASICameraDll.StartExposure(_cameraId, isDarkFrame);
         }
 
@@ -594,6 +595,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         private short _readoutModeForNormalImages;
         private DateTime lastExposureEndTime;
         private DateTime lastExposureStartTime;
+        private ExposurePolling exposurePolling = new ExposurePolling(0, growPauseAfterTheEnd: false);
 
         public short ReadoutModeForNormalImages {
             get => _readoutModeForNormalImages;

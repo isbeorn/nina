@@ -21,6 +21,7 @@ using NINA.Equipment.Model;
 using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using NINA.Profile.Interfaces;
+using System.Diagnostics;
 using System.Threading;
 
 namespace NINA.Test.Equipment.Camera {
@@ -241,6 +242,30 @@ namespace NINA.Test.Equipment.Camera {
 
             driver.VerifyGet(x => x.DeviceState, Times.Never);
             camera.Temperature.Should().Be(-10);
+        }
+
+        [Test]
+        public async Task WaitUntilExposureIsReady_ExposureEndsBetweenTwoSlowQueries_NoticesTheEndQuickly() {
+            TimeSpan exposureTime = TimeSpan.FromMilliseconds(250);
+            var delays = new List<TimeSpan>();
+
+            for (int i = 0; i < 5; i++) {
+                var elapsed = new Stopwatch();
+                var (camera, driver) = CreateCamera(1, 1, false);
+                driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });
+                driver.SetupGet(x => x.BinX).Returns(1);
+                driver.SetupGet(x => x.BinY).Returns(1);
+                driver.Setup(x => x.StartExposure(It.IsAny<double>(), It.IsAny<bool>())).Callback(elapsed.Restart);
+                driver.SetupGet(x => x.ImageReady).Returns(() => elapsed.Elapsed >= exposureTime);
+                await camera.Connect(CancellationToken.None);
+
+                camera.StartExposure(new CaptureSequence(exposureTime.TotalSeconds, CaptureSequence.ImageTypes.LIGHT, null, new BinningMode(1, 1), 1));
+                await camera.WaitUntilExposureIsReady(CancellationToken.None);
+                delays.Add(elapsed.Elapsed - exposureTime);
+            }
+
+            // The fastest of several runs, because a busy PC can delay each of them
+            delays.Min().Should().BeLessThan(TimeSpan.FromMilliseconds(30));
         }
 
         private static (AscomCamera Camera, Mock<ICameraV4> Driver) CreateCamera(

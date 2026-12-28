@@ -647,7 +647,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         public async Task WaitUntilExposureIsReady(CancellationToken token) {
             using (token.Register(() => AbortExposure())) {
                 while (!ImageReady) {
-                    await CoreUtil.Wait(TimeSpan.FromMilliseconds(10), token);
+                    await exposurePolling.Pause(token);
                 }
 
                 exposureIsReady = true;
@@ -730,6 +730,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
 
             exposureIsReady = false;
             lastExposureStartTime = DateTime.UtcNow;
+            exposurePolling = new ExposurePolling(sequence.ExposureTime);
             device.StartExposure(sequence.ExposureTime, isLightFrame);
         }
 
@@ -770,6 +771,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         private bool canSetOffset = false;
         private DateTime lastExposureEndTime;
         private DateTime lastExposureStartTime;
+        private ExposurePolling exposurePolling = new ExposurePolling(0);
         private bool exposureIsReady;
 
         public bool CanSetOffset {

@@ -37,6 +37,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
 
         private List<PresetInformation> presetInformation;
         private TaskCompletionSource<bool> fastExposureSpeedTCS;
+        private ExposurePolling exposurePolling = new ExposurePolling(0);
         private AtikCameraDll.ArtemisSetFastCallback fastModeCallback;
         private readonly object exposureDataLock = new object();
         private IExposureData exposureData = null;
@@ -734,7 +735,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         public async Task WaitUntilExposureIsReady(CancellationToken token) {
             using (token.Register(() => AbortExposure())) {
                 while (!ImageReady(_cameraP)) {
-                    await Task.Delay(100, token);
+                    await exposurePolling.Pause(token);
                 }
             }
         }
@@ -819,6 +820,8 @@ namespace NINA.Equipment.Equipment.MyCamera {
             if (HasShutter) {
                 SetDarkMode(_cameraP, !isLightFrame);
             }
+
+            exposurePolling = new ExposurePolling(sequence.ExposureTime);
 
             if (AtikCameraDll.HasFastMode(_cameraP) && ExposureSpeed == 2) {
                 fastExposureSpeedTCS?.TrySetCanceled();

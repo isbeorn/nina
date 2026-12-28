@@ -31,7 +31,7 @@ Build shape from `NINA.Core.csproj`:
 ## Key Infrastructure Types
 
 - `Utility/CoreUtil.cs`
-  Defines application-wide paths, version helpers, documentation URLs, file/path helpers, wait/delay helpers, and cleanup utilities.
+  Defines application-wide paths, version helpers, documentation URLs, file/path helpers, wait/delay helpers, and cleanup utilities. `CoreUtil.Wait` works in steps of 100 ms, use `CoreUtil.Delay` for shorter or exact times.
 - `Utility/Logger.cs`
   Configures Serilog output to console and log files under `%LOCALAPPDATA%\\NINA\\Logs`, including header generation and level mapping.
 - `Utility/BaseINPC.cs`
