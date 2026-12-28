@@ -442,7 +442,9 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
 
                 Logger.Debug($"Current Focus: Position: {_focusPosition}, HFR: {analysisResult.AverageHFR}");
                 var stdev = double.IsNaN(analysisResult.HFRStdDev) ? 0 : analysisResult.HFRStdDev;
-                return new MeasureAndError() { Measure = analysisResult.AverageHFR, Stdev = stdev };
+                // The detector reports NaN without stars. 0 marks a point without stars for the evaluation of the run.
+                var hfr = double.IsNaN(analysisResult.AverageHFR) ? 0 : analysisResult.AverageHFR;
+                return new MeasureAndError() { Measure = hfr, Stdev = stdev };
             } else {
                 var analysis = new ContrastDetection();
                 var analysisParams = new ContrastDetectionParams() {
@@ -512,11 +514,19 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                 token.ThrowIfCancellationRequested();
             }
 
-            return EvaluateAllExposures(measurements, exposuresPerFocusPoint, token);
+            return EvaluateAllExposures(measurements);
         }
 
-        private async Task<MeasureAndError> EvaluateAllExposures(List<Task<MeasureAndError>> measureTasks, int exposuresPerFocusPoint, CancellationToken token) {
+        private async Task<MeasureAndError> EvaluateAllExposures(List<Task<MeasureAndError>> measureTasks) {
             var measures = await Task.WhenAll(measureTasks);
+
+            if (profileService.ActiveProfile.FocuserSettings.AutoFocusMethod == AFMethodEnum.STARHFR) {
+                // An HFR of 0 marks an exposure without stars. It must not lower the average of the other exposures at this position.
+                measures = measures.Where(x => x.Measure > 0).ToArray();
+                if (measures.Length == 0) {
+                    return new MeasureAndError() { Measure = 0, Stdev = 0 };
+                }
+            }
 
             //Average HFR  of multiple exposures (if configured this way)
             double sumMeasure = 0;
@@ -525,7 +535,7 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                 sumMeasure += partialMeasurement.Measure;
                 sumVariances += partialMeasurement.Stdev * partialMeasurement.Stdev;
             }
-            return new MeasureAndError() { Measure = sumMeasure / exposuresPerFocusPoint, Stdev = Math.Sqrt(sumVariances / exposuresPerFocusPoint) };
+            return new MeasureAndError() { Measure = sumMeasure / measures.Length, Stdev = Math.Sqrt(sumVariances / measures.Length) };
         }
 
 

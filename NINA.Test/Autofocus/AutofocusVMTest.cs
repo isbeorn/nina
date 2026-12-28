@@ -27,6 +27,7 @@ using NINA.WPF.Base.ViewModel.AutoFocus;
 using NUnit.Framework;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
@@ -45,6 +46,7 @@ namespace NINA.Test.Autofocus {
         private IExposureData oneStepExposure;
         private IExposureData twoStepExposure;
         private IExposureData threeStepExposure;
+        private IExposureData starlessExposure;
         private ImageDataFactoryTestUtility dataFactoryUtility;
         private readonly Dictionary<IImageData, double> measurements = new Dictionary<IImageData, double>();
 
@@ -63,6 +65,7 @@ namespace NINA.Test.Autofocus {
             oneStepExposure = CreateExposure(Math.Sqrt(2));
             twoStepExposure = CreateExposure(Math.Sqrt(5));
             threeStepExposure = CreateExposure(Math.Sqrt(10));
+            starlessExposure = CreateExposure(new StarDetectionResult().AverageHFR);
         }
 
         [SetUp]
@@ -240,6 +243,70 @@ namespace NINA.Test.Autofocus {
         }
 
         [Test]
+        public async Task StartAutofocus_Hyperbolic_NoStarsAtOutermostPoint_IgnoresPointAndFindsFocus() {
+            AutoFocusVM sut = CreateFivePointRun(AFMethodEnum.STARHFR, framesPerPoint: 1,
+                focusedExposure,
+                starlessExposure,
+                oneStepExposure,
+                focusedExposure,
+                oneStepExposure,
+                twoStepExposure,
+                focusedExposure);
+
+            var report = await sut.StartAutoFocus(new FilterInfo(), CancellationToken.None, new Progress<ApplicationStatus>());
+
+            report.Should().NotBeNull("a point without stars must not end the autofocus run");
+            report.CalculatedFocusPoint.Position.Should().BeApproximately(5000, 1);
+            report.MeasurePoints.Should().HaveCount(5);
+            sut.FocusPoints.Single(x => x.X == 5200).Y.Should().Be(0);
+            sut.FocusPoints.Single(x => x.X == 5200).ErrorY.Should().Be(1000);
+            VerifyAutofocusMeasurements(7);
+        }
+
+        [Test]
+        public async Task StartAutofocus_SeveralFramesPerPoint_AveragesOnlyFramesWithStars() {
+            AutoFocusVM sut = CreateFivePointRun(AFMethodEnum.STARHFR, framesPerPoint: 3,
+                focusedExposure, starlessExposure, focusedExposure,
+                starlessExposure, twoStepExposure, starlessExposure,
+                oneStepExposure, oneStepExposure, starlessExposure,
+                focusedExposure, focusedExposure, focusedExposure,
+                oneStepExposure, oneStepExposure, oneStepExposure,
+                starlessExposure, starlessExposure, starlessExposure,
+                focusedExposure, focusedExposure, focusedExposure);
+
+            var report = await sut.StartAutoFocus(new FilterInfo(), CancellationToken.None, new Progress<ApplicationStatus>());
+
+            report.Should().NotBeNull();
+            report.CalculatedFocusPoint.Position.Should().BeApproximately(5000, 1);
+            report.InitialFocusPoint.Value.Should().BeApproximately(1, 1e-9);
+            sut.FocusPoints.Select(x => x.X).Should().Equal(4800, 4900, 5000, 5100, 5200);
+            sut.FocusPoints.Select(x => Math.Round(x.Y, 9)).Should().Equal(0, Math.Round(Math.Sqrt(2), 9), 1, Math.Round(Math.Sqrt(2), 9), Math.Round(Math.Sqrt(5), 9));
+            sut.FocusPoints.Select(x => Math.Round(x.ErrorY, 9)).Should().Equal(1000, 0.1, 0.1, 0.1, 0.1);
+            VerifyAutofocusMeasurements(21);
+        }
+
+        [Test]
+        public async Task StartAutofocus_ContrastStatistics_SeveralFramesPerPoint_AveragesAllFrames() {
+            IExposureData flat = CreateExposure(0, 1000, 1000, 1000, 1000);
+            IExposureData low = CreateExposure(0, 900, 1100, 900, 1100);
+            IExposureData medium = CreateExposure(0, 700, 1300, 700, 1300);
+            IExposureData high = CreateExposure(0, 500, 1500, 500, 1500);
+            AutoFocusVM sut = CreateFivePointRun(AFMethodEnum.CONTRASTDETECTION, framesPerPoint: 2,
+                low, flat,
+                medium, flat,
+                high, flat,
+                medium, flat,
+                low, flat,
+                high, flat);
+
+            var report = await sut.StartAutoFocus(new FilterInfo(), CancellationToken.None, new Progress<ApplicationStatus>());
+
+            report.Should().NotBeNull();
+            IImageStatistics statistics = await (await high.ToImageData(null, CancellationToken.None)).Statistics;
+            sut.FocusPoints.Single(x => x.X == 5000).Y.Should().BeApproximately(100 * statistics.StDev / statistics.Mean / 2, 1e-9);
+        }
+
+        [Test]
         public async Task StartAutofocus_Trendlines_InfiniteRun_Prevent() {
             var ct = new CancellationToken();
 
@@ -328,9 +395,44 @@ namespace NINA.Test.Autofocus {
             VerifyAutofocusMeasurements(42);
         }
 
+        /// <summary>
+        /// Measures at 5200, 5100, 5000, 4900 and 4800 with a hyperbolic fit for the star HFR method
+        /// </summary>
+        private AutoFocusVM CreateFivePointRun(AFMethodEnum method, int framesPerPoint, params IExposureData[] exposures) {
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusMethod).Returns(method);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.ContrastDetectionMethod).Returns(ContrastDetectionMethodEnum.Statistics);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusCurveFitting).Returns(AFCurveFittingEnum.HYPERBOLIC);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusNumberOfFramesPerPoint).Returns(framesPerPoint);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusInnerCropRatio).Returns(1);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusOuterCropRatio).Returns(1);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusInitialOffsetSteps).Returns(2);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusStepSize).Returns(100);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.ImageSettings.StarSensitivity).Returns(StarSensitivityEnum.Normal);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.ImageSettings.NoiseReduction).Returns(NoiseReductionEnum.None);
+
+            int position = 5000;
+            focuserMediatorMock.Setup(x => x.GetInfo()).Returns(new FocuserInfo() { Connected = true, Position = position });
+            focuserMediatorMock
+                .Setup(x => x.MoveFocuserRelative(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int y, CancellationToken c) => { position = position + y; return position; });
+            focuserMediatorMock
+                .Setup(x => x.MoveFocuser(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int y, CancellationToken c) => { position = y; return position; });
+
+            var captures = new Queue<IExposureData>(exposures);
+            imagingMediatorMock
+                .Setup(x => x.CaptureImage(It.IsAny<CaptureSequence>(), It.IsAny<CancellationToken>(), It.IsAny<IProgress<ApplicationStatus>>(), It.IsAny<string>()))
+                .ReturnsAsync(() => captures.Dequeue());
+
+            return new AutoFocusVM(profileServiceMock.Object, cameraMediatorMock.Object, fwMediatorMock.Object, focuserMediatorMock.Object, guiderMediatorMock.Object, imagingMediatorMock.Object, dataFactoryUtility.StarDetectionSelectorMock.Object, dataFactoryUtility.StarAnnotatorSelectorMock.Object);
+        }
+
         private IExposureData CreateExposure(double hfr) {
-            IImageData imageData = dataFactoryUtility.ImageDataFactory.CreateBaseImageData(
-                new ushort[] { 100, 200, 300, 400 }, 2, 2, 16, false, new ImageMetaData());
+            return CreateExposure(hfr, 100, 200, 300, 400);
+        }
+
+        private IExposureData CreateExposure(double hfr, params ushort[] pixels) {
+            IImageData imageData = dataFactoryUtility.ImageDataFactory.CreateBaseImageData(pixels, 2, 2, 16, false, new ImageMetaData());
             measurements.Add(imageData, hfr);
 
             return dataFactoryUtility.ExposureDataFactory.CreateCachedExposureData(imageData);
