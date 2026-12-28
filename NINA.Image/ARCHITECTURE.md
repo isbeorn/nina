@@ -63,7 +63,9 @@ The data flow is explicit in the code:
 ## Bitmaps On Worker Threads
 
 - Use `BitmapSource.Create`, `CopyPixels` and the WPF converters (`TransformedBitmap`, `CroppedBitmap`, `FormatConvertedBitmap`) on worker threads. `WriteableBitmap`, `RenderTargetBitmap` and visuals register a media context that keeps the dispatcher of the thread and its handles until the application exits. Code that needs them runs on its own thread and shuts down the dispatcher of that thread, like `AberrationInspectorVM` in `NINA`.
+- `BitmapCopy.Create` detaches a scaled, cropped or converted bitmap from its source. `CachedBitmap` and `BitmapFrame` keep the full frame alive.
 - `DisplayBitmap.Get` returns a copy in a format that WPF composes directly. Without it WPF converts the whole frame on the UI thread when it first draws it. The copy is shared by all users of a frame and lives as long as the frame. Only frozen images get one.
+- `FrameReduction` creates thumbnails of 16 bit frames directly from their rows. Use it only when `DisplayBitmap.IsCopyExpected` is false, otherwise it is cheaper to share the display copy.
 
 ## File Formats And Native Dependencies
 
