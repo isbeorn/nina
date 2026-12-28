@@ -76,6 +76,8 @@ The MSI records the selected publish path and preprocessor values in an incremen
 
 For a local unsigned package, publish with `-Configuration Release`, copy the MkDocs site into `<publish>/docs` and build `NINA.Setup/NINA.Setup.wixproj` with `-p:Configuration=Release -p:Platform=x64 -p:NinaPublishDir=<absolute-publish-directory>`. For local signed publishes, use `-Configuration SignedRelease -Sign` with a code-signing certificate available in the local store and `signtool.exe` on `PATH` (pass `-CertThumbprint` and `-p:SignCertificateSha1` to select a specific certificate). Signing before publishing alone is insufficient because ReadyToRun rewrites the DLLs.
 
+`ReadyToRun.pubxml` compiles only the assemblies built from this repository. Third-party assemblies are published exactly as their vendors ship them, because ReadyToRun rewrites an assembly and strips its Authenticode signature. The filter hooks into SDK-internal targets, so `publish-application.ps1` fails if `Newtonsoft.Json.dll` loses its vendor signature. `sign-files.ps1` signs the same set of assemblies plus `NINA.exe` and the `NINA.Core.resources.dll` translations in the culture folders. Keep both name lists in sync when a new project does not use the `NINA` prefix. `ReadyToRunComposite` still compiles every assembly.
+
 ## Dependency Position
 
 This project sits at the packaging edge of the solution:

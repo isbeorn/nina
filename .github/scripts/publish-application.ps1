@@ -35,6 +35,15 @@ $timer = [Diagnostics.Stopwatch]::StartNew()
 & dotnet @arguments
 if ($LASTEXITCODE -ne 0) { throw "Application publishing failed with exit code $LASTEXITCODE." }
 
+if ($Mode -eq 'ReadyToRun') {
+    # ReadyToRun.pubxml relies on SDK-internal targets to leave third-party assemblies untouched.
+    # Newtonsoft.Json ships signed, so a missing signature means that the filter no longer applies.
+    $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $outputPath 'Newtonsoft.Json.dll')
+    if ($signature.Status -eq 'NotSigned') {
+        throw 'ReadyToRun stripped the vendor signature from Newtonsoft.Json.dll. Check LimitReadyToRunToOwnAssemblies in ReadyToRun.pubxml.'
+    }
+}
+
 # These private SDK assets are copied by the existing post-build event, not by publish items.
 foreach ($vendor in @('Canon', 'Nikon')) {
     $source = Join-Path $repositoryRoot "NINA/External/x64/$vendor"
