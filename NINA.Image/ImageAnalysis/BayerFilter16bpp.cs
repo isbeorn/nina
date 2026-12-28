@@ -17,8 +17,9 @@ using Accord.Imaging.Filters;
 using NINA.Core.Utility;
 using NINA.Image.ImageData;
 using System;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Threading.Tasks;
 
 namespace NINA.Image.ImageAnalysis {
@@ -37,7 +38,8 @@ namespace NINA.Image.ImageAnalysis {
         public LRGBArrays LRGBArrays { get; private set; }
 
         protected override unsafe void ProcessFilter(UnmanagedImage sourceData, UnmanagedImage destinationData) {
-            InitLRGBArrays(sourceData.Width * sourceData.Height);
+            int width = sourceData.Width;
+            int height = sourceData.Height;
 
             ushort* srcPtr = (ushort*)sourceData.ImageData.ToPointer();
             ushort* dstPtr = (ushort*)destinationData.ImageData.ToPointer();
@@ -46,42 +48,80 @@ namespace NINA.Image.ImageAnalysis {
             int srcStride = sourceData.Stride / 2;
             int dstStride = destinationData.Stride / 2;
 
-            using (MyStopWatch.Measure("Demosaicing")) {
-                if (PerformDemosaicing) {
-                    Demosaic(srcPtr, dstPtr, sourceData.Width, sourceData.Height, srcStride, dstStride);
-                } else {
-                    CopyPatternToRgb(srcPtr, dstPtr, sourceData.Width, sourceData.Height, srcStride, dstStride);
+            // The arrays start uninitialized, so they are published only after every element is written.
+            LRGBArrays = null;
+            LRGBArrays arrays = CreateLRGBArrays(width * height);
+
+            fixed (ushort* redPtr = arrays?.Red)
+            fixed (ushort* greenPtr = arrays?.Green)
+            fixed (ushort* bluePtr = arrays?.Blue)
+            fixed (ushort* lumPtr = arrays?.Lum) {
+                var planes = new PlanePointers(redPtr, greenPtr, bluePtr, lumPtr);
+
+                using (MyStopWatch.Measure("Demosaicing")) {
+                    if (PerformDemosaicing) {
+                        Demosaic(srcPtr, dstPtr, width, height, srcStride, dstStride, planes);
+                    } else {
+                        CopyPatternToRgb(srcPtr, dstPtr, width, height, srcStride, dstStride, planes);
+                    }
                 }
             }
 
-            using (MyStopWatch.Measure("ExtractLrgba")) {
-                if (SaveColorChannels || SaveLumChannel) {
-                    ExtractLrgba(dstPtr, sourceData.Width, sourceData.Height, dstStride);
-                }
-            }
+            LRGBArrays = arrays;
         }
 
-        private void InitLRGBArrays(int pixelCount) {
-            if (SaveColorChannels && SaveLumChannel) {
-                LRGBArrays = new LRGBArrays(
-                    new ushort[pixelCount],
-                    new ushort[pixelCount],
-                    new ushort[pixelCount],
-                    new ushort[pixelCount]);
-            } else if (SaveLumChannel) {
-                LRGBArrays = new LRGBArrays(
-                    new ushort[pixelCount],
-                    Array.Empty<ushort>(),
-                    Array.Empty<ushort>(),
-                    Array.Empty<ushort>());
-            } else if (SaveColorChannels) {
-                LRGBArrays = new LRGBArrays(
-                    Array.Empty<ushort>(),
-                    new ushort[pixelCount],
-                    new ushort[pixelCount],
-                    new ushort[pixelCount]);
-            } else {
-                LRGBArrays = null;
+        private LRGBArrays CreateLRGBArrays(int pixelCount) {
+            if (!SaveColorChannels && !SaveLumChannel) {
+                return null;
+            }
+
+            ushort[] Allocate(bool save) => save ? GC.AllocateUninitializedArray<ushort>(pixelCount) : Array.Empty<ushort>();
+
+            return new LRGBArrays(
+                Allocate(SaveLumChannel),
+                Allocate(SaveColorChannels),
+                Allocate(SaveColorChannels),
+                Allocate(SaveColorChannels));
+        }
+
+        // The pinned LRGBArrays. A plane that is not saved has a null pointer.
+        private readonly unsafe struct PlanePointers {
+            public readonly ushort* Red;
+            public readonly ushort* Green;
+            public readonly ushort* Blue;
+            public readonly ushort* Lum;
+
+            public PlanePointers(ushort* red, ushort* green, ushort* blue, ushort* lum) {
+                Red = red;
+                Green = green;
+                Blue = blue;
+                Lum = lum;
+            }
+
+            // Copies count interleaved pixels to the planes, starting at the given pixel index.
+            // The mapping preserves the legacy Red=B, Green=G, Blue=R layout.
+            public void Save(ushort* rgb, int index, int count) {
+                if (Red != null) {
+                    ushort* red = Red + index;
+                    ushort* green = Green + index;
+                    ushort* blue = Blue + index;
+                    ushort* src = rgb;
+
+                    for (int x = 0; x < count; x++, src += 3) {
+                        red[x] = src[RGB.B];
+                        green[x] = src[RGB.G];
+                        blue[x] = src[RGB.R];
+                    }
+                }
+
+                if (Lum != null) {
+                    ushort* lum = Lum + index;
+                    ushort* src = rgb;
+
+                    for (int x = 0; x < count; x++, src += 3) {
+                        lum[x] = (ushort)((uint)(src[RGB.R] + src[RGB.G] + src[RGB.B]) / 3);
+                    }
+                }
             }
         }
 
@@ -91,7 +131,8 @@ namespace NINA.Image.ImageAnalysis {
             int width,
             int height,
             int srcStride,
-            int dstStride) {
+            int dstStride,
+            PlanePointers planes) {
             // Use stride values expressed in ushorts so row stepping is correct with padding.
             // This is required for odd widths where the destination row has extra alignment bytes.
             ushort* src = srcPtr;
@@ -107,6 +148,9 @@ namespace NINA.Image.ImageAnalysis {
                     dst[RGB.R] = dst[RGB.G] = dst[RGB.B] = 0;
                     dst[BayerPattern[y & 1, x & 1]] = *src;
                 }
+
+                planes.Save(dst - width * 3, y * width, width);
+
                 src += srcOffset;
                 dst += dstOffset;
             }
@@ -118,22 +162,175 @@ namespace NINA.Image.ImageAnalysis {
             int width,
             int height,
             int srcStride,
-            int dstStride) {
-            int innerStartY = 1;
-            int innerEndY = height - 1;
+            int dstStride,
+            PlanePointers planes) {
+            int[] flatPattern = GetFlatPattern(out bool useVectors);
 
+            Parallel.For(0, height, CreateParallelOptions(), y => {
+                ProcessRow(y, width, height, srcPtr, dstPtr, srcStride, dstStride, flatPattern, useVectors, planes);
+            });
+        }
+
+        // More threads hardly make it faster, but they cost CPU time and take cores from the rest of the application
+        private static ParallelOptions CreateParallelOptions() {
+            return new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount - 1, 1, 5) };
+        }
+
+        private int[] GetFlatPattern(out bool useVectors) {
             int p00 = BayerPattern[0, 0];
             int p01 = BayerPattern[0, 1];
             int p10 = BayerPattern[1, 0];
             int p11 = BayerPattern[1, 1];
-            int[] flatPattern = { p00, p01, p10, p11 };
 
-            // Process the interior rows in parallel; the hot path assumes valid neighbors
-            // so we peel borders out to a separate pass to avoid per-pixel edge checks.
-            var po = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) };
-            Parallel.For(innerStartY, innerEndY, po, y => ProcessInnerRow(y, width, srcPtr, dstPtr, srcStride, dstStride, flatPattern));
+            // RGGB, BGGR, GRBG and GBRG: green on one diagonal, red and blue on the other.
+            bool isBayerLayout = (p00 == RGB.G && p11 == RGB.G && IsRedAndBlue(p01, p10))
+                || (p01 == RGB.G && p10 == RGB.G && IsRedAndBlue(p00, p11));
 
-            ProcessBorders(width, height, srcPtr, dstPtr, srcStride, dstStride);
+            // The interleaving needs the SSSE3 byte shuffle. Its emulation is slower than the generic path.
+            useVectors = isBayerLayout && Ssse3.IsSupported;
+
+            return [p00, p01, p10, p11];
+        }
+
+        private unsafe void ProcessRow(
+            int y,
+            int width,
+            int height,
+            ushort* srcBase,
+            ushort* dstBase,
+            int srcStride,
+            int dstStride,
+            int[] pat,
+            bool useVectors,
+            PlanePointers planes) {
+            // Edge pixels do not have a full 3x3 neighborhood. The hot path assumes valid neighbors to avoid per-pixel edge checks.
+            if (y == 0 || y == height - 1 || width < 3) {
+                for (int x = 0; x < width; x++) {
+                    ProcessPixel(x, y, width, height, srcBase, dstBase, srcStride, dstStride, pat, planes);
+                }
+
+                return;
+            }
+
+            ProcessPixel(0, y, width, height, srcBase, dstBase, srcStride, dstStride, pat, planes);
+
+            if (useVectors) {
+                ProcessInnerBayerRow(y, width, height, srcBase, dstBase, srcStride, dstStride, pat, planes);
+            } else {
+                ProcessInnerRow(y, width, srcBase, dstBase, srcStride, dstStride, pat);
+
+                // Save the planes while the row is still in the cache.
+                planes.Save(dstBase + y * dstStride + 3, y * width + 1, width - 2);
+            }
+
+            ProcessPixel(width - 1, y, width, height, srcBase, dstBase, srcStride, dstStride, pat, planes);
+        }
+
+        private static bool IsRedAndBlue(int first, int second) {
+            return (first == RGB.R && second == RGB.B) || (first == RGB.B && second == RGB.R);
+        }
+
+        // In the real Bayer layouts the number of samples per color in the 3x3 window is fixed, so each average is a
+        // shift or a division by five. Every row holds green and one more color, called sampled here. The other color
+        // only occurs in the rows above and below.
+        // Handles eight pixels per step. Each 32 bit lane covers two neighbors: the sampled site in its low half and
+        // the green site to the right of it in its high half.
+        // Skips tiered compilation: ReadyToRun cannot precompile this method, with or without the attribute, so it
+        // would start in Tier0. That vector code is slower than the generic path, and a busy PC with few cores can
+        // stay in it for several frames.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static unsafe void ProcessInnerBayerRow(
+            int y,
+            int width,
+            int height,
+            ushort* srcBase,
+            ushort* dstBase,
+            int srcStride,
+            int dstStride,
+            int[] pat,
+            PlanePointers planes) {
+            ushort* top = srcBase + (y - 1) * srcStride;
+            ushort* mid = srcBase + y * srcStride;
+            ushort* bot = srcBase + (y + 1) * srcStride;
+            ushort* dst = dstBase + y * dstStride;
+            int rowIndex = y * width;
+
+            int patRow = (y & 1) << 1;
+            int x = pat[patRow] == RGB.G ? 1 : 2;   // the first inner sampled site
+            bool sampledIsBlue = pat[patRow + (x & 1)] == RGB.B;
+
+            if (x == 2) {
+                ProcessPixel(1, y, width, height, srcBase, dstBase, srcStride, dstStride, pat, planes);
+            }
+
+            for (; x + 8 < width; x += 8) {
+                // Column sums of the rows above and below, left to right: x-1, sampled site, green site, x+2.
+                Vector128<uint> columnLeft = Low(top + x - 1) + Low(bot + x - 1);
+                Vector128<uint> columnSampled = Low(top + x) + Low(bot + x);
+                Vector128<uint> columnGreen = High(top + x) + High(bot + x);
+                Vector128<uint> columnRight = High(top + x + 1) + High(bot + x + 1);
+
+                Vector128<uint> midLeft = Low(mid + x - 1);
+                Vector128<uint> midSampled = Low(mid + x);
+                Vector128<uint> midGreen = High(mid + x);
+                Vector128<uint> midRight = High(mid + x + 1);
+
+                Vector128<uint> greenAtSampled = (columnSampled + midLeft + midGreen) >>> 2;
+                Vector128<uint> otherAtSampled = (columnLeft + columnGreen) >>> 2;
+                Vector128<uint> sampledAtGreen = (midSampled + midRight) >>> 1;
+                Vector128<uint> greenAtGreen = Divide(midGreen + columnSampled + columnRight, 1f / 5);
+                Vector128<uint> otherAtGreen = columnGreen >>> 1;
+
+                Vector128<ushort> sampled = Combine(midSampled, sampledAtGreen);
+                Vector128<ushort> green = Combine(greenAtSampled, greenAtGreen);
+                Vector128<ushort> other = Combine(otherAtSampled, otherAtGreen);
+                Vector128<ushort> blue = sampledIsBlue ? sampled : other;
+                Vector128<ushort> red = sampledIsBlue ? other : sampled;
+
+                StoreInterleaved(blue, green, red, dst + x * 3);
+
+                if (planes.Red != null) {
+                    blue.Store(planes.Red + rowIndex + x);
+                    green.Store(planes.Green + rowIndex + x);
+                    red.Store(planes.Blue + rowIndex + x);
+                }
+
+                if (planes.Lum != null) {
+                    Combine(
+                        Divide(midSampled + greenAtSampled + otherAtSampled, 1f / 3),
+                        Divide(sampledAtGreen + greenAtGreen + otherAtGreen, 1f / 3)).Store(planes.Lum + rowIndex + x);
+                }
+            }
+
+            for (; x < width - 1; x++) {
+                ProcessPixel(x, y, width, height, srcBase, dstBase, srcStride, dstStride, pat, planes);
+            }
+
+            static Vector128<uint> Low(ushort* src) => Vector128.Load(src).AsUInt32() & Vector128.Create(0xFFFFu);
+
+            static Vector128<uint> High(ushort* src) => Vector128.Load(src).AsUInt32() >>> 16;
+
+            static Vector128<ushort> Combine(Vector128<uint> low, Vector128<uint> high) => (low | (high << 16)).AsUInt16();
+
+            // Exact for sums of up to five samples: the rounding error is far smaller than the distance to the next integer.
+            static Vector128<uint> Divide(Vector128<uint> sum, float reciprocal) {
+                return Vector128.ConvertToInt32Native(Vector128.ConvertToSingle(sum.AsInt32()) * reciprocal).AsUInt32();
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static unsafe void StoreInterleaved(Vector128<ushort> first, Vector128<ushort> second, Vector128<ushort> third, ushort* dst) {
+            const ushort None = ushort.MaxValue;   // Shuffle returns 0 for an index outside the vector
+
+            (Vector128.Shuffle(first, Vector128.Create((ushort)0, None, None, 1, None, None, 2, None))
+                | Vector128.Shuffle(second, Vector128.Create(None, 0, None, None, 1, None, None, 2))
+                | Vector128.Shuffle(third, Vector128.Create(None, None, 0, None, None, 1, None, None))).Store(dst);
+            (Vector128.Shuffle(first, Vector128.Create(None, 3, None, None, 4, None, None, 5))
+                | Vector128.Shuffle(second, Vector128.Create(None, None, 3, None, None, 4, None, None))
+                | Vector128.Shuffle(third, Vector128.Create((ushort)2, None, None, 3, None, None, 4, None))).Store(dst + 8);
+            (Vector128.Shuffle(first, Vector128.Create(None, None, 6, None, None, 7, None, None))
+                | Vector128.Shuffle(second, Vector128.Create((ushort)5, None, None, 6, None, None, 7, None))
+                | Vector128.Shuffle(third, Vector128.Create(None, 5, None, None, 6, None, None, 7))).Store(dst + 16);
         }
 
         private struct ColumnAccum {
@@ -279,130 +476,48 @@ namespace NINA.Image.ImageAnalysis {
             dst[RGB.B] = (ushort)(sums[RGB.B] / counts[RGB.B]);
         }
 
-        private unsafe void ProcessBorders(
+        // Averages each color over the part of the 3x3 window that lies inside the frame.
+        private static unsafe void ProcessPixel(
+            int x,
+            int y,
             int width,
             int height,
             ushort* srcBase,
             ushort* dstBase,
             int srcStride,
-            int dstStride) {
+            int dstStride,
+            int[] pat,
+            PlanePointers planes) {
+            ushort* src = srcBase + y * srcStride + x;
+            // Use destination stride so borders are written to the correct padded row.
+            ushort* dst = dstBase + (y * dstStride) + (x * 3);
 
-            // Handles edge pixels that do not have a full 3x3 neighborhood; kept out of the main loop.
-            void ProcessPixel(int x, int y) {
-                ushort* src = srcBase + y * srcStride + x;
-                // Use destination stride so borders are written to the correct padded row.
-                ushort* dst = dstBase + (y * dstStride) + (x * 3);
+            // Stack-allocate the small accumulators to avoid per-pixel GC pressure.
+            // Explicitly clear them so each pixel starts from a known state.
+            int* vals = stackalloc int[3];
+            int* cnts = stackalloc int[3];
+            vals[0] = vals[1] = vals[2] = 0;
+            cnts[0] = cnts[1] = cnts[2] = 0;
 
-                // Stack-allocate the small accumulators to avoid per-pixel GC pressure.
-                // Explicitly clear them so each pixel starts from a known state.
-                int* vals = stackalloc int[3];
-                int* cnts = stackalloc int[3];
-                vals[0] = vals[1] = vals[2] = 0;
-                cnts[0] = cnts[1] = cnts[2] = 0;
+            for (int dy = -1; dy <= 1; dy++) {
+                int ny = y + dy;
+                if (ny < 0 || ny >= height) continue;
 
-                for (int dy = -1; dy <= 1; dy++) {
-                    int ny = y + dy;
-                    if (ny < 0 || ny >= height) continue;
+                for (int dx = -1; dx <= 1; dx++) {
+                    int nx = x + dx;
+                    if (nx < 0 || nx >= width) continue;
 
-                    for (int dx = -1; dx <= 1; dx++) {
-                        int nx = x + dx;
-                        if (nx < 0 || nx >= width) continue;
-
-                        int bIdx = BayerPattern[ny & 1, nx & 1];
-                        vals[bIdx] += src[dy * srcStride + dx];
-                        cnts[bIdx]++;
-                    }
+                    int bIdx = pat[((ny & 1) << 1) + (nx & 1)];
+                    vals[bIdx] += src[dy * srcStride + dx];
+                    cnts[bIdx]++;
                 }
-
-                dst[RGB.R] = (ushort)(vals[RGB.R] / cnts[RGB.R]);
-                dst[RGB.G] = (ushort)(vals[RGB.G] / cnts[RGB.G]);
-                dst[RGB.B] = (ushort)(vals[RGB.B] / cnts[RGB.B]);
             }
 
-            // top/bottom
-            for (int x = 0; x < width; x++) {
-                ProcessPixel(x, 0);
-                ProcessPixel(x, height - 1);
-            }
+            dst[RGB.R] = (ushort)(vals[RGB.R] / cnts[RGB.R]);
+            dst[RGB.G] = (ushort)(vals[RGB.G] / cnts[RGB.G]);
+            dst[RGB.B] = (ushort)(vals[RGB.B] / cnts[RGB.B]);
 
-            // left/right (excluding corners)
-            for (int y = 1; y < height - 1; y++) {
-                ProcessPixel(0, y);
-                ProcessPixel(width - 1, y);
-            }
-        }
-
-        private unsafe void ExtractLrgba(ushort* rgbSrcPtr, int width, int height, int rgbSrcStride) {
-            Debug.Assert(LRGBArrays != null);
-
-            // Pin all arrays once so the GC cannot relocate them during parallel access.
-            // The fixed block avoids per-row pinning and keeps pointer arithmetic safe.
-            fixed (ushort* redPtr = LRGBArrays.Red)
-            fixed (ushort* greenPtr = LRGBArrays.Green)
-            fixed (ushort* bluePtr = LRGBArrays.Blue)
-            fixed (ushort* lumPtr = LRGBArrays.Lum) {
-                // Convert pinned pointers to IntPtr so the lambda can use them legally.
-                // The conversion is done once, outside the parallel loop.
-                IntPtr redBase = (IntPtr)redPtr;
-                IntPtr greenBase = (IntPtr)greenPtr;
-                IntPtr blueBase = (IntPtr)bluePtr;
-                IntPtr lumBase = (IntPtr)lumPtr;
-
-                // Snapshot the flags once so row-level branches are stable during parallel execution.
-                // This keeps the control flow predictable while avoiding per-pixel conditionals.
-                bool saveColor = SaveColorChannels;
-                bool saveLum = SaveLumChannel;
-
-                Parallel.For(0, height, y => {
-                    // Start from the beginning of the source RGB row using the padded stride.
-                    // This keeps odd-width rows aligned with GDI+ padding rules.
-                    ushort* rowStart = rgbSrcPtr + (y * rgbSrcStride);
-
-                    // Compute the packed output offset once so array writes are contiguous.
-                    // Each LRGBArrays plane is stored without padding between rows.
-                    int offset = y * width;
-
-                    if (saveColor) {
-                        // Build row pointers for the color planes using the packed row offset.
-                        // Using row pointers keeps the inner loop simple and bounds-check free.
-                        ushort* redRow = (ushort*)redBase + offset;
-                        ushort* greenRow = (ushort*)greenBase + offset;
-                        ushort* blueRow = (ushort*)blueBase + offset;
-
-                        // Walk the source RGB row and write the three color planes.
-                        // The mapping preserves the legacy Red=B, Green=G, Blue=R layout.
-                        ushort* src = rowStart;
-                        for (int x = 0; x < width; x++) {
-                            ushort b = src[RGB.B];
-                            ushort g = src[RGB.G];
-                            ushort r = src[RGB.R];
-                            src += 3;
-
-                            redRow[x] = b;
-                            greenRow[x] = g;
-                            blueRow[x] = r;
-                        }
-                    }
-
-                    if (saveLum) {
-                        // Build the luminance row pointer using the packed row offset.
-                        // This keeps the luminance buffer tightly packed and contiguous.
-                        ushort* lumRow = (ushort*)lumBase + offset;
-
-                        // Walk the source RGB row and compute luminance only.
-                        // The floating divide keeps luminance bit-exact with existing behavior.
-                        ushort* src = rowStart;
-                        for (int x = 0; x < width; x++) {
-                            ushort b = src[RGB.B];
-                            ushort g = src[RGB.G];
-                            ushort r = src[RGB.R];
-                            src += 3;
-
-                            lumRow[x] = (ushort)((r + g + b) / 3.0);
-                        }
-                    }
-                });
-            }
+            planes.Save(dst, y * width + x, 1);
         }
     }
 }
