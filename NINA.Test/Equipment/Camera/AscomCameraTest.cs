@@ -155,6 +155,75 @@ namespace NINA.Test.Equipment.Camera {
             frame.MetaData.Image.ExposureMidPoint.Should().BeOnOrAfter(frame.MetaData.Image.ExposureStart).And.BeOnOrBefore(after);
         }
 
+        [Test]
+        public async Task DownloadExposure_WhenImageArrayReadFails_DoesNotReturnThePreviousFrame() {
+            var factory = new Mock<IExposureDataFactory>();
+            factory.Setup(x => x.CreateFlipped2DExposureData(It.IsAny<Array>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<ImageMetaData>()))
+                .Returns<Array, int, bool, ImageMetaData>((pixels, bitDepth, isBayered, metadata) =>
+                    new Flipped2DExposureData(pixels, bitDepth, isBayered, metadata, Mock.Of<IImageDataFactory>()));
+
+            var (camera, driver) = CreateCamera(1, 1, false, factory.Object);
+            driver.SetupGet(x => x.BinX).Returns(1);
+            driver.SetupGet(x => x.BinY).Returns(1);
+            driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });
+            driver.SetupGet(x => x.ImageReady).Returns(true);
+            driver.SetupGet(x => x.ImageArray).Returns(new int[,] { { 42, 43 }, { 44, 45 } });
+            await camera.Connect(CancellationToken.None);
+            var first = await camera.DownloadExposure(CancellationToken.None);
+            driver.SetupGet(x => x.ImageArray).Throws(new InvalidOperationException("Readout failed"));
+
+            var second = await camera.DownloadExposure(CancellationToken.None);
+
+            first.Should().NotBeNull();
+            second.Should().BeNull();
+            factory.Verify(
+                x => x.CreateFlipped2DExposureData(It.IsAny<Array>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<ImageMetaData>()),
+                Times.Once);
+        }
+
+        [Test]
+        public async Task WaitUntilExposureIsReady_QueriesFailAfterThePreviousFrame_KeepsWaiting() {
+            var (camera, driver) = CreateCamera(1, 1, false);
+            driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });
+            driver.SetupGet(x => x.BinX).Returns(1);
+            driver.SetupGet(x => x.BinY).Returns(1);
+            driver.SetupGet(x => x.ImageReady).Returns(true);
+            await camera.Connect(CancellationToken.None);
+            camera.StartExposure(new CaptureSequence { ExposureTime = 0 });
+            await camera.WaitUntilExposureIsReady(CancellationToken.None);
+            int queries = 0;
+            driver.SetupGet(x => x.ImageReady).Returns(() => {
+                queries++;
+                return queries <= 3 ? throw new InvalidOperationException("Busy") : queries >= 6;
+            });
+
+            camera.StartExposure(new CaptureSequence { ExposureTime = 0 });
+            await camera.WaitUntilExposureIsReady(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+            queries.Should().Be(6);
+        }
+
+        [Test]
+        public async Task DownloadExposure_QueriesFailAfterTheExposureWasReady_DoesNotWait() {
+            var factory = new Mock<IExposureDataFactory>();
+            factory.Setup(x => x.CreateFlipped2DExposureData(It.IsAny<Array>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<ImageMetaData>()))
+                .Returns(new Flipped2DExposureData(new int[1, 1], 16, false, new ImageMetaData(), Mock.Of<IImageDataFactory>()));
+            var (camera, driver) = CreateCamera(1, 1, false, factory.Object);
+            driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });
+            driver.SetupGet(x => x.BinX).Returns(1);
+            driver.SetupGet(x => x.BinY).Returns(1);
+            driver.SetupGet(x => x.ImageArray).Returns(new int[1, 1]);
+            driver.SetupGet(x => x.ImageReady).Returns(true);
+            await camera.Connect(CancellationToken.None);
+            camera.StartExposure(new CaptureSequence { ExposureTime = 0 });
+            await camera.WaitUntilExposureIsReady(CancellationToken.None);
+            driver.SetupGet(x => x.ImageReady).Throws(new InvalidOperationException("Busy"));
+
+            var frame = await camera.DownloadExposure(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+
+            frame.Should().NotBeNull();
+        }
+
         private static (AscomCamera Camera, Mock<ICameraV4> Driver) CreateCamera(
             short maxBinX, short maxBinY, bool canAsymmetricBin, IExposureDataFactory? exposureDataFactory = null) {
             var driver = new Mock<ICameraV4>();

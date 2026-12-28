@@ -60,6 +60,10 @@ Examples from the code:
 - `Equipment/MyPlanetarium/PlanetariumFactory.cs` and `Equipment/MyGPS/GnssFactory.cs`
   Select concrete external integrations from profile settings.
 
+## Camera Driver Contracts
+
+- A failed download returns null or throws. It must never return a previous frame, for example from a property cache or a callback field.
+
 ## ASCOM, Alpaca, And Native SDKs
 
 The code supports multiple backends in parallel:

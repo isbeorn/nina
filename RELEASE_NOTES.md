@@ -66,6 +66,7 @@ This allows you to safely return to a stable release if needed.
 - Captures now switch to the exposure's readout mode before applying gain and offset, so the first frame after a mode change is digitized and logged with the settings for that mode.
 - ASCOM cameras that report extremely large binning ranges no longer take minutes to connect while N.I.N.A. builds the selectable binning modes.
 - ASCOM camera downloads now use N.I.N.A.'s exposure timestamps when the driver reports a missing or invalid exposure start time.
+- A failed download from an ASCOM camera is now reported instead of returning the previous image. The same applies when the driver fails to answer whether the image is ready.
 - Canceling a native Nikon automatic shutter exposure no longer sends an unsupported Bulb termination command that could terminate N.I.N.A.
 
 ## Improvements

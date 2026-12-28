@@ -472,11 +472,13 @@ namespace NINA.Equipment.Equipment.MyCamera {
 
         public double HeatSinkTemperature => GetProperty(nameof(Camera.HeatSinkTemperature), double.NaN);
 
-        public object ImageArray => GetProperty<object>(nameof(Camera.ImageArray), null, cacheInterval: TimeSpan.Zero);
+        // A failed read must not fall back to the last value, as that is the previous frame
+        public object ImageArray => GetProperty<object>(nameof(Camera.ImageArray), null, cacheInterval: TimeSpan.Zero, useLastKnownValueOnError: false);
 
-        public object ImageArrayVariant => GetProperty<object>(nameof(Camera.ImageArrayVariant), null, cacheInterval: TimeSpan.Zero);
+        public object ImageArrayVariant => GetProperty<object>(nameof(Camera.ImageArrayVariant), null, cacheInterval: TimeSpan.Zero, useLastKnownValueOnError: false);
 
-        public bool ImageReady => GetProperty(nameof(Camera.ImageReady), false, cacheInterval: TimeSpan.Zero);
+        // The last value is the one of the previous exposure, so a failed read must not end the wait for the current one
+        public bool ImageReady => GetProperty(nameof(Camera.ImageReady), false, cacheInterval: TimeSpan.Zero, useLastKnownValueOnError: false);
 
         public bool IsPulseGuiding => GetProperty(nameof(Camera.IsPulseGuiding), false);
 
@@ -648,6 +650,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
                     await CoreUtil.Wait(TimeSpan.FromMilliseconds(10), token);
                 }
 
+                exposureIsReady = true;
                 lastExposureEndTime = DateTime.UtcNow;
 
                 if (HasLastExposureStartTime && HasLastExposureDuration
@@ -664,7 +667,8 @@ namespace NINA.Equipment.Equipment.MyCamera {
             using (MyStopWatch.Measure("ASCOM Download")) {
                 return await Task.Run(async () => {
                     try {
-                        while (!ImageReady) {
+                        // Once the exposure was reported as ready a failing driver must not keep the download waiting
+                        while (!exposureIsReady && !ImageReady) {
                             await CoreUtil.Wait(TimeSpan.FromMilliseconds(100), token);
                         }
 
@@ -676,8 +680,14 @@ namespace NINA.Equipment.Equipment.MyCamera {
                             metaData.Image.ExposureTime = LastExposureDuration ?? double.NaN;
                         }
 
+                        var imageArray = (Array)ImageArray;
+                        if (imageArray == null) {
+                            Logger.Error("The camera driver did not return an image");
+                            return null;
+                        }
+
                         return exposureDataFactory.CreateFlipped2DExposureData(
-                            flipped2DArray: (Array)ImageArray,
+                            flipped2DArray: imageArray,
                             bitDepth: BitDepth,
                             isBayered: SensorType != SensorType.Monochrome,
                             metaData: metaData);
@@ -718,6 +728,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
             var isLightFrame = !(sequence.ImageType == CaptureSequence.ImageTypes.DARK ||
                               sequence.ImageType == CaptureSequence.ImageTypes.BIAS);
 
+            exposureIsReady = false;
             lastExposureStartTime = DateTime.UtcNow;
             device.StartExposure(sequence.ExposureTime, isLightFrame);
         }
@@ -759,6 +770,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         private bool canSetOffset = false;
         private DateTime lastExposureEndTime;
         private DateTime lastExposureStartTime;
+        private bool exposureIsReady;
 
         public bool CanSetOffset {
             get => canSetOffset;
