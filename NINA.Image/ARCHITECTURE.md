@@ -99,6 +99,11 @@ Project references:
 
 `NINA.Image` is used by the equipment layer, plate solving, WPF/UI layers, the main app, and tests. That makes it a shared computational library rather than a feature module.
 
+## Star Detection Contracts
+
+- `CannyKernel`, `ResizeKernel`, `MedianKernel` and `StructureKernel` replace Accord filters inside the detection and return the same bytes. Plugins call the Accord filters directly, so their output is part of the contract as well. `StarDetectionKernelTest` and `AccordFilterEquivalenceTest` compare with reference implementations.
+- `AggressiveOptimization` is for vector loops whose first frames were measured to be slow. Such methods have no precompiled code and are recompiled only after many calls. The attribute also turns off profile guided optimization and precompilation, so do not add it without a measurement.
+
 ## Contribution Notes
 
 - Keep new image algorithms and format parsers here instead of duplicating them in equipment or UI code.

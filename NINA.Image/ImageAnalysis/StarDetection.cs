@@ -12,8 +12,6 @@
 
 #endregion "copyright"
 
-using Accord.Imaging;
-using Accord.Imaging.Filters;
 using Accord.Math.Geometry;
 using NINA.Core.Enum;
 using NINA.Core.Model;
@@ -697,17 +695,22 @@ namespace NINA.Image.ImageAnalysis {
                     progress?.Report(new ApplicationStatus() { Status = "Preparing image for star detection" });
 
                     var state = GetInitialState(image, p);
-                    bitmapToAnalyze = GrayConversion.ToGray8(state._originalBitmapSource);
+                    if (p.NoiseReduction == NoiseReductionEnum.None && state._originalBitmapSource.PixelWidth > _maxWidth && ResizeKernel.IsSupported(state._originalBitmapSource)) {
+                        /* Nothing else needs the full size image */
+                        bitmapToAnalyze = ResizeKernel.ReduceToGray8(state._originalBitmapSource, state._resizefactor);
+                    } else {
+                        bitmapToAnalyze = GrayConversion.ToGray8(state._originalBitmapSource);
 
-                    token.ThrowIfCancellationRequested();
+                        token.ThrowIfCancellationRequested();
 
-                    /* Perform initial noise reduction on full size image if necessary */
-                    if (p.NoiseReduction != NoiseReductionEnum.None && bitmapToAnalyze.Width > _maxWidth) {
-                        ReduceNoise(bitmapToAnalyze, p);
+                        /* Perform initial noise reduction on full size image if necessary */
+                        if (p.NoiseReduction != NoiseReductionEnum.None && bitmapToAnalyze.Width > _maxWidth) {
+                            ReduceNoise(bitmapToAnalyze, p);
+                        }
+
+                        /* Resize to speed up manipulation */
+                        bitmapToAnalyze = DetectionUtility.ResizeForDetection(bitmapToAnalyze, _maxWidth, state._resizefactor);
                     }
-
-                    /* Resize to speed up manipulation */
-                    bitmapToAnalyze = DetectionUtility.ResizeForDetection(bitmapToAnalyze, _maxWidth, state._resizefactor);
 
                     /* prepare image for structure detection */
                     PrepareForStructureDetection(bitmapToAnalyze, p, token);
@@ -715,11 +718,13 @@ namespace NINA.Image.ImageAnalysis {
                     progress?.Report(new ApplicationStatus() { Status = "Detecting structures" });
 
                     /* get structure info */
-                    var blobCounter = DetectStructures(bitmapToAnalyze, token);
+                    using var structures = DetectStructures(bitmapToAnalyze);
+
+                    token.ThrowIfCancellationRequested();
 
                     progress?.Report(new ApplicationStatus() { Status = "Analyzing stars" });
 
-                    result.StarList = IdentifyStars(p, state, blobCounter, bitmapToAnalyze, result, token, out var detectedStars);
+                    result.StarList = IdentifyStars(p, state, structures, bitmapToAnalyze, result, token, out var detectedStars);
 
                     token.ThrowIfCancellationRequested();
 
@@ -756,43 +761,45 @@ namespace NINA.Image.ImageAnalysis {
             return result;
         }
 
-        private static bool InROI(Bitmap bitmapToAnalyze, StarDetectionParams p, Blob blob) {
+        private static bool InROI(Bitmap bitmapToAnalyze, StarDetectionParams p, Rectangle structure) {
             return DetectionUtility.InROI(
                 new Size(width: bitmapToAnalyze.Width, height: bitmapToAnalyze.Height),
-                blob: blob.Rectangle,
+                blob: structure,
                 outerCropRatio: p.OuterCropRatio,
                 innerCropRatio: p.InnerCropRatio);
         }
 
-        private static List<DetectedStar> IdentifyStars(StarDetectionParams p, State state, BlobCounter blobCounter, Bitmap bitmapToAnalyze, StarDetectionResult result, CancellationToken token, out int detectedStars) {
+        private static List<DetectedStar> IdentifyStars(StarDetectionParams p, State state, StructureMap structures, Bitmap bitmapToAnalyze, StarDetectionResult result, CancellationToken token, out int detectedStars) {
             using (MyStopWatch.Measure()) {
                 detectedStars = 0;
-                Blob[] blobs = blobCounter.GetObjectsInformation();
                 SimpleShapeChecker checker = new SimpleShapeChecker();
                 List<Star> starList = new List<Star>();
                 double sumRadius = 0;
                 double sumSquares = 0;
                 int minimumNumberOfPixels = (int)Math.Ceiling(Math.Max(state._originalBitmapSource.PixelWidth, state._originalBitmapSource.PixelHeight) / 1000d);
                 using var valueCounts = new ScratchBuffer<int>(ushort.MaxValue + 1);
-                foreach (Blob blob in blobs) {
+                var points = new List<Accord.IntPoint>();
+                int structure = -1;
+                while (structures.MoveNext(ref structure)) {
                     token.ThrowIfCancellationRequested();
 
-                    if (blob.Rectangle.Width > state._maxStarSize
-                        || blob.Rectangle.Height > state._maxStarSize
-                        || blob.Rectangle.Width < state._minStarSize
-                        || blob.Rectangle.Height < state._minStarSize) {
+                    var structureRect = structures.GetRectangle(structure);
+                    if (structureRect.Width > state._maxStarSize
+                        || structureRect.Height > state._maxStarSize
+                        || structureRect.Width < state._minStarSize
+                        || structureRect.Height < state._minStarSize) {
                         continue;
                     }
 
-                    // If camera cannot subSample, but crop ratio is set, use blobs that are either within or without the ROI
-                    if (p.UseROI && !InROI(bitmapToAnalyze, p, blob)) {
+                    // If camera cannot subSample, but crop ratio is set, use structures that are either within or without the ROI
+                    if (p.UseROI && !InROI(bitmapToAnalyze, p, structureRect)) {
                         continue;
                     }
 
-                    var points = blobCounter.GetBlobsEdgePoints(blob);
-                    var rect = new Rectangle((int)Math.Floor(blob.Rectangle.X * state._inverseResizefactor), (int)Math.Floor(blob.Rectangle.Y * state._inverseResizefactor), (int)Math.Ceiling(blob.Rectangle.Width * state._inverseResizefactor), (int)Math.Ceiling(blob.Rectangle.Height * state._inverseResizefactor));
+                    structures.GetEdgePoints(structure, structureRect, points);
+                    var rect = new Rectangle((int)Math.Floor(structureRect.X * state._inverseResizefactor), (int)Math.Floor(structureRect.Y * state._inverseResizefactor), (int)Math.Ceiling(structureRect.Width * state._inverseResizefactor), (int)Math.Ceiling(structureRect.Height * state._inverseResizefactor));
 
-                    //Build a rectangle that encompasses the blob
+                    //Build a rectangle that encompasses the structure
                     int largeRectXPos = Math.Max(rect.X - rect.Width, 0);
                     int largeRectYPos = Math.Max(rect.Y - rect.Height, 0);
                     int largeRectWidth = rect.Width * 3;
@@ -1234,15 +1241,9 @@ namespace NINA.Image.ImageAnalysis {
             }
         }
 
-        private static BlobCounter DetectStructures(Bitmap bmp, CancellationToken token) {
+        private static StructureMap DetectStructures(Bitmap bmp) {
             using (MyStopWatch.Measure()) {
-                /* detect structures */
-                BlobCounter blobCounter = new BlobCounter();
-                blobCounter.ProcessImage(bmp);
-
-                token.ThrowIfCancellationRequested();
-
-                return blobCounter;
+                return StructureKernel.FindStructures(bmp);
             }
         }
 
@@ -1254,15 +1255,6 @@ namespace NINA.Image.ImageAnalysis {
                     CannyKernel.DetectEdgesInPlace(bmp, applyBlur, 10, 80);
                 }
 
-                token.ThrowIfCancellationRequested();
-                using (MyStopWatch.Measure("PrepareForStructureDetection - SISThreshold")) {
-                    new SISThreshold().ApplyInPlace(bmp);
-                }
-
-                token.ThrowIfCancellationRequested();
-                using (MyStopWatch.Measure("PrepareForStructureDetection - BinaryDilation3x3")) {
-                    new BinaryDilation3x3().ApplyInPlace(bmp);
-                }
                 token.ThrowIfCancellationRequested();
             }
         }

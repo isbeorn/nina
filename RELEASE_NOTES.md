@@ -115,6 +115,7 @@ This allows you to safely return to a stable release if needed.
 - The manual focuser step buttons now use configurable multipliers. Users can adjust the small step (default 0.5x) and large step (default 5.0x) multipliers in Options > Imaging > Autofocus.
 - Debayering, image statistics and auto stretch need much less time and usually less memory, also on older CPUs. <!-- numbers: debayering, statistics and stretch, before and after on a slow PC -->
 - Star detection and image statistics calculations have been optimized to process pixels in parallel using SIMD vectorization, resulting in a significant speedup on most CPUs.
+- Star detection needs much less time and usually less memory, also on older CPUs. <!-- numbers: star detection, before and after on a slow PC -->
 - DSLR RAW conversion now uses LibRaw instead of the legacy DCRaw and FreeImage converters.
 - DSLR images with the sensor temperature in the file name are saved much faster, because N.I.N.A. no longer starts exiftool for every image.
 - Native Nikon and Canon camera drivers can now be configured to use the file format selection, such as FITS or XISF, instead of always saving native camera RAW files.

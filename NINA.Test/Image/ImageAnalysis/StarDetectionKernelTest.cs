@@ -23,6 +23,13 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using PixelFormat = System.Drawing.Imaging.PixelFormat;
+using Point = System.Drawing.Point;
+using Size = System.Drawing.Size;
+using WpfPixelFormat = System.Windows.Media.PixelFormat;
 
 namespace NINA.Test.Image.ImageAnalysis {
 
@@ -52,6 +59,86 @@ namespace NINA.Test.Image.ImageAnalysis {
                 CannyKernel.DetectEdgesInPlace(actual, applyBlur: true, LowThreshold, HighThreshold);
 
                 AssertEqual(GetPixels(actual), GetPixels(expected), $"{name} {size}");
+            }
+        }
+
+        /// <summary>
+        /// Verifies threshold, dilation and structures against the filters that did this step by step, for edges and for any other image.
+        /// </summary>
+        [Test]
+        public void FindStructures_MatchesAccordFilters() {
+            Size[] sizes = Sizes.Where(size => Math.Min(size.Width, size.Height) >= 3).Concat([new(63, 9), new(64, 9), new(128, 30), new(129, 30), new(320, 100)]).ToArray();
+
+            foreach (var (name, size, pixels) in CreateImages(sizes)) {
+                foreach (bool isEdgeImage in new[] { false, true }) {
+                    using Bitmap image = CreateBitmap(pixels, size);
+                    if (isEdgeImage) {
+                        CannyKernel.DetectEdgesInPlace(image, applyBlur: false, LowThreshold, HighThreshold);
+                    }
+
+                    using StructureMap actual = StructureKernel.FindStructures(image);
+                    new SISThreshold().ApplyInPlace(image);
+                    new BinaryDilation3x3().ApplyInPlace(image);
+
+                    AssertSameStructures(actual, image, $"{name} {size} {(isEdgeImage ? "edges" : "image")}");
+                }
+            }
+        }
+
+        [Test]
+        public void FindStructures_ImageWithoutInnerPixels_ThrowsLikeTheAccordFilter([Values(2, 3)] int width) {
+            var size = new Size(width, 5 - width);
+            using Bitmap image = CreateBitmap(new byte[size.Width * size.Height], size);
+
+            Action accord = () => new BinaryDilation3x3().ApplyInPlace(image);
+            Action kernel = () => StructureKernel.FindStructures(image).Dispose();
+
+            accord.Should().Throw<InvalidImagePropertiesException>();
+            kernel.Should().Throw<InvalidImagePropertiesException>();
+        }
+
+        /// <summary>
+        /// Verifies structures of any shape. The ones above always come out of a dilation. Dense noise needs more memory than the map starts with.
+        /// </summary>
+        [Test]
+        public void StructureMap_MatchesBlobCounter() {
+            Size[] sizes = [new(2, 1), new(2, 9), new(3, 3), new(17, 1), new(16, 16), new(41, 33), new(63, 20), new(64, 20), new(65, 20), new(120, 90), new(128, 40), new(300, 200)];
+            var random = new Random(1);
+
+            foreach (Size size in sizes) {
+                var images = new List<(string Name, Func<int, int, bool> IsWhite)> {
+                    ("black", (_, _) => false),
+                    ("white", (_, _) => true),
+                    ("checkerboard", (x, y) => (x + y) % 2 == 0),
+                    ("separate pixels", (x, y) => x % 2 == 0 && y % 2 == 0),
+                    ("rows", (_, y) => y % 2 == 0),
+                    ("columns", (x, _) => x % 2 == 0),
+                    ("comb open at the top", (x, y) => x % 3 == 0 || y == size.Height - 1),
+                    ("comb open at the bottom", (x, y) => x % 3 == 0 || y == 0),
+                    ("falling lines", (x, y) => (x - y) % 7 == 0),
+                    ("rising lines", (x, y) => (x + y) % 7 == 0),
+                    ("zigzag", (x, y) => x % 16 == Math.Abs((y % 16) - 8)),
+                    ("nested frames", (x, y) => Math.Min(Math.Min(x, y), Math.Min(size.Width - 1 - x, size.Height - 1 - y)) % 2 == 0)
+                };
+                images.AddRange(new[] { 1, 5, 10, 25, 35, 40, 50, 65, 90 }.Select(density => ($"{density}% noise", (Func<int, int, bool>)((_, _) => random.Next(100) < density))));
+
+                foreach (var (name, isWhite) in images) {
+                    byte[] pixels = Create(size, (x, y) => isWhite(x, y) ? byte.MaxValue : 0);
+                    using Bitmap image = CreateBitmap(pixels, size);
+
+                    var actual = new StructureMap(size.Width, size.Height);
+                    for (int y = 0; y < size.Height; y++) {
+                        var mask = new ulong[StructureMap.GetWordsPerRow(size.Width)];
+                        for (int x = 0; x < size.Width; x++) {
+                            mask[x / 64] |= pixels[(y * size.Width) + x] == 0 ? 0 : 1UL << (x % 64);
+                        }
+
+                        actual.AddRow(mask);
+                    }
+
+                    AssertSameStructures(actual, image, $"{name} {size}");
+                    actual.Dispose();
+                }
             }
         }
 
@@ -197,6 +284,132 @@ namespace NINA.Test.Image.ImageAnalysis {
         }
 
         /// <summary>
+        /// Verifies the reduction of tiny images, where most pixels are next to a border.
+        /// </summary>
+        [Test]
+        public void ResizeKernel_MatchesReferenceForAllSmallSizes() {
+            var random = new Random(1);
+
+            for (int width = 1; width <= 40; width++) {
+                for (int height = 1; height <= 40; height++) {
+                    foreach (var (name, size, pixels) in CreateImages(new Size(width, height)).Where(_ => random.Next(20) == 0)) {
+                        double factor = Math.Max(random.NextDouble(), 1d / Math.Min(width, height));
+                        var newSize = new Size((int)Math.Floor(width * factor), (int)Math.Floor(height * factor));
+                        byte[] expected = new byte[newSize.Width * newSize.Height];
+                        AccordReferenceFilters.ResizeBicubic(pixels, width, height, width, expected, newSize.Width, newSize.Height, newSize.Width, channels: 1);
+
+                        AssertEqual(Reduce(pixels, size, factor), expected, $"{name} {size} to {newSize}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Verifies half the size, which has code of its own. An odd length still needs the general one.
+        /// </summary>
+        [Test]
+        public void ResizeKernel_MatchesReferenceForHalfTheSize() {
+            for (int width = 2; width <= 140; width++) {
+                foreach (int height in new[] { 2, 3, 4, 6, 14 }) {
+                    foreach (var (name, size, pixels) in new[] {
+                        ("noise", new Size(width, height), CreateNoise(new Size(width, height), 0, 256)),
+                        ("extremes", new Size(width, height), CreateNoise(new Size(width, height), 0, 2).Select(x => (byte)(x * byte.MaxValue)).ToArray())
+                    }) {
+                        var newSize = new Size(width / 2, height / 2);
+                        byte[] expected = new byte[newSize.Width * newSize.Height];
+                        AccordReferenceFilters.ResizeBicubic(pixels, width, height, width, expected, newSize.Width, newSize.Height, newSize.Width, channels: 1);
+
+                        AssertEqual(Reduce(pixels, size, 0.5), expected, $"{name} {size}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Verifies all column and row weights of common sensor sizes, once with a wide and once with a high image.
+        /// </summary>
+        [Test]
+        public void ResizeKernel_MatchesResizeBicubicForScalesInUse([Values(1553, 3126, 4656, 6224, 6248, 9576, 14208)] int length, [Values(0, 1 / 4d, 1 / 3d, 1 / 2d, 2 / 3d, 1)] double factor) {
+            const int narrow = 24;
+            factor = factor == 0 ? 1552d / length : factor;
+
+            foreach (Size size in new[] { new Size(length, narrow), new Size(narrow, length) }) {
+                foreach (var (name, pixels) in new[] {
+                    ("noise", CreateNoise(size, 0, 256)),
+                    ("low noise", CreateNoise(size, 50, 53)),
+                    ("extremes", CreateNoise(size, 0, 2).Select(x => (byte)(x * byte.MaxValue)).ToArray()),
+                    ("flat", Enumerable.Repeat((byte)97, length * narrow).ToArray()),
+                    ("white", Enumerable.Repeat(byte.MaxValue, length * narrow).ToArray())
+                }) {
+                    using Bitmap source = CreateBitmap(pixels, size);
+                    using Bitmap expected = new ResizeBicubic((int)Math.Floor(size.Width * factor), (int)Math.Floor(size.Height * factor)).Apply(source);
+
+                    AssertEqual(Reduce(pixels, size, factor), GetPixels(expected), $"{name} {size}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Verifies images made for the largest error. One pixel gets an integer sum on the wrong side of an integer, 95 to 96% of the tolerance
+        /// away from it. The error comes from the weights of the columns, once down and once up, and in the last image from those of the rows.
+        /// </summary>
+        [TestCase(5, 6, new byte[] {
+            254, 153, 255, 254, 0,
+            0, 120, 0, 0, 0,
+            0, 10, 0, 0, 0,
+            253, 10, 255, 255, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0
+        })]
+        [TestCase(5, 6, new byte[] {
+            0, 229, 0, 0, 0,
+            255, 45, 255, 255, 0,
+            255, 67, 255, 255, 0,
+            3, 10, 0, 1, 0,
+            0, 0, 0, 0, 0,
+            0, 0, 0, 0, 0
+        })]
+        [TestCase(6, 5, new byte[] {
+            241, 21, 0, 253, 0, 0,
+            106, 244, 253, 55, 0, 0,
+            255, 0, 0, 244, 0, 0,
+            246, 1, 0, 255, 0, 0,
+            0, 0, 0, 0, 0, 0
+        })]
+        public void ResizeKernel_MatchesReferenceNearErrorLimit(int width, int height, byte[] pixels) {
+            const int newSize = 3;
+            byte[] expected = new byte[newSize * newSize];
+            AccordReferenceFilters.ResizeBicubic(pixels, width, height, width, expected, newSize, newSize, newSize, channels: 1);
+
+            Reduce(pixels, new Size(width, height), 0.63).Should().Equal(expected);
+        }
+
+        /// <summary>
+        /// Verifies that reading the source in strips gives the same image as reducing its full size 8 bit version.
+        /// </summary>
+        [Test]
+        public void ResizeKernel_MatchesReductionOfFullSizeConversion([Values] bool isColor, [Values(0.2, 1 / 3d, 2 / 3d)] double factor) {
+            const int width = 1700;
+            const int height = 260;
+            WpfPixelFormat format = isColor ? PixelFormats.Rgb48 : PixelFormats.Gray16;
+            int samplesPerRow = width * format.BitsPerPixel / 16;
+            var random = new Random(2);
+            ushort[] pixels = Enumerable.Range(0, samplesPerRow * height).Select(_ => (ushort)random.Next(ushort.MaxValue + 1)).ToArray();
+            BitmapSource source = BitmapSource.Create(width, height, 96, 96, format, null, pixels, samplesPerRow * sizeof(ushort));
+            BitmapSource cropped = new CroppedBitmap(source, new Int32Rect(3, 5, 1601, 151));
+            BitmapSource computed = new TransformedBitmap(source, new ScaleTransform(1, -1));
+
+            foreach (BitmapSource image in new[] { source, cropped, computed }) {
+                using Bitmap expected = DetectionUtility.ResizeForDetection(GrayConversion.ToGray8(image), 1552, factor);
+                using Bitmap actual = ReduceToGray8(image, factor);
+
+                actual.Size.Should().Be(expected.Size);
+                actual.PixelFormat.Should().Be(expected.PixelFormat);
+                AssertEqual(GetPixels(actual), GetPixels(expected), image.GetType().Name);
+            }
+        }
+
+        /// <summary>
         /// Verifies the median, which has fewer pixels to choose from at the border.
         /// </summary>
         [Test]
@@ -216,6 +429,19 @@ namespace NINA.Test.Image.ImageAnalysis {
                     }
                 }
             }
+        }
+
+        private static byte[] Reduce(byte[] pixels, Size size, double factor) {
+            ushort[] samples = Array.ConvertAll(pixels, x => (ushort)((x << 8) | (x ^ 0x5A)));
+            BitmapSource source = BitmapSource.Create(size.Width, size.Height, 96, 96, PixelFormats.Gray16, null, samples, size.Width * sizeof(ushort));
+
+            using Bitmap reduced = ReduceToGray8(source, factor);
+            return GetPixels(reduced);
+        }
+
+        private static Bitmap ReduceToGray8(BitmapSource source, double factor) {
+            Assume.That(ResizeKernel.IsSupported(source));
+            return ResizeKernel.ReduceToGray8(source, factor);
         }
 
         private static IEnumerable<(string Name, Size Size, byte[] Pixels)> CreateImages(params Size[] sizes) {
@@ -314,6 +540,25 @@ namespace NINA.Test.Image.ImageAnalysis {
             } finally {
                 bitmap.UnlockBits(data);
             }
+        }
+
+        private static void AssertSameStructures(StructureMap actual, Bitmap image, string because) {
+            var blobCounter = new BlobCounter();
+            blobCounter.ProcessImage(image);
+            var points = new List<Accord.IntPoint>();
+            int structure = -1;
+
+            foreach (Blob blob in blobCounter.GetObjectsInformation()) {
+                Assert.That(actual.MoveNext(ref structure), Is.True, $"{because}: blob {blob.ID} is missing");
+
+                Rectangle rectangle = actual.GetRectangle(structure);
+                actual.GetEdgePoints(structure, rectangle, points);
+
+                Assert.That(rectangle, Is.EqualTo(blob.Rectangle), $"{because}: rectangle of blob {blob.ID}");
+                Assert.That(points.SequenceEqual(blobCounter.GetBlobsEdgePoints(blob)), Is.True, $"{because}: edge points of blob {blob.ID}");
+            }
+
+            Assert.That(actual.MoveNext(ref structure), Is.False, $"{because}: more structures than blobs");
         }
 
         private static void AssertEqual(byte[] actual, byte[] expected, string because) {
