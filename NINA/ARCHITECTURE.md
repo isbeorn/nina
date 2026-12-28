@@ -38,8 +38,8 @@ In practice, `NINA` is the composition root for the whole application even thoug
   Ships `Initial/*.sql` and `Migration/*.sql`. `NINA.Core.Database.NINADbContext` expects these files to exist under the application base directory at runtime.
 - `Sequencer/Examples/`
   Ships built-in sequence template JSON files.
-- `External/` and `Utility/`
-  Ship native DLLs and helper executables such as `exiftool.exe` that other projects call at runtime.
+- `External/`
+  Ships native DLLs that other projects call at runtime.
 
 ## Dependency Position
 

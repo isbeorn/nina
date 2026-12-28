@@ -164,7 +164,6 @@
       <ComponentGroupRef Id="el_GR_files" />
       <ComponentGroupRef Id="Sequencer_Examples_files" />
       <ComponentGroupRef Id="cs_CZ_files" />
-      <ComponentGroupRef Id="Utility_ExifTool_files" />
       <ComponentGroupRef Id="ca_ES_files" />
       <ComponentGroupRef Id="ja_files" />
       <ComponentGroupRef Id="ro_files" />
@@ -287,7 +286,6 @@
           </Directory>
           <Directory Id="Utility" Name="Utility">
             <Directory Id="Utility_ColorSchema" Name="ColorSchema" />
-            <Directory Id="Utility_ExifTool" Name="ExifTool" />
           </Directory>
           <Directory Id="Database" Name="Database">
             <Directory Id="Database_Initial" Name="Initial" />
@@ -1734,13 +1732,6 @@
       </Component>
       <Component Id="cs_CZ_AvalonDock.resources.dll" Guid="4f8a317e-b8dc-4874-b7df-ba6938ad3be1">
         <File Id="cs_CZ_AvalonDock.resources.dll" Name="AvalonDock.resources.dll" Source="$(var.NINA_TargetDir)cs-CZ\AvalonDock.resources.dll" />
-      </Component>
-    </ComponentGroup>
-  </Fragment>
-  <Fragment>
-    <ComponentGroup Id="Utility_ExifTool_files" Directory="Utility_ExifTool">
-      <Component Id="Utility_ExifTool_exiftool.exe" Guid="1a22e254-9192-445d-a126-30a00c9e13e1">
-        <File Id="Utility_ExifTool_exiftool.exe" Name="exiftool.exe" Source="$(var.NINA_TargetDir)Utility\ExifTool\exiftool.exe" />
       </Component>
     </ComponentGroup>
   </Fragment>
