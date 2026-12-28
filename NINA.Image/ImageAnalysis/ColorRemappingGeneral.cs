@@ -110,27 +110,28 @@ namespace NINA.Image.ImageAnalysis {
 
             if (image.PixelFormat == System.Drawing.Imaging.PixelFormat.Format16bppGrayScale) {
                 // grayscale image
-                for (int y = startY; y < stopY; y++) {
-                    // rows are padded to a multiple of 4 bytes
-                    ushort* ptr = (ushort*)(scan0 + ((long)y * image.Stride)) + startX;
+                // the maps always have an entry for each ushort value, see the setters
+                fixed (ushort* gray = grayMap) {
+                    for (int y = startY; y < stopY; y++) {
+                        // rows are padded to a multiple of 4 bytes
+                        ushort* ptr = (ushort*)(scan0 + ((long)y * image.Stride)) + startX;
 
-                    for (int x = startX; x < stopX; x++, ptr++) {
-                        // gray
-                        *ptr = grayMap[*ptr];
+                        for (int x = startX; x < stopX; x++, ptr++) {
+                            *ptr = gray[*ptr];
+                        }
                     }
                 }
             } else {
                 // RGB image
-                for (int y = startY; y < stopY; y++) {
-                    ushort* ptr = (ushort*)(scan0 + ((long)y * image.Stride)) + (startX * 3);
+                fixed (ushort* red = redMap, green = greenMap, blue = blueMap) {
+                    for (int y = startY; y < stopY; y++) {
+                        ushort* ptr = (ushort*)(scan0 + ((long)y * image.Stride)) + (startX * 3);
 
-                    for (int x = startX; x < stopX; x++, ptr += 3) {
-                        // red
-                        ptr[RGB.R] = redMap[ptr[RGB.R]];
-                        // green
-                        ptr[RGB.G] = greenMap[ptr[RGB.G]];
-                        // blue
-                        ptr[RGB.B] = blueMap[ptr[RGB.B]];
+                        for (int x = startX; x < stopX; x++, ptr += 3) {
+                            ptr[RGB.R] = red[ptr[RGB.R]];
+                            ptr[RGB.G] = green[ptr[RGB.G]];
+                            ptr[RGB.B] = blue[ptr[RGB.B]];
+                        }
                     }
                 }
             }
