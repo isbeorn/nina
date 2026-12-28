@@ -26,6 +26,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -196,30 +197,8 @@ namespace NINA.Image.FileFormat.XISF {
 
                         Logger.Debug($"XISF: Data block type: attachment, Data block start: {start}, Data block size: {size}");
 
-                        // Read the data block in, starting at the specified offset
-                        byte[] raw = new byte[size];
                         fs.Seek(start, SeekOrigin.Begin);
-                        fs.ReadExactly(raw, 0, size);
-
-                        // Validate the data block's checksum
-                        if (cksumType != XISFChecksumTypeEnum.NONE) {
-                            if (!VerifyChecksum(raw, cksumType, cksumHash)) {
-                                // Only emit a warning to the user about a bad checksum for now
-                                Notification.ShowWarning(Loc.Instance["LblXisfBadChecksum"]);
-                            }
-                        }
-
-                        // Uncompress the data block
-                        if (compressionInfo.CompressionType != XISFCompressionTypeEnum.NONE) {
-                            raw = UncompressData(raw, compressionInfo);
-
-                            if (compressionInfo.IsShuffled) {
-                                raw = XISFData.Unshuffle(raw, compressionInfo.ItemSize);
-                            }
-                        }
-
-                        var converter = GetConverter(sampleFormat);
-                        var img = converter.Convert(raw);
+                        var img = ReadAttachment(fs, size, sampleFormat, compressionInfo, cksumType, cksumHash);
 
                         imageData = imageDataFactory.CreateBaseImageData(img, width, height, 16, isBayered, metaData);
                     } else {
@@ -258,6 +237,47 @@ namespace NINA.Image.FileFormat.XISF {
                     return new Float64Converter();
 
                 default: throw new InvalidDataException(string.Format(Loc.Instance["LblXisfUnsupportedFormat"], sampleFormat));
+            }
+        }
+
+        /// <summary>
+        /// Reads the data block at the current position of the stream and converts it to 16 bit pixels
+        /// </summary>
+        private static ushort[] ReadAttachment(Stream s, int size, string sampleFormat, XISFCompressionInfo compressionInfo, XISFChecksumTypeEnum cksumType, string cksumHash) {
+            var isCompressed = compressionInfo.CompressionType != XISFCompressionTypeEnum.NONE;
+
+            // Uncompressed 16 bit data needs no conversion, so it is read straight into the pixel array
+            if (sampleFormat == "UInt16" && !isCompressed && size % sizeof(ushort) == 0) {
+                var pixels = new ushort[size / sizeof(ushort)];
+                var bytes = MemoryMarshal.AsBytes(pixels.AsSpan());
+                s.ReadExactly(bytes);
+                WarnOnBadChecksum(bytes, cksumType, cksumHash);
+                return pixels;
+            }
+
+            byte[] raw = new byte[size];
+            s.ReadExactly(raw, 0, size);
+            WarnOnBadChecksum(raw, cksumType, cksumHash);
+
+            if (isCompressed) {
+                raw = UncompressData(raw, compressionInfo);
+
+                if (compressionInfo.IsShuffled) {
+                    raw = XISFData.Unshuffle(raw, compressionInfo.ItemSize);
+                }
+            }
+
+            var converter = GetConverter(sampleFormat);
+            return converter.Convert(raw);
+        }
+
+        private static void WarnOnBadChecksum(ReadOnlySpan<byte> raw, XISFChecksumTypeEnum cksumType, string cksumHash) {
+            // Validate the data block's checksum
+            if (cksumType != XISFChecksumTypeEnum.NONE) {
+                if (!VerifyChecksum(raw, cksumType, cksumHash)) {
+                    // Only emit a warning to the user about a bad checksum for now
+                    Notification.ShowWarning(Loc.Instance["LblXisfBadChecksum"]);
+                }
             }
         }
 
@@ -373,39 +393,29 @@ namespace NINA.Image.FileFormat.XISF {
             }
         }
 
-        private static bool VerifyChecksum(byte[] raw, XISFChecksumTypeEnum cksumType, string providedCksum) {
+        private static bool VerifyChecksum(ReadOnlySpan<byte> raw, XISFChecksumTypeEnum cksumType, string providedCksum) {
             string computedCksum;
 
             using (MyStopWatch.Measure($"XISF Checksum = {cksumType}")) {
                 switch (cksumType) {
                     case XISFChecksumTypeEnum.SHA1:
-                        SHA1 sha1 = SHA1.Create();
-                        computedCksum = GetStringFromHash(sha1.ComputeHash(raw));
-                        sha1.Dispose();
+                        computedCksum = GetStringFromHash(SHA1.HashData(raw));
                         break;
 
                     case XISFChecksumTypeEnum.SHA256:
-                        SHA256 sha256 = SHA256.Create();
-                        computedCksum = GetStringFromHash(sha256.ComputeHash(raw));
-                        sha256.Dispose();
+                        computedCksum = GetStringFromHash(SHA256.HashData(raw));
                         break;
 
                     case XISFChecksumTypeEnum.SHA512:
-                        SHA512 sha512 = SHA512.Create();
-                        computedCksum = GetStringFromHash(sha512.ComputeHash(raw));
-                        sha512.Dispose();
+                        computedCksum = GetStringFromHash(SHA512.HashData(raw));
                         break;
 
                     case XISFChecksumTypeEnum.SHA3_256:
-                        SHA3_256 sha3_256 = SHA3_256.Create();
-                        computedCksum = GetStringFromHash(sha3_256.ComputeHash(raw));
-                        sha3_256.Dispose();
+                        computedCksum = GetStringFromHash(SHA3_256.HashData(raw));
                         break;
 
                     case XISFChecksumTypeEnum.SHA3_512:
-                        SHA3_512 sha3_512 = SHA3_512.Create();
-                        computedCksum = GetStringFromHash(sha3_512.ComputeHash(raw));
-                        sha3_512.Dispose();
+                        computedCksum = GetStringFromHash(SHA3_512.HashData(raw));
                         break;
 
                     default:
@@ -467,40 +477,25 @@ namespace NINA.Image.FileFormat.XISF {
         }
 
         public void AddAttachedImage(ushort[] data, FileSaveInfo fileSaveInfo) {
-            if (Header.Image == null) { throw new InvalidOperationException("No Image Header Information available for attaching image. Add Image Header first!"); }
-
-            // Add Attached data location info to header
-            Data = new XISFData(data, fileSaveInfo);
-
-            if (Data.ChecksumType != XISFChecksumTypeEnum.NONE) {
-                Header.Image.Add(new XAttribute("checksum", $"{Data.ChecksumName}:{Data.Checksum}"));
-            }
-
-            int headerLengthBytes = 4;
-            int reservedBytes = 4;
-            int attachmentInfoMaxBytes = 256; // Assume max 256 bytes for the attachment, compression, and checksum attributes.
-            int currentHeaderSize = Header.ByteCount + xisfSignature.Length + headerLengthBytes + reservedBytes + attachmentInfoMaxBytes;
-
-            int dataBlockStart = currentHeaderSize + (PaddedBlockSize - currentHeaderSize % PaddedBlockSize);
-
-            if (Data.CompressionType != XISFCompressionTypeEnum.NONE) {
-                Header.Image.Add(new XAttribute("location", $"attachment:{dataBlockStart}:{Data.CompressedSize}"));
-
-                if (Data.ByteShuffling == true) {
-                    Header.Image.Add(new XAttribute("compression", $"{Data.CompressionName}:{Data.Size}:{Data.ShuffleItemSize}"));
-                } else {
-                    Header.Image.Add(new XAttribute("compression", $"{Data.CompressionName}:{Data.Size}"));
-                }
-            } else {
-                Header.Image.Add(new XAttribute("location", $"attachment:{dataBlockStart}:{Data.Size}"));
-            }
+            AddAttachedImage(data, sizeof(ushort), fileSaveInfo, copyPixels: true);
         }
 
         public void AddAttachedImageInt(int[] data, FileSaveInfo fileSaveInfo) {
+            AddAttachedImage(data, sizeof(uint), fileSaveInfo, copyPixels: true);
+        }
+
+        /// <param name="data">Array of 16 or 32 bit pixels</param>
+        /// <param name="itemSize">Size of one pixel in bytes</param>
+        /// <param name="fileSaveInfo">Compression and checksum to use</param>
+        /// <param name="copyPixels">
+        /// False when the pixels do not change until <see cref="Save"/> is done. Uncompressed pixels then need no additional memory.
+        /// The caller has to call <see cref="XISFData.Free"/> afterwards.
+        /// </param>
+        internal void AddAttachedImage(Array data, int itemSize, FileSaveInfo fileSaveInfo, bool copyPixels) {
             if (Header.Image == null) { throw new InvalidOperationException("No Image Header Information available for attaching image. Add Image Header first!"); }
 
             // Add Attached data location info to header
-            Data = new XISFData(data, fileSaveInfo);
+            Data = new XISFData(data, itemSize, fileSaveInfo, copyPixels);
 
             if (Data.ChecksumType != XISFChecksumTypeEnum.NONE) {
                 Header.Image.Add(new XAttribute("checksum", $"{Data.ChecksumName}:{Data.Checksum}"));

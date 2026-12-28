@@ -79,6 +79,7 @@ The boundary is:
 - Metadata never costs the pixels. Every writer skips generic headers without a keyword and logs an entry that it cannot store.
 - Writers only create new files. This lets a failed attempt delete its partial file without touching an existing one, before the save queue tries again. `CFitsioFITS` files are not deleted.
 - `CFitsioFITS` writes the header before the pixels, because CFITSIO otherwise moves the pixels when the header grows. Only a generic header that describes the pixel data, such as `BZERO`, makes it write the header last.
+- Uncompressed XISF files are written straight from the pixel array of the image (`copyPixels: false`), so nobody may write to the array after it was handed over. The public `XISFData` constructors and `XISF.AddAttachedImage` copy, because their callers may change the array before they save.
 
 ## Dependency Position
 

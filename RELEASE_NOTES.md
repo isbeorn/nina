@@ -75,6 +75,7 @@ This allows you to safely return to a stable release if needed.
 
 ## Improvements
 - XISF images with ZLIB compression are saved 3 to 5 times faster at the same compression level, using the zlib built into .NET for saving and reading. The file format does not change.
+- Images are saved faster and with less memory. A 26 megapixel image is saved about 9 times faster as FITS, 7 times faster as uncompressed XISF and 2 times faster as XISF with LZ4 compression and byte shuffling.
 - Plugins can now provide primary and blind plate solvers, including optional embedded settings. Profiles retain unavailable plugin selections and report an error only when those solvers are used.
 - **Equipment hubs**
     - Combine multiple Safety Monitor, Switch or Weather devices by selecting a N.I.N.A. hub in the driver list. Choose its devices through the gear button and see their connection status and any errors on the equipment screen.

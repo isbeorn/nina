@@ -454,7 +454,7 @@ namespace NINA.Image.ImageData {
             string uniquePath = CoreUtil.GetUniqueFilePath(path + "." + data.RAWType);
             WriteNewFile(uniquePath, fs => {
                 byte[] rawData = data.RAWData ?? throw new InvalidOperationException("The image has no RAW data");
-                fs.Write(rawData);
+                fs.WriteInParts(rawData);
             });
             return uniquePath;
         }
@@ -566,18 +566,22 @@ namespace NINA.Image.ImageData {
 
             XISF img = new XISF(header);
 
-            if (Data.FlatArrayInt != null) {
-                img.AddAttachedImageInt(Data.FlatArrayInt, fileSaveInfo);
-            } else {
-                img.AddAttachedImage(Data.FlatArray, fileSaveInfo);
+            try {
+                if (Data.FlatArrayInt != null) {
+                    img.AddAttachedImage(Data.FlatArrayInt, sizeof(int), fileSaveInfo, copyPixels: false);
+                } else {
+                    img.AddAttachedImage(Data.FlatArray, sizeof(ushort), fileSaveInfo, copyPixels: false);
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(fileSaveInfo.FilePath));
+                string uniquePath = CoreUtil.GetUniqueFilePath(fileSaveInfo.FilePath + fileSaveInfo.GetExtension(".xisf"));
+
+                WriteNewFile(uniquePath, fs => img.Save(fs));
+
+                return uniquePath;
+            } finally {
+                img.Data?.Free();
             }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(fileSaveInfo.FilePath));
-            string uniquePath = CoreUtil.GetUniqueFilePath(fileSaveInfo.FilePath + fileSaveInfo.GetExtension(".xisf"));
-
-            WriteNewFile(uniquePath, fs => img.Save(fs));
-
-            return uniquePath;
         }
 
         #endregion "Save"
