@@ -702,8 +702,8 @@ namespace NINA.Image.ImageAnalysis {
                     token.ThrowIfCancellationRequested();
 
                     /* Perform initial noise reduction on full size image if necessary */
-                    if (p.NoiseReduction != NoiseReductionEnum.None) {
-                        bitmapToAnalyze = ReduceNoise(bitmapToAnalyze, p);
+                    if (p.NoiseReduction != NoiseReductionEnum.None && bitmapToAnalyze.Width > _maxWidth) {
+                        ReduceNoise(bitmapToAnalyze, p);
                     }
 
                     /* Resize to speed up manipulation */
@@ -1249,13 +1249,9 @@ namespace NINA.Image.ImageAnalysis {
         private static void PrepareForStructureDetection(Bitmap bmp, StarDetectionParams p, CancellationToken token) {
             using (MyStopWatch.Measure()) {
                 using (MyStopWatch.Measure("PrepareForStructureDetection - CannyEdge")) {
-                    if (p.NoiseReduction == NoiseReductionEnum.None || p.NoiseReduction == NoiseReductionEnum.Median) {
-                        //Still need to apply Gaussian blur, using normal Canny
-                        new CannyEdgeDetector(10, 80).ApplyInPlace(bmp);
-                    } else {
-                        //Gaussian blur already applied, using no-blur Canny
-                        new NoBlurCannyEdgeDetector(10, 80).ApplyInPlace(bmp);
-                    }
+                    //The other noise reductions already applied a Gaussian blur
+                    var applyBlur = p.NoiseReduction == NoiseReductionEnum.None || p.NoiseReduction == NoiseReductionEnum.Median;
+                    CannyKernel.DetectEdgesInPlace(bmp, applyBlur, 10, 80);
                 }
 
                 token.ThrowIfCancellationRequested();
@@ -1271,31 +1267,25 @@ namespace NINA.Image.ImageAnalysis {
             }
         }
 
-        private static Bitmap ReduceNoise(Bitmap bitmapToAnalyze, StarDetectionParams p) {
+        private static void ReduceNoise(Bitmap bitmapToAnalyze, StarDetectionParams p) {
             using (MyStopWatch.Measure()) {
-                if (bitmapToAnalyze.Width > _maxWidth) {
-                    Bitmap bmp;
-                    switch (p.NoiseReduction) {
-                        case NoiseReductionEnum.High:
-                            bmp = new FastGaussianBlur(bitmapToAnalyze).Process(2);
-                            break;
+                switch (p.NoiseReduction) {
+                    case NoiseReductionEnum.High:
+                        FastGaussianBlur.ApplyInPlace(bitmapToAnalyze, 2);
+                        break;
 
-                        case NoiseReductionEnum.Highest:
-                            bmp = new FastGaussianBlur(bitmapToAnalyze).Process(3);
-                            break;
+                    case NoiseReductionEnum.Highest:
+                        FastGaussianBlur.ApplyInPlace(bitmapToAnalyze, 3);
+                        break;
 
-                        case NoiseReductionEnum.Median:
-                            bmp = new Median().Apply(bitmapToAnalyze);
-                            break;
+                    case NoiseReductionEnum.Median:
+                        MedianKernel.ApplyInPlace(bitmapToAnalyze);
+                        break;
 
-                        default:
-                            bmp = new FastGaussianBlur(bitmapToAnalyze).Process(1);
-                            break;
-                    }
-                    bitmapToAnalyze.Dispose();
-                    bitmapToAnalyze = bmp;
+                    default:
+                        FastGaussianBlur.ApplyInPlace(bitmapToAnalyze, 1);
+                        break;
                 }
-                return bitmapToAnalyze;
             }
         }
 
