@@ -55,6 +55,7 @@ This project should not become the home for reusable abstractions. If a type is 
 ## Image Preparation
 
 - `ImageControlVM` prepares one image at a time under its semaphore `ss`: new frames, manual reprocessing and the aberration mosaic. Only worker threads may hold it, because a save can wait for the preparation while the UI thread is blocked. Read the current image after entering, otherwise an older frame can replace a newer one. `ImagePrepared` is raised inside, so a handler must not wait for another preparation.
+- `ImagingVM` keeps no reference to the last prepare task, because its result would hold the frame until the next capture. Callers await the task that they started themselves.
 
 ## Plugin And Docking Integration
 
