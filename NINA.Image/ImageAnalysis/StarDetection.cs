@@ -51,6 +51,32 @@ namespace NINA.Image.ImageAnalysis {
             public int _maxStarSize;
         }
 
+        /// <summary>
+        /// Smaller images are faster, larger ones show more stars. With half the size the average HFR of consecutive frames was the
+        /// steadiest between 0.5 and 2 arcseconds per pixel. Above 2.5 the stars are so small that two thirds were steadier.
+        /// </summary>
+        internal static double GetResizeFactor(int width, StarSensitivityEnum sensitivity, ImageMetaData metaData) {
+            if (width <= _maxWidth) {
+                return 1;
+            }
+
+            var smallestFactor = (double)_maxWidth / width;
+
+            if (sensitivity == StarSensitivityEnum.Highest) {
+                return Math.Max(2 / 3d, smallestFactor);
+            }
+
+            if (sensitivity == StarSensitivityEnum.High) {
+                // The pixel size is the one without binning. The scale is NaN or infinite if the pixel size or the focal length is unknown
+                var pixelSize = metaData.Camera.PixelSize * Math.Max(metaData.Camera.BinX, 1);
+                var arcsecPerPixel = Astrometry.AstroUtil.ArcsecPerPixel(pixelSize, metaData.Telescope.FocalLength);
+
+                return Math.Max(arcsecPerPixel is > 2.5 and < double.PositiveInfinity ? 2 / 3d : 1 / 2d, smallestFactor);
+            }
+
+            return smallestFactor;
+        }
+
         private static State GetInitialState(IRenderedImage renderedImage, StarDetectionParams p) {
             var state = new State();
             var imageData = renderedImage.RawImageData;
@@ -67,39 +93,7 @@ namespace NINA.Image.ImageAnalysis {
             }
 
             state._originalBitmapSource = renderedImage.Image;
-            state._resizefactor = 1.0;
-            if (state.imageProperties.Width > _maxWidth) {
-                if (p.Sensitivity == StarSensitivityEnum.Highest) {
-                    state._resizefactor = Math.Max(2 / 3d, (double)_maxWidth / state.imageProperties.Width);
-                } else if (p.Sensitivity == StarSensitivityEnum.High) {
-                    // When setting the sensitivity to high the algorithm will rescale smarter by adjusting the scale based on the image scale based on focal length and pixel size
-                    // This will result in less resizing compared to normal which will take a bit longer, but should yield a much better detection result
-                    var pixelSize = renderedImage.RawImageData.MetaData.Camera.PixelSize;
-                    var fl = renderedImage.RawImageData.MetaData.Telescope.FocalLength;
-                    var imageScale = Astrometry.AstroUtil.ArcsecPerPixel(pixelSize, fl);
-
-                    if (double.IsNaN(imageScale)) {
-                        Logger.Warning("Image scale could not be determined for star detection");
-                        state._resizefactor = Math.Max(1 / 2d, (double)_maxWidth / state.imageProperties.Width);
-                    } else {
-                        state._resizefactor = 1.0;
-                        if (imageScale < 0.5) {
-                            state._resizefactor = 1 / 4d;
-                        }
-                        if (imageScale >= 0.5 && imageScale <= 1.5) {
-                            state._resizefactor = 1 / 3d;
-                        }
-                        if (imageScale >= 1.5 && imageScale <= 2.5) {
-                            state._resizefactor = 1 / 2d;
-                        }
-                        if (imageScale > 1.5) {
-                            state._resizefactor = Math.Max(2 / 3d, (double)_maxWidth / state.imageProperties.Width);
-                        }
-                    }
-                } else {
-                    state._resizefactor = (double)_maxWidth / state.imageProperties.Width;
-                }
-            }
+            state._resizefactor = GetResizeFactor(state.imageProperties.Width, p.Sensitivity, imageData.MetaData);
             state._inverseResizefactor = 1.0 / state._resizefactor;
 
             state._minStarSize = (int)Math.Floor(5 * state._resizefactor);

@@ -101,6 +101,7 @@ Project references:
 
 ## Star Detection Contracts
 
+- `StarDetection.GetResizeFactor` selects the size of the analyzed image. High sensitivity uses half the size up to 2.5 arcseconds per pixel or without a known scale and two thirds above, Highest always two thirds and Normal a width of 1552 pixels. No sensitivity goes below 1552 pixels. The scale includes the binning. A change shifts star count and HFR, which users compare with limits of their own, so it needs a release note.
 - `CannyKernel`, `ResizeKernel`, `MedianKernel` and `StructureKernel` replace Accord filters inside the detection and return the same bytes. Plugins call the Accord filters directly, so their output is part of the contract as well. `StarDetectionKernelTest` and `AccordFilterEquivalenceTest` compare with reference implementations.
 - `AggressiveOptimization` is for vector loops whose first frames were measured to be slow. Such methods have no precompiled code and are recompiled only after many calls. The attribute also turns off profile guided optimization and precompilation, so do not add it without a measurement.
 

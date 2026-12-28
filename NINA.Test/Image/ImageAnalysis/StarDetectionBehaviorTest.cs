@@ -128,6 +128,53 @@ namespace NINA.Test.Image.ImageAnalysis {
             result.StarList.Should().HaveCount(count);
         }
 
+        [TestCase(1000, 1, 1, 1)]
+        [TestCase(MaximumDetectionWidth, 1, 1, 1)]
+        [TestCase(1940, 0.8, 0.8, 0.8)]
+        [TestCase(2328, 2 / 3d, 2 / 3d, 2 / 3d)]
+        [TestCase(3104, 0.5, 0.5, 2 / 3d)]
+        [TestCase(6208, 0.25, 0.5, 2 / 3d)]
+        [TestCase(9700, 0.16, 0.5, 2 / 3d)]
+        public void GetResizeFactor_IsNeverSmallerForAHigherSensitivity(int width, double normal, double high, double highest) {
+            var sensitivities = new[] { StarSensitivityEnum.Normal, StarSensitivityEnum.High, StarSensitivityEnum.Highest };
+
+            sensitivities.Select(sensitivity => StarDetection.GetResizeFactor(width, sensitivity, new ImageMetaData())).Should().Equal(normal, high, highest);
+        }
+
+        [TestCase(6208, 3.76, 800, 1, 1 / 2d)]
+        [TestCase(6208, 3.76, 320, 1, 1 / 2d)]
+        [TestCase(6208, 3.76, 300, 1, 2 / 3d)]
+        [TestCase(6208, 3.76, 300, 0, 2 / 3d)]
+        [TestCase(1940, 3.76, 320, 1, 0.8)]
+        [TestCase(1940, 3.76, 300, 1, 0.8)]
+        [TestCase(3104, 3.76, 540, 1, 1 / 2d)]
+        [TestCase(3104, 3.76, 540, 2, 2 / 3d)]
+        [TestCase(3104, 7.52, 540, 1, 2 / 3d)]
+        [TestCase(6208, double.NaN, 300, 1, 1 / 2d)]
+        [TestCase(6208, 3.76, double.NaN, 1, 1 / 2d)]
+        [TestCase(6208, 0, 300, 1, 1 / 2d)]
+        [TestCase(6208, 3.76, 0, 1, 1 / 2d)]
+        [TestCase(6208, 0, 0, 1, 1 / 2d)]
+        public void GetResizeFactor_HighSensitivity_IsLargerForWideFields(int width, double pixelSize, double focalLength, int binning, double expected) {
+            var metaData = CreateMetaData(pixelSize, focalLength, binning);
+
+            StarDetection.GetResizeFactor(width, StarSensitivityEnum.High, metaData).Should().Be(expected);
+        }
+
+        [Test]
+        public async Task Detect_HighSensitivity_UsesTheScaleOfTheBinnedImage() {
+            const int width = 3200;
+            var pixels = CreateStarField(width);
+            var parameters = new StarDetectionParams { Sensitivity = StarSensitivityEnum.High };
+
+            var results = new List<string>();
+            foreach (var metaData in new[] { CreateMetaData(3.76, 540, 1), CreateMetaData(3.76, 540, 2), CreateMetaData(7.52, 540, 1) }) {
+                results.Add(Summarize(await detector.Detect(Render(pixels, width, metaData), PixelFormats.Gray16, parameters, null, CancellationToken.None)));
+            }
+
+            results[1].Should().Be(results[2]).And.NotBe(results[0]);
+        }
+
         [Test]
         public async Task Detect_ConcurrentCalls_DoNotShareState() {
             var widths = Enumerable.Range(0, 6).Select(index => images.Keys.ElementAt(index % 2)).ToList();
@@ -142,8 +189,15 @@ namespace NINA.Test.Image.ImageAnalysis {
             return detector.Detect(images[width], PixelFormats.Gray16, parameters, null, CancellationToken.None);
         }
 
-        private IRenderedImage Render(ushort[] pixels, int width) {
-            return new BaseImageData(pixels, width, pixels.Length / width, 16, false, new ImageMetaData(), null!, detector, null!).RenderImage();
+        private static ImageMetaData CreateMetaData(double pixelSize, double focalLength, int binning) {
+            return new ImageMetaData {
+                Camera = { PixelSize = pixelSize, BinX = binning, BinY = binning },
+                Telescope = { FocalLength = focalLength }
+            };
+        }
+
+        private IRenderedImage Render(ushort[] pixels, int width, ImageMetaData? metaData = null) {
+            return new BaseImageData(pixels, width, pixels.Length / width, 16, false, metaData ?? new ImageMetaData(), null!, detector, null!).RenderImage();
         }
 
         /// <summary>
