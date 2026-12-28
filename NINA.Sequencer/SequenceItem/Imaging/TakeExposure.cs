@@ -54,7 +54,7 @@ namespace NINA.Sequencer.SequenceItem.Imaging {
         private IImageSaveMediator imageSaveMediator;
         private IImageHistoryVM imageHistoryVM;
         private IProfileService profileService;
-        Task imageProcessingTask;
+        private readonly ImageProcessingQueue imageProcessing = new ImageProcessingQueue();
 
         [ImportingConstructor]
         public TakeExposure(IProfileService profileService, ICameraMediator cameraMediator, IImagingMediator imagingMediator, IImageSaveMediator imageSaveMediator, IImageHistoryVM imageHistoryVM) {
@@ -169,33 +169,35 @@ namespace NINA.Sequencer.SequenceItem.Imaging {
             };
 
             
+            // Only necessary when the instruction was stopped in the wait below. Otherwise each stop and start would collect one more image in memory
+            await imageProcessing.WaitForTurn(token);
+
             var exposureData = await imagingMediator.CaptureImage(capture, token, progress);
 
             if (IsLightSequence()) {
                 imageHistoryVM.Add(exposureData.MetaData.Image.Id, ImageType);
             }
 
-            if (imageProcessingTask != null) {
-                await imageProcessingTask;
-            }
-            imageProcessingTask = ProcessImageData(dsoContainer, exposureData, progress, token);
+            imageProcessing.Add(() => ProcessImageData(dsoContainer, exposureData, progress));
 
             if (specificDSOContainer != null) {
                 specificDSOContainer.IncrementExposureCountForItemAndCurrentFilter(this, 1);
             }
             ExposureCount++;
+
+            await imageProcessing.WaitForTurn(token);
         }
 
-        private async Task ProcessImageData(IDeepSkyObjectContainer dsoContainer, IExposureData exposureData, IProgress<ApplicationStatus> progress, CancellationToken token) {
+        private async Task ProcessImageData(IDeepSkyObjectContainer dsoContainer, IExposureData exposureData, IProgress<ApplicationStatus> progress) {
             try {
                 var imageParams = new PrepareImageParameters(null, false);
                 if (IsLightSequence()) {
                     imageParams = new PrepareImageParameters(true, true);
                 }
 
-                var imageData = await exposureData.ToImageData(progress, token);
+                var imageData = await exposureData.ToImageData(progress, CancellationToken.None);
 
-                var prepareTask = imagingMediator.PrepareImage(imageData, imageParams, token);
+                var prepareTask = imagingMediator.PrepareImage(imageData, imageParams, CancellationToken.None);
 
                 if (IsLightSequence()) {
                     imageHistoryVM.PopulateStatistics(imageData.MetaData.Image.Id, await imageData.Statistics);
@@ -215,7 +217,7 @@ namespace NINA.Sequencer.SequenceItem.Imaging {
                     imageData.MetaData.Sequence.Title = root.SequenceTitle;
                 }
 
-                await imageSaveMediator.Enqueue(imageData, prepareTask, progress, token);
+                await imageSaveMediator.Enqueue(imageData, prepareTask, progress, CancellationToken.None);
 
             } catch (Exception ex) {
                 Logger.Error(ex);
