@@ -10,6 +10,7 @@
     x:Class="NINA.View.Equipment.Guider.GuiderGraph"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wpfbase="clr-namespace:NINA.WPF.Base.View;assembly=NINA.WPF.Base"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:enum="clr-namespace:NINA.Core.Enum;assembly=NINA.Core"
     xmlns:local="clr-namespace:NINA.View.Equipment.Guider"
@@ -72,11 +73,10 @@
             <TextBlock Foreground="{StaticResource ButtonForegroundBrush}" Text="{ns:Loc LblClear}" />
         </Button>
 
-        <oxy:Plot
+        <wpfbase:CoalescingPlot
             Grid.Column="1"
             Background="{StaticResource BackgroundBrush}"
             DataContext="{Binding GuideStepsHistory}"
-            InvalidateFlag="{Binding ChangeId}"
             PlotAreaBackground="{StaticResource BackgroundBrush}"
             PlotAreaBorderColor="{Binding Path=Color, Source={StaticResource BorderBrush}}">
             <oxy:Plot.Legends>
@@ -245,6 +245,6 @@
                     YAxisKey="TextAxisY"
                     Color="Transparent" />
             </oxy:Plot.Annotations>
-        </oxy:Plot>
+        </wpfbase:CoalescingPlot>
     </Grid>
 </UserControl>

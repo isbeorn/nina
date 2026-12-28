@@ -13,6 +13,9 @@
 #endregion "copyright"
 
 using FluentAssertions;
+using NINA.Core.Enum;
+using NINA.Equipment.Equipment;
+using NINA.Equipment.Equipment.MyGuider.PHD2.PhdEvents;
 using NINA.View;
 using NINA.View.Equipment;
 using NINA.View.Equipment.Guider;
@@ -26,6 +29,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Threading;
 
 namespace NINA.Test.View {
 
@@ -58,6 +62,47 @@ namespace NINA.Test.View {
 
             AssertMetricSeries(plot, "StarMass", "StarMassAxis", "PHD2GuideChartShowStarMass");
             AssertMetricSeries(plot, "SNR", "StarSNRAxis", "PHD2GuideChartShowSNR");
+        }
+
+        [TestCase(typeof(GuiderGraph))]
+        [TestCase(typeof(AnchorableGuiderView))]
+        public void GuideCharts_FollowEveryChangeOfTheHistory(Type viewType) {
+            EnsureApplicationResources();
+            var history = new GuideStepsHistory(historySize: 5, GuiderScaleEnum.PIXELS, maxY: 4);
+            UserControl view = (UserControl)Activator.CreateInstance(viewType)!;
+            view.DataContext = new { GuideStepsHistory = history };
+            using TestWindow host = new TestWindow { Content = view, Left = -32000, Top = -32000, ShowActivated = false, ShowInTaskbar = false };
+            host.Show();
+            Plot plot = FindDescendants<Plot>(view).Single();
+
+            for (int i = 1; i <= 8; i++) {
+                history.AddGuideStep(new PhdEventGuideStep { RADistanceRaw = -i });
+            }
+
+            AssertShown(minimum: 4, maximum: 8);
+
+            history.HistorySize = 3;
+            AssertShown(minimum: 6, maximum: 8);
+
+            history.PixelScale = 2;
+            history.Scale = GuiderScaleEnum.ARCSECONDS;
+            AssertShown(minimum: 12, maximum: 16);
+
+            history.Clear();
+            AssertShown(minimum: double.NaN, maximum: double.NaN);
+
+            history.AddGuideStep(new PhdEventGuideStep { RADistanceRaw = -1 });
+            AssertShown(minimum: 2, maximum: 2);
+
+            void AssertShown(double minimum, double maximum) {
+                Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var rightAscension = plot.ActualModel.Series.OfType<OxyPlot.Series.LineSeries>()
+                    .Single(series => series.DataFieldY == nameof(GuideStepsHistory.HistoryStep.RADistanceRawDisplay));
+
+                rightAscension.ItemsSource.Should().BeEquivalentTo(history.GuideSteps);
+                rightAscension.MinY.Should().Be(minimum);
+                rightAscension.MaxY.Should().Be(maximum);
+            }
         }
 
         [TestCase(typeof(PHD2DetailView))]

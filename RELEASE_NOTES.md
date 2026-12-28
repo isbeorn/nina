@@ -73,6 +73,7 @@ This allows you to safely return to a stable release if needed.
 ## Improvements
 - XISF images with ZLIB compression are saved 3 to 5 times faster at the same compression level, using the zlib built into .NET for saving and reading. The file format does not change.
 - Plugins can now provide primary and blind plate solvers, including optional embedded settings. Profiles retain unavailable plugin selections and report an error only when those solvers are used.
+- The new control `CoalescingPlot` can replace the OxyPlot `Plot` in XAML. It draws only once when several series, axes or annotations change together, and not while it is hidden.
 - **Equipment hubs**
     - Combine multiple Safety Monitor, Switch or Weather devices by selecting a N.I.N.A. hub in the driver list. Choose its devices through the gear button and see their connection status and any errors on the equipment screen.
     - The safety hub considers conditions safe only when every device is connected and reports safe. Each device's safety status is shown separately.
@@ -82,6 +83,7 @@ This allows you to safely return to a stable release if needed.
 - "Cool Camera" now waits until the sensor enters the target temperature tolerance whether approaching from above or below.
 - The Legacy Sequencer can now reset progress for every target in the current Target Set with one confirmed action.
 - URLs throughout the application can now be copied from their right-click context menu.
+- Charts need less CPU, and charts on hidden tabs are no longer redrawn.
 - The simple sequencer's Active Sequence Details now shows the configured camera readout mode when multiple modes are available.
 - Mount Dither can now enforce a configurable minimum movement between exposures, preventing randomly selected offsets that are too small to be useful.
 - PHD2 users can optionally show guide-star mass and SNR in the guide graphs, using PHD2-style independent scaling in the upper half of the chart.
