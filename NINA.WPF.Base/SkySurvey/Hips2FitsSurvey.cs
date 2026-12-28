@@ -82,12 +82,12 @@ namespace NINA.WPF.Base.SkySurvey {
             return await request.Request(ct, progress);
         }
 
-        private BitmapSource ConvertBitmapTo96DPI(BitmapSource bitmapImage) {
+        internal static BitmapSource ConvertBitmapTo96DPI(BitmapSource bitmapImage) {
             double dpi = 96;
             int width = bitmapImage.PixelWidth;
             int height = bitmapImage.PixelHeight;
 
-            int stride = width * bitmapImage.Format.BitsPerPixel;
+            int stride = (width * bitmapImage.Format.BitsPerPixel + 7) / 8;
             byte[] pixelData = new byte[stride * height];
             bitmapImage.CopyPixels(pixelData, stride, 0);
 
