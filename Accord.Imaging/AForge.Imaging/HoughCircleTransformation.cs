@@ -2,7 +2,7 @@
 // AForge.NET framework
 // http://www.aforgenet.com/framework/
 //
-// Copyright © Andrew Kirillov, 2005-2010
+// Copyright Â© Andrew Kirillov, 2005-2010
 // andrew.kirillov@aforgenet.com
 //
 
@@ -311,7 +311,7 @@ namespace Accord.Imaging
         }
 
         /// <summary>
-        /// Ñonvert Hough map to bitmap. 
+        /// Ã‘onvert Hough map to bitmap. 
         /// </summary>
         /// 
         /// <returns>Returns 8 bppp grayscale bitmap, which shows Hough map.</returns>

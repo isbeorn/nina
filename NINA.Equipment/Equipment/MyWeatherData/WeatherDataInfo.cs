@@ -1,7 +1,7 @@
 #region "copyright"
 
 /*
-    Copyright © 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
+    Copyright Â© 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
 
     This file is part of N.I.N.A. - Nighttime Imaging 'N' Astronomy.
 
@@ -40,7 +40,7 @@ namespace NINA.Equipment.Equipment.MyWeatherData {
         private double dewPoint = double.NaN;
 
         /// <summary>
-        /// Atmospheric dew point reported in °C
+        /// Atmospheric dew point reported in Â°C
         /// </summary>
         public double DewPoint {
             get => dewPoint;
@@ -100,7 +100,7 @@ namespace NINA.Equipment.Equipment.MyWeatherData {
         private double skyTemperature = double.NaN;
 
         /// <summary>
-        /// Sky temperature in °C
+        /// Sky temperature in Â°C
         /// </summary>
         public double SkyTemperature {
             get => skyTemperature;
@@ -120,7 +120,7 @@ namespace NINA.Equipment.Equipment.MyWeatherData {
         private double temperature = double.NaN;
 
         /// <summary>
-        /// Ambient air temperature in °C
+        /// Ambient air temperature in Â°C
         /// </summary>
         public double Temperature {
             get => temperature;

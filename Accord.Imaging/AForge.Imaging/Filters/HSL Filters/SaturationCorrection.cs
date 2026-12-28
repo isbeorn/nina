@@ -1,7 +1,7 @@
 // AForge Image Processing Library
 // AForge.NET framework
 //
-// Copyright © AForge.NET, 2007-2014
+// Copyright Â© AForge.NET, 2007-2014
 // aforge.net@gmail.com
 //
 

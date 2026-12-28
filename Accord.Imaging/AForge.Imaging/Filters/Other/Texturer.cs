@@ -2,7 +2,7 @@
 // AForge.NET framework
 // http://www.aforgenet.com/framework/
 //
-// Copyright © Andrew Kirillov, 2005-2009
+// Copyright Â© Andrew Kirillov, 2005-2009
 // andrew.kirillov@aforgenet.com
 //
 namespace Accord.Imaging.Filters
@@ -17,7 +17,7 @@ namespace Accord.Imaging.Filters
     /// Texturer filter.
     /// </summary>
     /// 
-    /// <remarks><para>Adjust pixels’ color values using factors from the given texture. In conjunction with different type
+    /// <remarks><para>Adjust pixelsâ€™ color values using factors from the given texture. In conjunction with different type
     /// of texture generators, the filter may produce different type of interesting effects.</para>
     /// 
     /// <para>The filter uses specified texture to adjust values using the next formula:<br/>

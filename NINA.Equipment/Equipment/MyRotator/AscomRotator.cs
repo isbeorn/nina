@@ -1,7 +1,7 @@
 #region "copyright"
 
 /*
-    Copyright © 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
+    Copyright Â© 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
 
     This file is part of N.I.N.A. - Nighttime Imaging 'N' Astronomy.
 
@@ -81,7 +81,7 @@ namespace NINA.Equipment.Equipment.MyRotator {
             offset = skyAngle - MechanicalPosition;
             RaisePropertyChanged(nameof(Position));
             Synced = true;
-            Logger.Debug($"ASCOM - Mechanical Position is {MechanicalPosition}° - Sync Position to Sky Angle {skyAngle}° using offset {offset}");
+            Logger.Debug($"ASCOM - Mechanical Position is {MechanicalPosition}Â° - Sync Position to Sky Angle {skyAngle}Â° using offset {offset}");
         }
 
         public async Task<bool> Move(float angle, CancellationToken ct) {
@@ -93,7 +93,7 @@ namespace NINA.Equipment.Equipment.MyRotator {
                     angle = AstroUtil.EuclidianModulus(angle, -360);
                 }
 
-                Logger.Debug($"ASCOM - Move relative by {angle}° - Mechanical Position reported by rotator {MechanicalPosition}° and offset {offset}");
+                Logger.Debug($"ASCOM - Move relative by {angle}Â° - Mechanical Position reported by rotator {MechanicalPosition}Â° and offset {offset}");
                 await device.MoveAsync(angle, ct);
                 InvalidatePropertyCache();
 

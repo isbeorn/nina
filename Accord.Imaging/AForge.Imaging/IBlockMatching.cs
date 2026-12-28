@@ -2,10 +2,10 @@
 // AForge.NET framework
 // http://www.aforgenet.com/framework/
 //
-// Copyright © Andrew Kirillov, 2005-2009
+// Copyright Â© Andrew Kirillov, 2005-2009
 // andrew.kirillov@aforgenet.com
 //
-// Copyright © Joan Charmant, 2008
+// Copyright Â© Joan Charmant, 2008
 // joan.charmant@gmail.com
 //
 namespace Accord.Imaging

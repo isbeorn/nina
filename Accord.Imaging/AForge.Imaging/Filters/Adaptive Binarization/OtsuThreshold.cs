@@ -1,7 +1,7 @@
 // AForge Image Processing Library
 // AForge.NET framework
 //
-// Copyright © Andrew Kirillov, 2005-2008
+// Copyright Â© Andrew Kirillov, 2005-2008
 // andrew.kirillov@gmail.com
 //
 
@@ -18,7 +18,7 @@ namespace Accord.Imaging.Filters
     /// 
     /// <remarks><para>The class implements Otsu thresholding, which is described in
     /// <b>N. Otsu, "A threshold selection method from gray-level histograms", IEEE Trans. Systems,
-    /// Man and Cybernetics 9(1), pp. 62–66, 1979.</b></para>
+    /// Man and Cybernetics 9(1), pp. 62â€“66, 1979.</b></para>
     /// 
     /// <para>This implementation instead of minimizing the weighted within-class variance
     /// does maximization of between-class variance, what gives the same result. The approach is

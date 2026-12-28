@@ -1,7 +1,7 @@
 // AForge Image Processing Library
 // AForge.NET framework
 //
-// Copyright ©
+// Copyright Â©
 //   Andrew Kirillov (andrew.kirillov@gmail.com),
 //   Mladen Prajdic  (spirit1_fe@yahoo.com)
 // 2005-2008

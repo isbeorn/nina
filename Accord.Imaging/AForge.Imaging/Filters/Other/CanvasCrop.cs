@@ -2,10 +2,10 @@
 // AForge.NET framework
 // http://www.aforgenet.com/framework/
 //
-// Copyright © Volodymyr Goncharov, 2007
+// Copyright Â© Volodymyr Goncharov, 2007
 // volodymyr.goncharov@gmail.com
 //
-// Copyright © Andrew Kirillov, 2007-2009
+// Copyright Â© Andrew Kirillov, 2007-2009
 // andrew.kirillov@aforgenet.com
 //
 
