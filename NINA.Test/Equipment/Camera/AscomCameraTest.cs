@@ -183,6 +183,38 @@ namespace NINA.Test.Equipment.Camera {
         }
 
         [Test]
+        public async Task DownloadExposure_AfterConversion_DoesNotKeepTheDriverArrayAlive() {
+            var factory = new Mock<IExposureDataFactory>();
+            factory.Setup(x => x.CreateFlipped2DExposureData(It.IsAny<Array>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<ImageMetaData>()))
+                .Returns(new Flipped2DExposureData(new int[1, 1], 16, false, new ImageMetaData(), Mock.Of<IImageDataFactory>()));
+
+            var (camera, driver) = CreateCamera(1, 1, false, factory.Object);
+            WeakReference? driverArray = null;
+            driver.SetupGet(x => x.BinX).Returns(1);
+            driver.SetupGet(x => x.BinY).Returns(1);
+            driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });
+            driver.SetupGet(x => x.ImageReady).Returns(true);
+            driver.SetupGet(x => x.ImageArray).Returns(() => {
+                var array = new int[64, 64];
+                driverArray = new WeakReference(array);
+                return array;
+            });
+            await camera.Connect(CancellationToken.None);
+
+            await camera.DownloadExposure(CancellationToken.None);
+            // Moq records the arguments and return values of every call
+            driver.Invocations.Clear();
+            factory.Invocations.Clear();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            driverArray.Should().NotBeNull();
+            driverArray!.IsAlive.Should().BeFalse();
+            GC.KeepAlive(camera);
+        }
+
+        [Test]
         public async Task WaitUntilExposureIsReady_QueriesFailAfterThePreviousFrame_KeepsWaiting() {
             var (camera, driver) = CreateCamera(1, 1, false);
             driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });

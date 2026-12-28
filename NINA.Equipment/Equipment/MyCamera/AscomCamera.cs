@@ -686,11 +686,13 @@ namespace NINA.Equipment.Equipment.MyCamera {
                             return null;
                         }
 
-                        return exposureDataFactory.CreateFlipped2DExposureData(
+                        var exposureData = exposureDataFactory.CreateFlipped2DExposureData(
                             flipped2DArray: imageArray,
                             bitDepth: BitDepth,
                             isBayered: SensorType != SensorType.Monochrome,
                             metaData: metaData);
+                        ReleaseCachedImageArray();
+                        return exposureData;
                     } catch (OperationCanceledException) {
                     } catch (Exception ex) {
                         Notification.ShowExternalError(ex.Message, Loc.Instance["LblASCOMDriverError"]);
@@ -698,6 +700,16 @@ namespace NINA.Equipment.Equipment.MyCamera {
                     }
                     return null;
                 });
+            }
+        }
+
+        /// <summary>
+        /// The exposure data holds its own copy, so the property cache must not keep the driver array alive until the next exposure
+        /// </summary>
+        private void ReleaseCachedImageArray() {
+            if (propertyGETMemory.TryGetValue(nameof(Camera.ImageArray), out var memory)) {
+                memory.InvalidateCache();
+                memory.LastValue = null;
             }
         }
 

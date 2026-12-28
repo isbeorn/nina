@@ -58,7 +58,7 @@ namespace NINA.Core.Model {
         }
 
         private ushort[] Copy8BitToUShort(IntPtr source, int length) {
-            var destination = new ushort[length];
+            var destination = GC.AllocateUninitializedArray<ushort>(length);
             unsafe {
                 var sourcePtr = (byte*)source;
                 for (int i = 0; i < length; ++i) {
@@ -69,11 +69,15 @@ namespace NINA.Core.Model {
         }
 
         private ushort[] CopyToUShort(IntPtr source, int length) {
-            var destination = new ushort[length];
+            var destination = GC.AllocateUninitializedArray<ushort>(length);
             unsafe {
                 var sourcePtr = (ushort*)source;
-                for (int i = 0; i < length; ++i) {
-                    destination[i] = (ushort)((*sourcePtr++) << scaling);
+                if (scaling == 0) {
+                    new ReadOnlySpan<ushort>(sourcePtr, length).CopyTo(destination);
+                } else {
+                    for (int i = 0; i < length; ++i) {
+                        destination[i] = (ushort)((*sourcePtr++) << scaling);
+                    }
                 }
             }
             return destination;

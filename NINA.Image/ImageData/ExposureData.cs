@@ -14,6 +14,7 @@
 
 using NINA.Core.Utility;
 using System;
+using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
 using NINA.Core.Model;
@@ -108,127 +109,60 @@ namespace NINA.Image.ImageData {
             }
         }
 
-        private static ushort[] ProcessAsByte(byte[,] arr, int width, int height, int length) {
-            ushort[] flatArray = new ushort[length];
-            ushort value;
-            unsafe {
-                fixed (byte* ptr = arr) {
-                    int idx = 0, row = 0;
-                    for (int i = 0; i < length; i++) {
-                        value = (ushort)ptr[i];
+        /// <summary>
+        /// Turns a [x, y] array into a row major array, narrowing each value to its low 16 bits.
+        /// Works in tiles because one of the two sides is always accessed with a stride of a full column or row.
+        /// </summary>
+        private static unsafe ushort[] Transpose<T>(T[,] arr) where T : unmanaged, INumberBase<T> {
+            // Few source columns per tile avoid cache set conflicts for sensors with power of two dimensions
+            const int tileWidth = 16;
+            const int tileHeight = 64;
 
-                        idx = ((i % height) * width) + row;
-                        if ((i % (height)) == (height - 1)) row++;
+            int width = arr.GetLength(0);
+            int height = arr.GetLength(1);
+            ushort[] flatArray = GC.AllocateUninitializedArray<ushort>(width * height);
 
-                        ushort b = value;
-                        flatArray[idx] = b;
+            fixed (T* source = arr)
+            fixed (ushort* target = flatArray) {
+                for (int tileY = 0; tileY < height; tileY += tileHeight) {
+                    int endY = Math.Min(tileY + tileHeight, height);
+
+                    for (int tileX = 0; tileX < width; tileX += tileWidth) {
+                        int endX = Math.Min(tileX + tileWidth, width);
+
+                        for (int y = tileY; y < endY; y++) {
+                            T* column = source + (long)tileX * height + y;
+                            ushort* row = target + (long)y * width;
+
+                            for (int x = tileX; x < endX; x++, column += height) {
+                                row[x] = ushort.CreateTruncating(*column);
+                            }
+                        }
                     }
                 }
             }
-            return flatArray;
-        }
 
-        private static ushort[] ProcessAsShort(short[,] arr, int width, int height, int length) {
-            ushort[] flatArray = new ushort[length];
-            ushort value;
-            unsafe {
-                fixed (short* ptr = arr) {
-                    int idx = 0, row = 0;
-                    for (int i = 0; i < length; i++) {
-                        value = (ushort)ptr[i];
-
-                        idx = ((i % height) * width) + row;
-                        if ((i % (height)) == (height - 1)) row++;
-
-                        ushort b = value;
-                        flatArray[idx] = b;
-                    }
-                }
-            }
-            return flatArray;
-        }
-
-        private static ushort[] ProcessAsUShort(ushort[,] arr, int width, int height, int length) {
-            ushort[] flatArray = new ushort[length];
-            ushort value;
-            unsafe {
-                fixed (ushort* ptr = arr) {
-                    int idx = 0, row = 0;
-                    for (int i = 0; i < length; i++) {
-                        value = (ushort)ptr[i];
-
-                        idx = ((i % height) * width) + row;
-                        if ((i % (height)) == (height - 1)) row++;
-
-                        ushort b = value;
-                        flatArray[idx] = b;
-                    }
-                }
-            }
-            return flatArray;
-        }
-
-        private static ushort[] ProcessAsUInt(uint[,] arr, int width, int height, int length) {
-            ushort[] flatArray = new ushort[length];
-            ushort value;
-            unsafe {
-                fixed (uint* ptr = arr) {
-                    int idx = 0, row = 0;
-                    for (int i = 0; i < length; i++) {
-                        value = (ushort)ptr[i];
-
-                        idx = ((i % height) * width) + row;
-                        if ((i % (height)) == (height - 1)) row++;
-
-                        ushort b = value;
-                        flatArray[idx] = b;
-                    }
-                }
-            }
-            return flatArray;
-        }
-        private static ushort[] ProcessAsInt(int[,] arr, int width, int height, int length) {
-            ushort[] flatArray = new ushort[length];
-            ushort value;
-            unsafe {
-                fixed (int* ptr = arr) {
-                    int idx = 0, row = 0;
-                    for (int i = 0; i < length; i++) {
-                        value = (ushort)ptr[i];
-
-                        idx = ((i % height) * width) + row;
-                        if ((i % (height)) == (height - 1)) row++;
-
-                        ushort b = value;
-                        flatArray[idx] = b;
-                    }
-                }
-            }
             return flatArray;
         }
 
         private static ushort[] FlipAndConvert2d(Array input) {
             using (MyStopWatch.Measure("FlipAndConvert2d")) {
-                int width = input.GetLength(0);
-                int height = input.GetLength(1);
-                int length = width * height;
-                ushort[] flatArray = new ushort[length];
-
                 if (input.GetType() == typeof(byte[,])) {
-                    return ProcessAsByte((byte[,])input, width, height, length);
+                    return Transpose((byte[,])input);
                 } else if (input.GetType() == typeof(short[,])) {
-                    return ProcessAsShort((short[,])input, width, height, length);
+                    return Transpose((short[,])input);
                 } else if (input.GetType() == typeof(ushort[,])) {
-                    return ProcessAsUShort((ushort[,])input, width, height, length);
+                    return Transpose((ushort[,])input);
                 } else if (input.GetType() == typeof(uint[,])) {
-                    return ProcessAsUInt((uint[,])input, width, height, length);
+                    return Transpose((uint[,])input);
                 } else if (input.GetType() == typeof(int[,])) {
-                    return ProcessAsInt((int[,])input, width, height, length);
+                    return Transpose((int[,])input);
                 } else {
                     throw new NotSupportedException("Unsupported data type");
                 }
             }
         }
+
         private static int[] FlipAndProcessAsInt(int[,] arr, int width, int height, int length) {
             int[] flatArray = new int[length];
             int value;
