@@ -41,7 +41,7 @@
             x:Name="ListBox"
             Background="{StaticResource BackgroundBrush}"
             BorderBrush="Transparent"
-            ItemsSource="{Binding Path=Thumbnails}"
+            ItemsSource="{Binding Path=ThumbnailItems}"
             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
             ScrollViewer.ScrollChanged="ScrollViewer_ScrollChanged"
             ScrollViewer.VerticalScrollBarVisibility="Auto"

@@ -46,6 +46,28 @@ namespace NINA.Image.ImageData {
             this.BayerPattern = bayerPattern;
         }
 
+        private DebayeredImage(
+            DebayeredPixels debayeredPixels,
+            IImageData rawImageData,
+            bool saveColorChannels,
+            bool saveLumChannels,
+            SensorType bayerPattern,
+            IProfileService profileService,
+            IStarDetection starDetection,
+            IStarAnnotator starAnnotator) :
+            this(null, rawImageData, debayeredPixels.Channels, saveColorChannels, saveLumChannels, bayerPattern, profileService, starDetection, starAnnotator) {
+            this.Pixels = debayeredPixels;
+        }
+
+        /// <summary>
+        /// The pixels of the original image. Null for a stretched image, which only has its bitmap.
+        /// </summary>
+        internal DebayeredPixels Pixels { get; }
+
+        private protected override BitmapSource GetOriginalImage() {
+            return Pixels != null ? Pixels.GetBitmap() : base.GetOriginalImage();
+        }
+
         public static IDebayeredImage Debayer(
             IRenderedImage imageData,
             IProfileService profileService,
@@ -54,11 +76,9 @@ namespace NINA.Image.ImageData {
             bool saveColorChannels = false,
             bool saveLumChannel = false,
             SensorType bayerPattern = SensorType.RGGB) {
-            var debayeredImage = ImageUtility.Debayer(imageData.Image, System.Drawing.Imaging.PixelFormat.Format16bppGrayScale, saveColorChannels, saveLumChannel, bayerPattern);
             return new DebayeredImage(
-                image: debayeredImage.ImageSource,
+                debayeredPixels: new DebayeredPixels(imageData.Image, saveColorChannels, saveLumChannel, bayerPattern),
                 rawImageData: imageData.RawImageData,
-                debayeredData: debayeredImage.Data,
                 saveColorChannels: saveColorChannels,
                 saveLumChannels: saveLumChannel,
                 bayerPattern: bayerPattern,

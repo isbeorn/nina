@@ -13,12 +13,16 @@
 #endregion "copyright"
 
 using NINA.Core.Utility.Extensions;
+using NINA.Image.ImageAnalysis;
 using System;
 using System.Globalization;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace NINA.WPF.Base.View {
 
@@ -31,6 +35,11 @@ namespace NINA.WPF.Base.View {
         private Point? lastDragPoint;
 
         private double fittingScale = 1;
+
+        // Images are numbered, so that a copy that took a while never replaces something newer.
+        private int imageNumber;
+        private int shownImageNumber;
+        private bool isCreatingDisplayCopy;
 
         public object PART_ScrollViewerBinding => PART_ScrollViewer;
 
@@ -49,6 +58,8 @@ namespace NINA.WPF.Base.View {
             PART_ScaleTransform.ScaleX = fittingScale;
             PART_ScaleTransform.ScaleY = fittingScale;
             PART_TextblockScale.Text = 1d.ToString("P0", CultureInfo.InvariantCulture);
+
+            IsVisibleChanged += OnIsVisibleChanged;
         }
 
         public static readonly DependencyProperty RightMouseButtonDownCommandProperty =
@@ -116,7 +127,7 @@ namespace NINA.WPF.Base.View {
         }
 
         public static readonly DependencyProperty ImageProperty =
-            DependencyProperty.Register(nameof(Image), typeof(BitmapSource), typeof(ImageView));
+            DependencyProperty.Register(nameof(Image), typeof(BitmapSource), typeof(ImageView), new PropertyMetadata(null, OnImageChanged));
 
         public BitmapSource Image {
             get => (BitmapSource)GetValue(ImageProperty);
@@ -139,20 +150,91 @@ namespace NINA.WPF.Base.View {
             DependencyProperty.Register(nameof(ImageFlip), typeof(double), typeof(ImageView), new PropertyMetadata(1d));
 
         public double RectangleOpacity {
-            get => (double)GetValue(OpacityProperty);
-            set => SetValue(OpacityProperty, value);
+            get => (double)GetValue(RectangleOpacityProperty);
+            set => SetValue(RectangleOpacityProperty, value);
         }
 
         public static readonly DependencyProperty RectangleOpacityProperty =
             DependencyProperty.Register(nameof(RectangleOpacity), typeof(double), typeof(ImageView));
 
         public int RectangleFontSize {
-            get => (int)GetValue(OpacityProperty);
-            set => SetValue(OpacityProperty, value);
+            get => (int)GetValue(RectangleFontSizeProperty);
+            set => SetValue(RectangleFontSizeProperty, value);
         }
 
         public static readonly DependencyProperty RectangleFontSizeProperty =
             DependencyProperty.Register(nameof(RectangleFontSize), typeof(int), typeof(ImageView));
+
+        private static void OnImageChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) {
+            var view = (ImageView)d;
+            view.imageNumber++;
+            view.ShowNewestImage();
+        }
+
+        private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e) {
+            DisplayBitmap.OnViewVisibilityChanged((bool)e.NewValue);
+
+            if (IsVisible && imageNumber > shownImageNumber) {
+                ShowNewestImage();
+            }
+        }
+
+        private void ShowNewestImage() {
+            if (!DisplayBitmap.NeedsCopy(Image)) {
+                ShowImage(Image, Image, imageNumber);
+            } else if (!IsVisible) {
+                // The number stays, so that the image is still shown when the view becomes visible.
+                ShowImage(Image, CreatePlaceholder(Image), shownImageNumber);
+            } else if (!isCreatingDisplayCopy) {
+                isCreatingDisplayCopy = true;
+                var image = Image;
+                var number = imageNumber;
+                Task.Run(() => CreateDisplayCopy(image, number));
+            }
+        }
+
+        /// <summary>
+        /// WPF also converts images in hidden views, on the UI thread. The empty placeholder prevents that. It has the size of the
+        /// image, so that the view keeps its zoom and scroll position.
+        /// </summary>
+        private static DrawingImage CreatePlaceholder(BitmapSource image) {
+            var area = new RectangleGeometry(new Rect(0, 0, image.Width, image.Height));
+            var placeholder = new DrawingImage(new GeometryDrawing(Brushes.Transparent, null, area));
+            placeholder.Freeze();
+            return placeholder;
+        }
+
+        private void CreateDisplayCopy(BitmapSource image, int number) {
+            var copy = DisplayBitmap.Get(image);
+            Dispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(() => OnDisplayCopyCreated(image, copy, number)));
+        }
+
+        private void OnDisplayCopyCreated(BitmapSource image, BitmapSource copy, int number) {
+            isCreatingDisplayCopy = false;
+
+            if (number > shownImageNumber) {
+                ShowImage(image, copy, number);
+            }
+
+            if (imageNumber > shownImageNumber) {
+                ShowNewestImage();
+            }
+        }
+
+        private void ShowImage(BitmapSource image, ImageSource displayedImage, int number) {
+            PART_Image.Source = displayedImage;
+            shownImageNumber = number;
+
+            // Runs after the rendering pass, which still uses the image before.
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => ReportShown(image)));
+        }
+
+        private void ReportShown(BitmapSource image) {
+            // A view on a hidden tab has the image at once, but the visible one still draws the image before.
+            if (IsVisible || !DisplayBitmap.IsAnyViewVisible) {
+                DisplayBitmap.SetShown(image);
+            }
+        }
 
         private void Sv_SizeChanged(object sender, SizeChangedEventArgs e) {
             RecalculateScalingFactors();

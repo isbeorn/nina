@@ -17,6 +17,7 @@ using NINA.Core.Utility;
 using NINA.Core.Utility.Notification;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Equipment.Model;
+using NINA.Image.ImageAnalysis;
 using NINA.Image.Interfaces;
 using NINA.Equipment.Equipment.MyCamera;
 using NINA.Profile.Interfaces;
@@ -27,6 +28,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
+using System.Windows.Media;
 using static NINA.Equipment.Model.CaptureSequence;
 using NINA.Equipment.Equipment;
 using NINA.WPF.Base.Interfaces.ViewModel;
@@ -42,6 +44,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace NINA.ViewModel.Imaging {
 
     internal partial class AnchorableSnapshotVM : DockableVM, ICameraConsumer, IFilterWheelConsumer, IAnchorableSnapshotVM {
+        private const double SubSamplePreviewSize = 1000;
+
         private CancellationTokenSource _captureImageToken;
         private CancellationTokenSource _liveViewCts;
         private bool _liveViewEnabled;
@@ -402,8 +406,7 @@ namespace NINA.ViewModel.Imaging {
                     }
 
                     if (!SnapSubSample && !savedFullImageWhileLooping) {
-                        var renderedImage = await prepareTask;
-                        Image = renderedImage.Image;
+                        Image = await CreateSubSamplePreview(prepareTask);
                         savedFullImageWhileLooping = IsLooping;
                     }
 
@@ -423,6 +426,28 @@ namespace NINA.ViewModel.Imaging {
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// The subsample panel shows the last full snapshot at a small size. A reduced copy avoids keeping the whole frame in memory until the next snapshot.
+        /// </summary>
+        private static async Task<BitmapSource> CreateSubSamplePreview(Task<IRenderedImage> prepareTask) {
+            var image = (await prepareTask).Image;
+
+            if (image?.CheckAccess() != true || !image.IsFrozen) {
+                return image;
+            }
+
+            var scale = SubSamplePreviewSize / Math.Max(image.PixelWidth, image.PixelHeight);
+            if (scale >= 1) {
+                return image;
+            }
+
+            return await Task.Run(() => CreateReducedCopy(image, scale));
+        }
+
+        internal static BitmapSource CreateReducedCopy(BitmapSource image, double scale) {
+            return BitmapCopy.Create(new TransformedBitmap(image, new ScaleTransform(scale, scale)));
         }
 
         public void UpdateDeviceInfo(FilterWheelInfo deviceInfo) {

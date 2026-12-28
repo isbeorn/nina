@@ -46,7 +46,8 @@ namespace NINA.ViewModel {
 
         private IImageControlVM _imageControl;
 
-        private Task<IRenderedImage> _imageProcessingTask;
+        // Tracks completion only. The prepare task itself would keep its frame in memory until the next capture.
+        private Task _imageProcessingTask = Task.CompletedTask;
 
         private ApplicationStatus _status;
 
@@ -195,7 +196,7 @@ namespace NINA.ViewModel {
                 metaData.Target.Coordinates = metaData.Telescope.Coordinates;
         }
 
-        private Task<IExposureData> CaptureImage(
+        private Task<(IExposureData Data, Task<IRenderedImage> PrepareTask)> CaptureImage(
                 CaptureSequence sequence,
                 PrepareImageParameters parameters,
                 CancellationToken token,
@@ -205,6 +206,7 @@ namespace NINA.ViewModel {
             return Task.Run(async () => {
                 try {
                     IExposureData data = null;
+                    Task<IRenderedImage> prepareTask = null;
                     //Asynchronously wait to enter the Semaphore. If no-one has been granted access to the Semaphore, code execution will proceed, otherwise this thread waits here until the semaphore is released
                     progress.Report(new ApplicationStatus() { Status = Loc.Instance["LblWaitingForCamera"] });
                     await semaphoreSlim.WaitAsync(token);
@@ -249,12 +251,12 @@ namespace NINA.ViewModel {
 
                         if (!skipProcessing) {
                             //Wait for previous prepare image task to complete
-                            if (_imageProcessingTask != null && !_imageProcessingTask.IsCompleted) {
+                            if (!_imageProcessingTask.IsCompleted) {
                                 progress.Report(new ApplicationStatus() { Status = Loc.Instance["LblWaitForImageProcessing"] });
                                 await _imageProcessingTask;
                             }
 
-                            _imageProcessingTask = PrepareImage(data, parameters, token);
+                            prepareTask = PrepareImage(data, parameters, token);
                         }
                     } catch (OperationCanceledException) {
                         cameraMediator.AbortExposure();
@@ -280,7 +282,7 @@ namespace NINA.ViewModel {
                         progress.Report(new ApplicationStatus() { Status = "" });
                         semaphoreSlim.Release();
                     }
-                    return data;
+                    return (data, prepareTask);
                 } finally {
                     progress.Report(new ApplicationStatus() { Status = string.Empty });
                 }
@@ -303,16 +305,17 @@ namespace NINA.ViewModel {
             PrepareImageParameters parameters,
             CancellationToken token,
             IProgress<ApplicationStatus> progress) {
-            var iarr = await CaptureImage(sequence, parameters, token, string.Empty);
-            if (iarr != null) {
-                return await _imageProcessingTask;
+            var capture = await CaptureImage(sequence, parameters, token, string.Empty);
+            if (capture.PrepareTask != null) {
+                return await capture.PrepareTask;
             } else {
                 return null;
             }
         }
 
-        public Task<IExposureData> CaptureImage(CaptureSequence sequence, CancellationToken token, IProgress<ApplicationStatus> progress, string targetName = "") {
-            return CaptureImage(sequence, new PrepareImageParameters(), token, targetName, true);
+        public async Task<IExposureData> CaptureImage(CaptureSequence sequence, CancellationToken token, IProgress<ApplicationStatus> progress, string targetName = "") {
+            var capture = await CaptureImage(sequence, new PrepareImageParameters(), token, targetName, true).ConfigureAwait(false);
+            return capture.Data;
         }
 
         public void DestroyImage() {
@@ -333,20 +336,19 @@ namespace NINA.ViewModel {
             IExposureData data,
             PrepareImageParameters parameters,
             CancellationToken cancelToken) {
-            _imageProcessingTask = Task.Run(async () => {
+            return TrackImageProcessing(Task.Run(async () => {
                 var imageData = await data.ToImageData(progress, cancelToken);
                 var processedData = await ImageControl.PrepareImage(imageData, parameters, cancelToken);
                 await ImgStatisticsVM.UpdateStatistics(imageData);
                 return processedData;
-            }, cancelToken);
-            return _imageProcessingTask;
+            }, cancelToken));
         }
 
         public Task<IRenderedImage> PrepareImage(
             IImageData data,
             PrepareImageParameters parameters,
             CancellationToken cancelToken) {
-            _imageProcessingTask = Task.Run(async () => {
+            return TrackImageProcessing(Task.Run(async () => {
                 try {
                     var processedData = await ImageControl.PrepareImage(data, parameters, cancelToken);
                     await ImgStatisticsVM.UpdateStatistics(data);
@@ -358,8 +360,17 @@ namespace NINA.ViewModel {
                     Notification.ShowError(String.Format(Loc.Instance["LblPrepareImageFailed"], e.Message));
                     throw;
                 }
-            }, cancelToken);
-            return _imageProcessingTask;
+            }, cancelToken));
+        }
+
+        private Task<IRenderedImage> TrackImageProcessing(Task<IRenderedImage> prepareTask) {
+            _imageProcessingTask = prepareTask.ContinueWith(
+                static _ => { },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+
+            return prepareTask;
         }
 
         public void SetImage(BitmapSource img) {

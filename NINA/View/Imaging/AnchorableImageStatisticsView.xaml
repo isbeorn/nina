@@ -142,7 +142,7 @@
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    Text="{Binding ImageStatistics.Result.Min}" />
+                                    Text="{Binding ImageStatistics.Result.Min, IsAsync=True}" />
                                 <TextBlock Text=" (" />
                                 <TextBlock
                                     HorizontalAlignment="Center"
@@ -160,7 +160,7 @@
                                 <TextBlock
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
-                                    Text="{Binding ImageStatistics.Result.Max}" />
+                                    Text="{Binding ImageStatistics.Result.Max, IsAsync=True}" />
                                 <TextBlock Text=" (" />
                                 <TextBlock
                                     HorizontalAlignment="Center"

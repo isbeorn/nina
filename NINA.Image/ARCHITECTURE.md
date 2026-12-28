@@ -54,6 +54,20 @@ The data flow is explicit in the code:
 - `RawConverter/RawConverterFactory.cs`
   Creates the LibRaw converter. Legacy profile settings are retained only for migration compatibility.
 
+## Pixel Ownership
+
+- Statistics, preview, star detection and the save read the same `IImageArray` at the same time and without a copy. Nobody may write to the array after it was handed over.
+- The stretch takes over the pixels of a `DebayeredImage`. Its `OriginalImage` is created on the first read and then debayers the frame again, so do not read it for every frame.
+- `LRGBArrays` creates the channels of a debayered image when they are read for the first time. Code that neither changes the luminance nor hands it out uses `ReadOnlyLum`. `ReleaseLum` can then free it once the frame is processed. A luminance that was read through the public `Lum` stays with the frame, because the reader may have changed it.
+
+## Bitmaps On Worker Threads
+
+- Use `BitmapSource.Create`, `CopyPixels` and the WPF converters (`TransformedBitmap`, `CroppedBitmap`, `FormatConvertedBitmap`) on worker threads. `WriteableBitmap`, `RenderTargetBitmap` and visuals register a media context that keeps the dispatcher of the thread and its handles until the application exits. Code that needs them runs on its own thread and shuts down the dispatcher of that thread, like `AberrationInspectorVM` in `NINA`.
+- `BitmapCopy.Create` detaches a scaled, cropped or converted bitmap from its source. `CachedBitmap` and `BitmapFrame` keep the full frame alive.
+- `DisplayBitmap.Get` returns a copy in a format that WPF composes directly. Without it WPF converts the whole frame on the UI thread when it first draws it. The copy is shared by all users of a frame and lives as long as the frame. Only frozen images get one.
+- `FrameReduction` creates thumbnails of 16 bit frames directly from their rows. Use it only when `DisplayBitmap.IsCopyExpected` is false, otherwise it is cheaper to share the display copy.
+- `DisplayBitmap.WhenShown` completes when an `ImageView` has drawn the image and released the one before. It never completes without a panel, so image processing must not await it. `ReplacedFrameCollector` in `NINA` attaches a continuation instead.
+
 ## File Formats And Native Dependencies
 
 The project is responsible for the code that understands supported image formats, but not for shipping every native dependency. The current code path in `BaseImageData` handles:
@@ -92,6 +106,12 @@ Project references:
 - `Accord.Imaging (NETStandard)`
 
 `NINA.Image` is used by the equipment layer, plate solving, WPF/UI layers, the main app, and tests. That makes it a shared computational library rather than a feature module.
+
+## Star Detection Contracts
+
+- `StarDetection.GetResizeFactor` selects the size of the analyzed image. High sensitivity uses half the size up to 2.5 arcseconds per pixel or without a known scale and two thirds above, Highest always two thirds and Normal a width of 1552 pixels. No sensitivity goes below 1552 pixels. The scale includes the binning. A change shifts star count and HFR, which users compare with limits of their own, so it needs a release note.
+- `CannyKernel`, `ResizeKernel`, `MedianKernel` and `StructureKernel` replace Accord filters inside the detection and return the same bytes. Plugins call the Accord filters directly, so their output is part of the contract as well. `StarDetectionKernelTest` and `AccordFilterEquivalenceTest` compare with reference implementations.
+- `AggressiveOptimization` is for vector loops whose first frames were measured to be slow. Such methods have no precompiled code and are recompiled only after many calls. The attribute also turns off profile guided optimization and precompilation, so do not add it without a measurement.
 
 ## Contribution Notes
 

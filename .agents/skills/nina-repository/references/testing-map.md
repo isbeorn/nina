@@ -48,7 +48,7 @@ Use the solution-root [`.runsettings`](../../../../.runsettings) for Visual Stud
 | Profile persistence/settings/service | `NINA.Test.ProfileTest` or specific fixtures such as `PluginSettingsTest`, `PluginOptionsAccessorTest`, `ProfilePersistenceTest`, `ProfileServiceBehaviorTest` | plugin tests, profile-switch sequencer tests, and changed consumers of profile settings |
 | Image data model/metadata/patterns | `NINA.Test.ImageDataTest`, `NINA.Test.ImageMetaDataTest`, `NINA.Test.FilePatternTest`, `NINA.Test.Image.ExposureDataFactoryTest` | image history, autofocus, plate solving, sequencer imaging items |
 | FITS/XISF/file format I/O | `NINA.Test.FITSTest`, `NINA.Test.XISFTest`, `NINA.Test.Image.FileFormat` | `NINA.Test.Image`, runtime native asset/output checks |
-| Bayer/debayer/image analysis | `NINA.Test.Image.ImageAnalysis.BayerFilter16bppTests`, `NINA.Test.Image.ImageAnalysis.ImageAnalysisUtilityBehaviorTest` | autofocus and star-detection consumers; slow `BayerFilter16bppRealWorldFormats` cases are ignored by default |
+| Bayer/debayer/image analysis | `NINA.Test.Image.ImageAnalysis.BayerFilter16bppTests`, `NINA.Test.Image.ImageAnalysis.BayerFilter16bppBehaviorTest`, `NINA.Test.Image.ImageAnalysis.ImageAnalysisUtilityBehaviorTest` | autofocus and star-detection consumers; slow `BayerFilter16bppRealWorldFormats` cases are ignored by default |
 | Star detection measurements | `NINA.Test.Image.StarDetectionMeasurementTest` | `NINA.Test.Autofocus`, plate solving, image history, sequencer imaging items |
 | Image history VM | `NINA.Test.ImageHistoryVMTest` | image model/file pattern tests |
 | Autofocus fitting/report/VM | `NINA.Test.Autofocus` | sequencer autofocus item/trigger tests and star detection tests |

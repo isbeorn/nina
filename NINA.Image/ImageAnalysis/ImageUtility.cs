@@ -201,7 +201,11 @@ namespace NINA.Image.ImageAnalysis {
         }
 
         public static Bitmap Convert16BppTo8Bpp(BitmapSource source) {
-            using(MyStopWatch.Measure()) { 
+            if (source.Format == PixelFormats.Gray16) {
+                return GrayConversion.ToGray8(source);
+            }
+
+            using (MyStopWatch.Measure()) {
                 using (var bmp = BitmapFromSource(source)) {
                     return Accord.Imaging.Image.Convert16bppTo8bpp(bmp);
                 }
@@ -241,49 +245,11 @@ namespace NINA.Image.ImageAnalysis {
 
         public static DebayeredImageData Debayer(Bitmap bmp, bool saveColorChannels = false, bool saveLumChannel = false, SensorType bayerPattern = SensorType.RGGB) {
             using (MyStopWatch.Measure()) {
-                var filter = new BayerFilter16bpp();
-                filter.SaveColorChannels = saveColorChannels;
-                filter.SaveLumChannel = saveLumChannel;
-
-                Logger.Debug($"Debayering pattern {bayerPattern}");
-
-                switch (bayerPattern) {
-                    case SensorType.RGGB:
-                        filter.BayerPattern = new int[,] { { RGB.B, RGB.G }, { RGB.G, RGB.R } };
-                        break;
-
-                    case SensorType.RGBG:
-                        filter.BayerPattern = new int[,] { { RGB.G, RGB.B }, { RGB.G, RGB.R } };
-                        break;
-
-                    case SensorType.GRGB:
-                        filter.BayerPattern = new int[,] { { RGB.B, RGB.G }, { RGB.R, RGB.G } };
-                        break;
-
-                    case SensorType.GRBG:
-                        filter.BayerPattern = new int[,] { { RGB.G, RGB.B }, { RGB.R, RGB.G } };
-                        break;
-
-                    case SensorType.GBGR:
-                        filter.BayerPattern = new int[,] { { RGB.R, RGB.G }, { RGB.B, RGB.G } };
-                        break;
-
-                    case SensorType.GBRG:
-                        filter.BayerPattern = new int[,] { { RGB.G, RGB.R }, { RGB.B, RGB.G } };
-                        break;
-
-                    case SensorType.BGRG:
-                        filter.BayerPattern = new int[,] { { RGB.G, RGB.R }, { RGB.G, RGB.B } };
-                        break;
-
-                    case SensorType.BGGR:
-                        filter.BayerPattern = new int[,] { { RGB.R, RGB.G }, { RGB.G, RGB.B } };
-                        break;
-
-                    default:
-                        throw new InvalidImagePropertiesException(string.Format(Loc.Instance["LblUnsupportedCfaPattern"], bayerPattern));
-                }
-
+                var filter = new BayerFilter16bpp {
+                    BayerPattern = GetBayerPattern(bayerPattern),
+                    SaveColorChannels = saveColorChannels,
+                    SaveLumChannel = saveLumChannel
+                };
                 DebayeredImageData debayered = new DebayeredImageData();
                 using (var debayeredBitmap = filter.Apply(bmp)) {
                     debayered.ImageSource = ConvertBitmap(debayeredBitmap, PixelFormats.Rgb48);
@@ -292,6 +258,22 @@ namespace NINA.Image.ImageAnalysis {
                 debayered.Data = filter.LRGBArrays;
                 return debayered;
             }
+        }
+
+        internal static int[,] GetBayerPattern(SensorType bayerPattern) {
+            Logger.Debug($"Debayering pattern {bayerPattern}");
+
+            return bayerPattern switch {
+                SensorType.RGGB => new int[,] { { RGB.B, RGB.G }, { RGB.G, RGB.R } },
+                SensorType.RGBG => new int[,] { { RGB.G, RGB.B }, { RGB.G, RGB.R } },
+                SensorType.GRGB => new int[,] { { RGB.B, RGB.G }, { RGB.R, RGB.G } },
+                SensorType.GRBG => new int[,] { { RGB.G, RGB.B }, { RGB.R, RGB.G } },
+                SensorType.GBGR => new int[,] { { RGB.R, RGB.G }, { RGB.B, RGB.G } },
+                SensorType.GBRG => new int[,] { { RGB.G, RGB.R }, { RGB.B, RGB.G } },
+                SensorType.BGRG => new int[,] { { RGB.G, RGB.R }, { RGB.G, RGB.B } },
+                SensorType.BGGR => new int[,] { { RGB.R, RGB.G }, { RGB.G, RGB.B } },
+                _ => throw new InvalidImagePropertiesException(string.Format(Loc.Instance["LblUnsupportedCfaPattern"], bayerPattern))
+            };
         }
 
         public static ColorPalette GetGrayScalePalette() {
@@ -311,6 +293,11 @@ namespace NINA.Image.ImageAnalysis {
         public static Task<BitmapSource> Stretch(IRenderedImage image, double factor, double blackClipping) {
             return Task.Run(async () => {
                 var imageStatistics = await image.RawImageData.Statistics.Task;
+                if (image is DebayeredImage { Pixels: { } pixels }) {
+                    var map = GetStretchMap(imageStatistics, factor, blackClipping);
+                    return pixels.CreateBitmap(map, map, map);
+                }
+
                 if (image.OriginalImage.Format == PixelFormats.Gray16) {
                     using (var bmp = ImageUtility.BitmapFromSource(image.OriginalImage, System.Drawing.Imaging.PixelFormat.Format16bppGrayScale)) {
                         return Stretch(imageStatistics, bmp, image.OriginalImage.Format, factor, blackClipping);
@@ -327,16 +314,32 @@ namespace NINA.Image.ImageAnalysis {
 
         public static Task<BitmapSource> StretchUnlinked(IDebayeredImage data, double factor, double blackClipping) {
             return Task.Run(async () => {
-                if (data.OriginalImage.Format != PixelFormats.Rgb48) {
+                var pixels = (data as DebayeredImage)?.Pixels;
+                if (pixels == null && data.OriginalImage.Format != PixelFormats.Rgb48) {
                     throw new NotSupportedException();
-                } else {
-                    var asyncR = Task.Run(() => ImageData.ImageStatistics.Create(data.RawImageData.Properties, data.DebayeredData.Red));
-                    var asyncG = Task.Run(() => ImageData.ImageStatistics.Create(data.RawImageData.Properties, data.DebayeredData.Green));
-                    var asyncB = Task.Run(() => ImageData.ImageStatistics.Create(data.RawImageData.Properties, data.DebayeredData.Blue));
-                    await Task.WhenAll(asyncR, asyncG, asyncB);
-                    using (var img = ImageUtility.BitmapFromSource(data.OriginalImage, System.Drawing.Imaging.PixelFormat.Format48bppRgb)) {
-                        return StretchUnlinked(asyncR.Result, asyncG.Result, asyncB.Result, img, data.OriginalImage.Format, factor, blackClipping);
-                    }
+                }
+
+                // Channels that were not saved are empty.
+                // Somebody who read saved ones could have changed them, so their content counts from then on.
+                bool useChannels = data.DebayeredData.AreColorsCreated && data.DebayeredData.Red.Length > 0;
+                if (pixels != null && !useChannels) {
+                    return pixels.CreateBitmap(data.RawImageData.Properties, statistics => GetStretchMap(statistics, factor, blackClipping));
+                }
+
+                var asyncR = Task.Run(() => ImageData.ImageStatistics.Create(data.RawImageData.Properties, data.DebayeredData.Red));
+                var asyncG = Task.Run(() => ImageData.ImageStatistics.Create(data.RawImageData.Properties, data.DebayeredData.Green));
+                var asyncB = Task.Run(() => ImageData.ImageStatistics.Create(data.RawImageData.Properties, data.DebayeredData.Blue));
+                await Task.WhenAll(asyncR, asyncG, asyncB);
+
+                if (pixels != null) {
+                    return pixels.CreateBitmap(
+                        GetStretchMap(asyncR.Result, factor, blackClipping),
+                        GetStretchMap(asyncG.Result, factor, blackClipping),
+                        GetStretchMap(asyncB.Result, factor, blackClipping));
+                }
+
+                using (var img = ImageUtility.BitmapFromSource(data.OriginalImage, System.Drawing.Imaging.PixelFormat.Format48bppRgb)) {
+                    return StretchUnlinked(asyncR.Result, asyncG.Result, asyncB.Result, img, data.OriginalImage.Format, factor, blackClipping);
                 }
             });
         }

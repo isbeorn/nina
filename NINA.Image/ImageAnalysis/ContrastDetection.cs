@@ -23,6 +23,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Media.Imaging;
 
 namespace NINA.Image.ImageAnalysis {
@@ -40,28 +41,33 @@ namespace NINA.Image.ImageAnalysis {
                     Stopwatch overall = Stopwatch.StartNew();
                     progress?.Report(new ApplicationStatus() { Status = "Preparing image for contrast measurement" });
 
-                    bitmapToAnalyze = ImageUtility.Convert16BppTo8Bpp(state._originalBitmapSource);
-
-                    token.ThrowIfCancellationRequested();
+                    BitmapSource source = state._originalBitmapSource;
 
                     //Crop if there is ROI
-
                     if (p.UseROI && p.InnerCropRatio < 1) {
-                        Rectangle cropRectangle = DetectionUtility.GetCropRectangle(bitmapToAnalyze, p.InnerCropRatio);
-                        Bitmap croppedBitmap = new Crop(cropRectangle).Apply(bitmapToAnalyze);
-                        bitmapToAnalyze = ReplaceBitmap(bitmapToAnalyze, croppedBitmap);
-                    }
-
-                    if (p.NoiseReduction == NoiseReductionEnum.Median) {
-                        new Median().ApplyInPlace(bitmapToAnalyze);
+                        Rectangle cropRectangle = DetectionUtility.GetCropRectangle(source.PixelWidth, source.PixelHeight, p.InnerCropRatio);
+                        source = new CroppedBitmap(source, new Int32Rect(cropRectangle.X, cropRectangle.Y, cropRectangle.Width, cropRectangle.Height));
                     }
 
                     //Make sure resizing is independent of Star Sensitivity
-                    state._resizefactor = (double)_maxWidth / bitmapToAnalyze.Width;
+                    state._resizefactor = (double)_maxWidth / source.PixelWidth;
                     state._inverseResizefactor = 1.0 / state._resizefactor;
 
-                    /* Resize to speed up manipulation */
-                    bitmapToAnalyze = DetectionUtility.ResizeForDetection(bitmapToAnalyze, _maxWidth, state._resizefactor);
+                    if (p.NoiseReduction != NoiseReductionEnum.Median && source.PixelWidth > _maxWidth && ResizeKernel.IsSupported(source)) {
+                        /* Only the median needs the full size image */
+                        bitmapToAnalyze = ResizeKernel.ReduceToGray8(source, state._resizefactor);
+                    } else {
+                        bitmapToAnalyze = GrayConversion.ToGray8(source);
+
+                        token.ThrowIfCancellationRequested();
+
+                        if (p.NoiseReduction == NoiseReductionEnum.Median) {
+                            MedianKernel.ApplyInPlace(bitmapToAnalyze);
+                        }
+
+                        /* Resize to speed up manipulation */
+                        bitmapToAnalyze = DetectionUtility.ResizeForDetection(bitmapToAnalyze, _maxWidth, state._resizefactor);
+                    }
 
                     progress?.Report(new ApplicationStatus() { Status = "Measuring Contrast" });
 
@@ -157,9 +163,9 @@ namespace NINA.Image.ImageAnalysis {
             //If image was debayered, use debayered array for star HFR and local maximum identification
             if (state.imageProperties.IsBayered && (renderedImage is IDebayeredImage)) {
                 var debayeredImage = (IDebayeredImage)renderedImage;
-                var debayeredData = debayeredImage.DebayeredData;
-                if (debayeredData != null && debayeredData.Lum != null && debayeredData.Lum.Length > 0) {
-                    state._iarr = new ImageArray(debayeredData.Lum);
+                var lum = debayeredImage.DebayeredData?.ReadOnlyLum;
+                if (lum != null && lum.Length > 0) {
+                    state._iarr = new ImageArray(lum);
                 }
             }
 

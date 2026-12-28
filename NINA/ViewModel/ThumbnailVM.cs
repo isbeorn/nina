@@ -14,6 +14,9 @@
 
 using NINA.Profile.Interfaces;
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Threading.Tasks;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -23,6 +26,7 @@ using NINA.Equipment.Interfaces.Mediator;
 using NINA.Core.Utility;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NINA.Image;
+using NINA.Image.ImageAnalysis;
 using NINA.WPF.Base.Interfaces.ViewModel;
 using NINA.WPF.Base.ViewModel;
 using NINA.Core.Locale;
@@ -38,7 +42,7 @@ namespace NINA.ViewModel {
         public ThumbnailVM(IProfileService profileService, IImagingMediator imagingMediator, IImageSaveMediator imageSaveMediator, IImageDataFactory imageDataFactory) : base(profileService) {
             Title = Loc.Instance["LblImageHistory"];
             ImageGeometry = (GeometryGroup)System.Windows.Application.Current.Resources["HistorySVG"];
-            thumbnails = new ObservableLimitedSizedStack<Thumbnail>(50);
+            Thumbnails = new ObservableLimitedSizedStack<Thumbnail>(50);
 
             this.imagingMediator = imagingMediator;
             this.imageSaveMediator = imageSaveMediator;
@@ -56,6 +60,69 @@ namespace NINA.ViewModel {
 
         [ObservableProperty]
         private ObservableLimitedSizedStack<Thumbnail> thumbnails;
+
+        /// <summary>
+        /// The content of <see cref="Thumbnails"/> for the view. <see cref="Thumbnails"/> reports every change as a reset,
+        /// for which a list control creates all of its items again.
+        /// </summary>
+        public ObservableCollection<Thumbnail> ThumbnailItems { get; } = [];
+
+#pragma warning disable CS0612 // The obsolete list type is part of IThumbnailVM
+        partial void OnThumbnailsChanged(ObservableLimitedSizedStack<Thumbnail> oldValue, ObservableLimitedSizedStack<Thumbnail> newValue) {
+#pragma warning restore CS0612
+            if (oldValue != null) {
+                oldValue.CollectionChanged -= Thumbnails_CollectionChanged;
+            }
+
+            if (newValue != null) {
+                newValue.CollectionChanged += Thumbnails_CollectionChanged;
+            }
+
+            UpdateThumbnailItems(newValue);
+        }
+
+        private void Thumbnails_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e) {
+            UpdateThumbnailItems((IEnumerable<Thumbnail>)sender);
+        }
+
+        private void UpdateThumbnailItems(IEnumerable<Thumbnail> source) {
+            // The event is raised under the write lock of the source, where only the enumerator can be used.
+            var content = new List<Thumbnail>();
+            if (source != null) {
+                foreach (var thumbnail in source) {
+                    content.Add(thumbnail);
+                }
+            }
+
+            latestThumbnails = content;
+
+            if (_dispatcher.CheckAccess()) {
+                ShowLatestThumbnails();
+            } else {
+                _dispatcher.BeginInvoke(ShowLatestThumbnails);
+            }
+        }
+
+        // Replaced as a whole and never changed, so that a delayed call shows the current content.
+        private volatile List<Thumbnail> latestThumbnails = [];
+
+        private void ShowLatestThumbnails() {
+            var latest = latestThumbnails;
+
+            for (int i = 0; i < latest.Count; i++) {
+                while (i < ThumbnailItems.Count && ThumbnailItems[i] != latest[i]) {
+                    ThumbnailItems.RemoveAt(i);
+                }
+
+                if (i == ThumbnailItems.Count) {
+                    ThumbnailItems.Add(latest[i]);
+                }
+            }
+
+            while (ThumbnailItems.Count > latest.Count) {
+                ThumbnailItems.RemoveAt(ThumbnailItems.Count - 1);
+            }
+        }
 
         private void ImagingMediator_ImagePrepared(object sender, ImagePreparedEventArgs e) {
             // When images that aren't saved are taken, they replace the the image shown. This unselects whatever is currently highlighted.
@@ -83,70 +150,72 @@ namespace NINA.ViewModel {
         }
 
         private void ImageSaveMediator_ImageSaved(object sender, ImageSavedEventArgs e) {
-            _ = AddThumbnail(e);
+            if (e.Image == null) {
+                return;
+            }
+
+            // One after the other, so that thumbnails keep the order in which the images were saved.
+            lock (thumbnailQueueLock) {
+                thumbnailQueue = thumbnailQueue.ContinueWith(
+                    _ => AddThumbnail(e),
+                    CancellationToken.None,
+                    TaskContinuationOptions.None,
+                    TaskScheduler.Default);
+            }
         }
 
         private Dispatcher _dispatcher = System.Windows.Application.Current.Dispatcher;
 
-        private async Task<bool> AddThumbnail(ImageSavedEventArgs msg) {
-            if (msg.Image != null) {
-                await _dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => {
-                    try {
-                        // WPF rendering resources are released with their owning dispatcher.
-                        var factor = 100 / msg.Image.Width;
-                        var scaledBitmap = CreateResizedImage(msg.Image, (int)(msg.Image.Width * factor), (int)(msg.Image.Height * factor), 0);
-                        scaledBitmap.Freeze();
+        private void AddThumbnail(ImageSavedEventArgs msg) {
+            try {
+                // Frozen images have no owner, others can only be read by the thread that owns them.
+                var thumbnail = msg.Image.CheckAccess()
+                    ? CreateThumbnail(msg)
+                    : _dispatcher.Invoke(() => CreateThumbnail(msg));
 
-                        var thumbnail = new Thumbnail(imageDataFactory) {
-                            ThumbnailImage = scaledBitmap,
-                            ImagePath = msg.PathToImage,
-                            FileType = msg.FileType,
-                            Duration = msg.Duration,
-                            ImageStatistics = msg.Statistics,
-                            StarDetectionAnalysis = msg.StarDetectionAnalysis,
-                            Filter = msg.Filter,
-                            IsBayered = msg.IsBayered
-                        };
+                _dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => {
+                    try {
                         Thumbnails.Add(thumbnail);
                         SelectedThumbnail = thumbnail;
                     } catch (Exception ex) {
                         Logger.Error(ex);
                     }
                 }));
+            } catch (Exception ex) {
+                Logger.Error(ex);
             }
-            return true;
         }
 
-        private static BitmapFrame CreateResizedImage(ImageSource source, int width, int height, int margin) {
-            var rect = new System.Windows.Rect(margin, margin, width - margin * 2, height - margin * 2);
+        private Thumbnail CreateThumbnail(ImageSavedEventArgs msg) {
+            var factor = 100 / msg.Image.Width;
 
-            var group = new DrawingGroup();
-            RenderOptions.SetBitmapScalingMode(group, BitmapScalingMode.HighQuality);
+            return new Thumbnail(imageDataFactory) {
+                ThumbnailImage = CreateResizedImage(msg.Image, (int)(msg.Image.Width * factor), (int)(msg.Image.Height * factor)),
+                ImagePath = msg.PathToImage,
+                FileType = msg.FileType,
+                Duration = msg.Duration,
+                ImageStatistics = msg.Statistics,
+                StarDetectionAnalysis = msg.StarDetectionAnalysis,
+                Filter = msg.Filter,
+                IsBayered = msg.IsBayered
+            };
+        }
 
-            var img = new ImageDrawing(source, rect);
-            if (img.CanFreeze) img.Freeze();
-
-            group.Children.Add(img);
-            if (group.CanFreeze) group.Freeze();
-
-            var drawingVisual = new DrawingVisual();
-            using (var drawingContext = drawingVisual.RenderOpen()) {
-                drawingContext.DrawDrawing(group);
+        internal static BitmapSource CreateResizedImage(BitmapSource image, int width, int height) {
+            // While the image panel is hidden, nothing else needs a display copy of the full frame.
+            if (!DisplayBitmap.IsCopyExpected(image) && FrameReduction.CanReduce(image, width, height)) {
+                return FrameReduction.Create(image, width, height);
             }
 
-            var resizedImage = new RenderTargetBitmap(
-                width, height,         // Resized dimensions
-                96, 96,                // Default DPI values
-                PixelFormats.Default); // Default pixel format
-            resizedImage.Render(drawingVisual);
-
-            if (resizedImage.CanFreeze) resizedImage.Freeze();
-
-            var frame = BitmapFrame.Create(resizedImage);
-            if (frame.CanFreeze) frame.Freeze();
-
-            return frame;
+            // Scaling 8 bit pixels is much faster.
+            var source = DisplayBitmap.Get(image);
+            var scale = new ScaleTransform((double)width / source.PixelWidth, (double)height / source.PixelHeight);
+            var scaled = new FormatConvertedBitmap(new TransformedBitmap(source, scale), PixelFormats.Pbgra32, null, 0);
+            return BitmapCopy.Create(scaled, dpi: 96);
         }
+
+        private readonly Lock thumbnailQueueLock = new();
+        private Task thumbnailQueue = Task.CompletedTask;
 
         private readonly IImagingMediator imagingMediator;
         private readonly IImageSaveMediator imageSaveMediator;

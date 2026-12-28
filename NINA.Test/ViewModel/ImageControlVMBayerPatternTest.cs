@@ -97,6 +97,19 @@ namespace NINA.Test.ViewModel {
             selectedPattern.Should().Be(SensorType.BGGR);
         }
 
+        [Test]
+        public async Task PrepareImage_LuminanceOfFinishedFrame_IsReleasedUnlessAPluginHasIt([Values] bool readByPlugin) {
+            var (sut, _) = CreateImageControl(BayerPatternEnum.RGGB);
+            var channels = new LRGBArrays(createLum: () => [1], createColors: null);
+            ushort[] lum = channels.ReadOnlyLum;
+            sut.ImagePrepared += (_, _) => lum = readByPlugin ? channels.Lum : lum;
+
+            await PrepareImage(sut, new ImageMetaData(), channels);
+
+            channels.IsLumCreated.Should().Be(readByPlugin);
+            channels.Lum.Should().Equal(lum);
+        }
+
         private static (ImageControlVM ImageControl, Mock<ICameraMediator> CameraMediator) CreateImageControl(
             BayerPatternEnum configuredPattern) {
             var imageSettings = new Mock<IImageSettings>();
@@ -126,13 +139,14 @@ namespace NINA.Test.ViewModel {
             return (imageControl, cameraMediator);
         }
 
-        private static async Task<SensorType> PrepareImage(ImageControlVM imageControl, ImageMetaData metadata) {
+        private static async Task<SensorType> PrepareImage(ImageControlVM imageControl, ImageMetaData metadata, LRGBArrays? channels = null) {
             var imageData = new Mock<IImageData>();
             imageData.SetupGet(x => x.Properties).Returns(new ImageProperties(2, 2, 16, true, 0, 0));
             imageData.SetupGet(x => x.MetaData).Returns(metadata);
 
             SensorType? selectedPattern = null;
             var debayeredImage = new Mock<IDebayeredImage>();
+            debayeredImage.SetupGet(x => x.DebayeredData).Returns(channels!);
             var renderedImage = new Mock<IRenderedImage>();
             renderedImage
                 .Setup(x => x.Debayer(It.IsAny<bool>(), It.IsAny<bool>(), It.IsAny<SensorType>()))

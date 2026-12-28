@@ -16,8 +16,11 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 
 namespace NINA.Image.ImageAnalysis {
 
@@ -27,8 +30,6 @@ namespace NINA.Image.ImageAnalysis {
 
         private readonly int _width;
         private readonly int _height;
-
-        private readonly ParallelOptions _pOptions = new ParallelOptions { MaxDegreeOfParallelism = 16 };
 
         public FastGaussianBlur(Bitmap image) {
             _width = image.Width;
@@ -54,38 +55,56 @@ namespace NINA.Image.ImageAnalysis {
         }
 
         public Bitmap Process(int radial) {
-            var dest = new byte[_width * _height];
-
-            gaussBlur_4(gray, dest, radial);
-
             var image = new Bitmap(_width, _height, PixelFormat.Format8bppIndexed);
             image.Palette = palette;
             var rct = new Rectangle(0, 0, image.Width, image.Height);
             var bits2 = image.LockBits(rct, ImageLockMode.ReadWrite, PixelFormat.Format8bppIndexed);
             try {
-                int stride = Math.Abs(bits2.Stride);
-                byte[] row = new byte[stride];
-
                 for (int y = 0; y < _height; y++) {
-                    Array.Clear(row, 0, row.Length);
-                    Buffer.BlockCopy(dest, y * _width, row, 0, _width);
-                    IntPtr rowPtr = IntPtr.Add(bits2.Scan0, bits2.Stride * y);
-                    Marshal.Copy(row, 0, rowPtr, row.Length);
+                    Marshal.Copy(gray, y * _width, IntPtr.Add(bits2.Scan0, bits2.Stride * y), _width);
                 }
+
+                BlurInPlace(bits2, radial);
             } finally {
                 image.UnlockBits(bits2);
             }
             return image;
         }
 
-        private void gaussBlur_4(byte[] source, byte[] dest, int r) {
-            var bxs = boxesForGauss(r, 3);
-            boxBlur_4(source, dest, _width, _height, (bxs[0] - 1) / 2);
-            boxBlur_4(dest, source, _width, _height, (bxs[1] - 1) / 2);
-            boxBlur_4(source, dest, _width, _height, (bxs[2] - 1) / 2);
+        /// <summary>
+        /// Same result as <see cref="Process"/> without a copy of the image.
+        /// </summary>
+        internal static void ApplyInPlace(Bitmap image, int radial) {
+            var bits = image.LockBits(new Rectangle(0, 0, image.Width, image.Height), ImageLockMode.ReadWrite, PixelFormat.Format8bppIndexed);
+            try {
+                BlurInPlace(bits, radial);
+            } finally {
+                image.UnlockBits(bits);
+            }
         }
 
-        private int[] boxesForGauss(int sigma, int n) {
+        /// <summary>
+        /// Runs all box blurs in one pass. A row is only overwritten after every blur has read it.
+        /// </summary>
+        private static unsafe void BlurInPlace(BitmapData bits, int radial) {
+            var blurs = new List<BoxBlur>();
+            try {
+                foreach (var box in boxesForGauss(radial, 3)) {
+                    if (box > 1) {
+                        blurs.Add(new BoxBlur(bits, blurs.LastOrDefault(), (box - 1) / 2));
+                    }
+                }
+
+                for (int y = 0; y < bits.Height && blurs.Count > 0; y++) {
+                    byte* row = (byte*)bits.Scan0 + ((long)y * bits.Stride);
+                    Unsafe.CopyBlockUnaligned(row, blurs[^1].NextRow(), (uint)bits.Width);
+                }
+            } finally {
+                blurs.ForEach(blur => blur.Dispose());
+            }
+        }
+
+        private static int[] boxesForGauss(int sigma, int n) {
             var wIdeal = Math.Sqrt((12 * sigma * sigma / n) + 1);
             var wl = (int)Math.Floor(wIdeal);
             if (wl % 2 == 0) wl--;
@@ -99,67 +118,183 @@ namespace NINA.Image.ImageAnalysis {
             return sizes.ToArray();
         }
 
-        private void boxBlur_4(byte[] source, byte[] dest, int w, int h, int r) {
-            for (var i = 0; i < source.Length; i++) dest[i] = source[i];
-            boxBlurH_4(dest, source, w, h, r);
-            boxBlurT_4(source, dest, w, h, r);
-        }
+        /// <summary>
+        /// Box blur that returns its rows from top to bottom and reads the rows of its input only when needed. It averages
+        /// horizontally first and then vertically, and rounds down both times. Pixels outside the image repeat the edge.
+        /// </summary>
+        private sealed unsafe class BoxBlur : IDisposable {
+            private const int MaxVectorRadius = 3;
 
-        private void boxBlurH_4(byte[] source, byte[] dest, int w, int h, int r) {
-            var iar = (double)1 / (r + r + 1);
-            Parallel.For(0, h, _pOptions, i => {
-                var ti = i * w;
-                var li = ti;
-                var ri = ti + r;
-                var fv = source[ti];
-                var lv = source[ti + w - 1];
-                var val = (r + 1) * fv;
-                for (var j = 0; j < r; j++) val += source[ti + j];
-                for (var j = 0; j <= r; j++) {
-                    val += source[ri++] - fv;
-                    dest[ti++] = (byte)Math.Floor(val * iar);
-                }
-                for (var j = r + 1; j < w - r; j++) {
-                    val += source[ri++] - source[li++];
-                    dest[ti++] = (byte)Math.Floor(val * iar);
-                }
-                for (var j = w - r; j < w; j++) {
-                    val += lv - source[li++];
-                    dest[ti++] = (byte)Math.Floor(val * iar);
-                }
-            });
-        }
+            private readonly BitmapData source;
+            private readonly BoxBlur previous;
+            private readonly int radius;
+            private readonly int width;
+            private readonly int height;
+            private readonly int bufferedRows;
+            private readonly double factor;
+            private readonly ushort reciprocal;
+            private readonly bool useVectors;
 
-        private void boxBlurT_4(byte[] source, byte[] dest, int w, int h, int r) {
-            var iar = (double)1 / (r + r + 1);
-            Parallel.For(0, w, _pOptions, i => {
-                var ti = i;
-                var li = ti;
-                var ri = ti + r * w;
-                var fv = source[ti];
-                var lv = source[ti + w * (h - 1)];
-                var val = (r + 1) * fv;
-                for (var j = 0; j < r; j++) val += source[ti + j * w];
-                for (var j = 0; j <= r; j++) {
-                    val += source[ri] - fv;
-                    dest[ti] = (byte)Math.Floor(val * iar);
-                    ri += w;
-                    ti += w;
+            // Horizontally blurred rows, the column sums over the rows of the current window and the current output row
+            private readonly byte* rows;
+            private readonly int* sums;
+            private readonly byte* output;
+            private int nextRow;
+
+            public BoxBlur(BitmapData source, BoxBlur previous, int radius) {
+                this.source = source;
+                this.previous = previous;
+                this.radius = radius;
+                width = source.Width;
+                height = source.Height;
+                bufferedRows = (2 * radius) + 2;
+                factor = (double)1 / (radius + radius + 1);
+                useVectors = Sse2.IsSupported && radius <= MaxVectorRadius;
+
+                // (sum * reciprocal) >> 16 equals the floating point version for every possible sum up to MaxVectorRadius
+                reciprocal = (ushort)((65536 / (radius + radius + 1)) + 1);
+
+                sums = (int*)NativeMemory.Alloc((nuint)width, (nuint)(sizeof(int) + bufferedRows + 1));
+                rows = (byte*)(sums + width);
+                output = rows + ((long)bufferedRows * width);
+            }
+
+            public void Dispose() {
+                NativeMemory.Free(sums);
+            }
+
+            /// <summary>
+            /// The returned row is valid until the next call.
+            /// </summary>
+            public byte* NextRow() {
+                if (nextRow == 0) {
+                    FillWindowAboveImage();
                 }
-                for (var j = r + 1; j < h - r; j++) {
-                    val += source[ri] - source[li];
-                    dest[ti] = (byte)Math.Floor(val * iar);
-                    li += w;
-                    ri += w;
-                    ti += w;
+
+                byte* leaving = GetBufferedRow(Math.Max(0, nextRow - radius - 1));
+                byte* entering = nextRow + radius < height ? ReadRow(nextRow + radius) : GetBufferedRow(height - 1);
+                nextRow++;
+
+                if (useVectors) {
+                    MoveWindowVectorized(leaving, entering);
+                } else {
+                    for (int x = 0; x < width; x++) {
+                        sums[x] += entering[x] - leaving[x];
+                        output[x] = (byte)Math.Floor(sums[x] * factor);
+                    }
                 }
-                for (var j = h - r; j < h; j++) {
-                    val += lv - source[li];
-                    dest[ti] = (byte)Math.Floor(val * iar);
-                    li += w;
-                    ti += w;
+
+                return output;
+            }
+
+            private void FillWindowAboveImage() {
+                for (int y = 0; y < Math.Min(radius, height); y++) {
+                    ReadRow(y);
                 }
-            });
+
+                for (int x = 0; x < width; x++) {
+                    int sum = (radius + 1) * rows[x];
+                    for (int y = 0; y < radius; y++) {
+                        sum += GetBufferedRow(Math.Min(y, height - 1))[x];
+                    }
+
+                    if (useVectors) {
+                        ((ushort*)sums)[x] = (ushort)sum;
+                    } else {
+                        sums[x] = sum;
+                    }
+                }
+            }
+
+            // Vector operations are slow calls until a method is optimized, which would affect the first frames
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+            private void MoveWindowVectorized(byte* leaving, byte* entering) {
+                var columnSums = (ushort*)sums;
+                var multiplier = Vector128.Create(reciprocal);
+                int x = 0;
+
+                for (; x <= width - Vector128<byte>.Count; x += Vector128<byte>.Count) {
+                    var added = Vector128.Load(entering + x);
+                    var removed = Vector128.Load(leaving + x);
+                    var low = Vector128.Load(columnSums + x) + Vector128.WidenLower(added) - Vector128.WidenLower(removed);
+                    var high = Vector128.Load(columnSums + x + Vector128<ushort>.Count) + Vector128.WidenUpper(added) - Vector128.WidenUpper(removed);
+
+                    low.Store(columnSums + x);
+                    high.Store(columnSums + x + Vector128<ushort>.Count);
+                    Sse2.PackUnsignedSaturate(Sse2.MultiplyHigh(low, multiplier).AsInt16(), Sse2.MultiplyHigh(high, multiplier).AsInt16()).Store(output + x);
+                }
+
+                for (; x < width; x++) {
+                    columnSums[x] += (ushort)(entering[x] - leaving[x]);
+                    output[x] = (byte)((columnSums[x] * reciprocal) >> 16);
+                }
+            }
+
+            private byte* GetBufferedRow(int y) {
+                return rows + ((long)(y % bufferedRows) * width);
+            }
+
+            private byte* ReadRow(int y) {
+                byte* input = previous != null ? previous.NextRow() : (byte*)source.Scan0 + ((long)y * source.Stride);
+                byte* row = GetBufferedRow(y);
+
+                if (useVectors) {
+                    AverageRowVectorized(input, row);
+                } else {
+                    AverageRow(input, row);
+                }
+
+                return row;
+            }
+
+            private void AverageRow(byte* input, byte* row) {
+                int sum = (radius + 1) * input[0];
+                for (int x = 0; x < radius; x++) {
+                    sum += input[Math.Min(x, width - 1)];
+                }
+
+                for (int x = 0; x < width; x++) {
+                    sum += input[Math.Min(x + radius, width - 1)] - input[Math.Max(x - radius - 1, 0)];
+                    row[x] = (byte)Math.Floor(sum * factor);
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+            private void AverageRowVectorized(byte* input, byte* row) {
+                int x = 0;
+                for (; x < Math.Min(radius, width); x++) {
+                    row[x] = AverageAt(input, x);
+                }
+
+                var multiplier = Vector128.Create(reciprocal);
+                for (; x <= width - radius - Vector128<ushort>.Count; x += Vector128<ushort>.Count) {
+                    var sum = LoadWidened(input + x - 1) + LoadWidened(input + x) + LoadWidened(input + x + 1);
+                    for (int i = 2; i <= radius; i++) {
+                        sum += LoadWidened(input + x - i) + LoadWidened(input + x + i);
+                    }
+
+                    var average = Sse2.MultiplyHigh(sum, multiplier).AsInt16();
+                    Unsafe.WriteUnaligned(row + x, Sse2.PackUnsignedSaturate(average, average).AsUInt64().ToScalar());
+                }
+
+                for (; x < width; x++) {
+                    row[x] = AverageAt(input, x);
+                }
+            }
+
+            private byte AverageAt(byte* input, int x) {
+                int sum = 0;
+                for (int i = x - radius; i <= x + radius; i++) {
+                    sum += input[Math.Clamp(i, 0, width - 1)];
+                }
+
+                return (byte)Math.Floor(sum * factor);
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            private static Vector128<ushort> LoadWidened(byte* pixels) {
+                return Vector128.WidenLower(Vector128.CreateScalarUnsafe(Unsafe.ReadUnaligned<ulong>(pixels)).AsByte());
+            }
         }
     }
 }

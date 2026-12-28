@@ -16,7 +16,6 @@ using NINA.Core.Utility;
 using NINA.Image.Interfaces;
 using System;
 using System.Collections.Immutable;
-using System.Linq;
 
 namespace NINA.Image.ImageData {
 
@@ -44,58 +43,49 @@ namespace NINA.Image.ImageData {
         }
 
         public static IImageStatistics Create(ImageProperties imageProperties, ushort[] array) {
+            /* All statistics follow from the number of occurrences of each value, so the pixels are visited only once and just get counted */
+            return Create(imageProperties, PixelValueCounter.Count(array), array.Length);
+        }
+
+        internal static IImageStatistics Create(ImageProperties imageProperties, ReadOnlySpan<int> pixelValueCounts, int count) {
             using (MyStopWatch.Measure()) {
                 long sum = 0;
                 long squareSum = 0;
-                int count = array.Length;
-                ushort min = ushort.MaxValue;
-                ushort oldmin = min;
-                ushort max = 0;
-                ushort oldmax = max;
+                int min = ushort.MaxValue;
+                int max = 0;
                 long maxOccurrences = 0;
                 long minOccurrences = 0;
 
-                /* Array mapping: pixel value -> total number of occurrences of that pixel value */
-                int[] pixelValueCounts = new int[ushort.MaxValue + 1];
-                for (var i = 0; i < array.Length; i++) {
-                    ushort val = array[i];
-
-                    sum += val;
-                    squareSum += (long)val * val;
-
-                    pixelValueCounts[val]++;
-
-                    min = Math.Min(min, val);
-                    if (min != oldmin) {
-                        minOccurrences = 0;
-                    }
-                    if (val == min) {
-                        minOccurrences += 1;
+                for (int i = 0; i < pixelValueCounts.Length; i++) {
+                    long pixelCount = pixelValueCounts[i];
+                    if (pixelCount == 0) {
+                        continue;
                     }
 
-                    max = Math.Max(max, val);
-                    if (max != oldmax) {
-                        maxOccurrences = 0;
-                    }
-                    if (val == max) {
-                        maxOccurrences += 1;
+                    sum += i * pixelCount;
+                    squareSum += (long)i * i * pixelCount;
+
+                    if (minOccurrences == 0) {
+                        min = i;
+                        minOccurrences = pixelCount;
                     }
 
-                    oldmin = min;
-                    oldmax = max;
+                    max = i;
+                    maxOccurrences = pixelCount;
                 }
 
                 double mean = sum / (double)count;
                 double variance = (squareSum - count * mean * mean) / (count);
-                double stdev = Math.Sqrt(variance);
+                /* Rounding can turn the variance of an almost constant image slightly negative */
+                double stdev = Math.Sqrt(Math.Max(0, variance));
 
                 var occurrences = 0;
                 double median = 0d;
                 int median1 = 0, median2 = 0;
-                var medianlength = array.Length / 2.0;
+                var medianlength = count / 2.0;
 
                 /* Determine median out of histogram array */
-                for (ushort i = 0; i < ushort.MaxValue; i++) {
+                for (int i = 0; i <= ushort.MaxValue; i++) {
                     occurrences += pixelValueCounts[i];
                     if (occurrences > medianlength) {
                         median1 = i;
@@ -146,13 +136,7 @@ namespace NINA.Image.ImageData {
 
                 var maxPossibleValue = (ushort)((1 << imageProperties.BitDepth) - 1);
                 var factor = (double)HISTOGRAMRESOLUTION / maxPossibleValue;
-                var histogram = pixelValueCounts
-                    .Select((value, index) => new { Index = index, Value = value })
-                    .GroupBy(
-                        x => Math.Floor((double)Math.Min(maxPossibleValue, x.Index) * factor),
-                        x => x.Value)
-                    .Select(g => new OxyPlot.DataPoint(g.Key, g.Sum()))
-                    .OrderBy(item => item.X).ToImmutableList();
+                var histogram = CreateHistogram(pixelValueCounts, maxPossibleValue, factor);
 
                 var statistics = new ImageStatistics();
                 statistics.BitDepth = imageProperties.BitDepth;
@@ -167,6 +151,27 @@ namespace NINA.Image.ImageData {
                 statistics.Histogram = histogram;
                 return statistics;
             }
+        }
+
+        private static ImmutableList<OxyPlot.DataPoint> CreateHistogram(ReadOnlySpan<int> pixelValueCounts, ushort maxPossibleValue, double factor) {
+            var histogram = ImmutableList.CreateBuilder<OxyPlot.DataPoint>();
+            double bin = Math.Floor(0 * factor);
+            int occurrences = 0;
+
+            for (int i = 0; i < pixelValueCounts.Length; i++) {
+                double currentBin = Math.Floor((double)Math.Min(maxPossibleValue, i) * factor);
+                // Equals treats NaN as one bin, which is the only bin when maxPossibleValue is 0
+                if (!currentBin.Equals(bin)) {
+                    histogram.Add(new OxyPlot.DataPoint(bin, occurrences));
+                    bin = currentBin;
+                    occurrences = 0;
+                }
+
+                occurrences += pixelValueCounts[i];
+            }
+
+            histogram.Add(new OxyPlot.DataPoint(bin, occurrences));
+            return histogram.ToImmutable();
         }
     }
 }

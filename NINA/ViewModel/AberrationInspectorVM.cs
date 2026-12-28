@@ -57,10 +57,16 @@ namespace NINA.ViewModel {
             }
         }
 
-        private void RenderMosaicImage(BitmapSource source) {
-            var panelSize = CellSize * Columns + SeparationSize * Columns;
+        private int PanelSize => CellSize * Columns + SeparationSize * Columns;
 
-            if (source.Width < panelSize || source.Height < panelSize) {
+        internal bool IsLargeEnough(BitmapSource source) {
+            return source.Width >= PanelSize && source.Height >= PanelSize;
+        }
+
+        private void RenderMosaicImage(BitmapSource source) {
+            var panelSize = PanelSize;
+
+            if (!IsLargeEnough(source)) {
                 throw new Exception(string.Format("Image too small for aberration inspector. Must be at least {0}x{0}", panelSize));
             }
 

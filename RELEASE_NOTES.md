@@ -36,10 +36,14 @@ This allows you to safely return to a stable release if needed.
 - Fixed missing synchronization in native QHY, ToupTek-family, FTDI, SBIG and Moravian SDK calls to prevent overlapping operations and premature handle release.
 - Dome parking now checks that the driver reports it is parked after movement stops and reports a failure if it is not. A fixed 10-minute timeout aborts parking if it does not complete.
 - ASCOM and Alpaca cameras now apply their reported Bayer X/Y offsets when automatically debayering previews, so non-RGGB phases display the correct colors while preserving the original image metadata.
+- Fixed a wrong picture that appeared when the unlinked stretch was switched on and the shown image was processed again.
+- Fixed the auto stretch of images with an odd width and of images with mostly saturated pixels.
 - The Connect All and Disconnect All commands can no longer run at the same time, preventing conflicting device operations during slow connections.
 - Cached Offline Sky Map and Sky Atlas image tiles now keep a stable orientation across zoom levels instead of occasionally rotating by 180 degrees.
 - Center After Drift triggers in completed or otherwise inactive sequence containers no longer consume images or publish drift results while a later container is running.
 - Launching N.I.N.A. with a nonexistent `--profileid` now writes an error log and returns a non-zero exit code instead of failing silently.
+- Plate solving always uses the image of its own exposure.
+- Changing the stretch or star detection of the shown image works again after a failed attempt and no longer brings back an older image. The Aberration Inspector shows images that are too small for it instead of keeping the previous one.
 - Sun and Moon altitude calculations no longer return transient incorrect values when plugins calculate solar-system body positions concurrently.
 - Installer upgrades and repairs now restore missing, locally changed and higher-version application files instead of potentially leaving skipped files absent.
 - Autofocus after HFR Increase HFRTrendPercentage is now calculated correctly and will no longer underestimate the change on large HFR drift
@@ -51,6 +55,10 @@ This allows you to safely return to a stable release if needed.
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata
 - Fixed excessive debug logging after disconnecting the OpenMeteo weather client
 - The native star detector now rejects stars whose refined centroid falls on any edge of the detection rectangle, preventing truncated stars from biasing autofocus measurements
+- Star detection no longer rejects all stars when they have exactly the same size.
+- Star detection, star annotation and the Bahtinov analyzer now weight red and blue correctly in color images. Star count and HFR of color cameras can change slightly.
+- Contrast detection now works with debayered images.
+- Star annotation no longer fails when two images are annotated at the same time.
 - Fixed "Slew To Alt/Az" sequence instruction incorrectly using SlewToCoordinatesAsync instead of SlewToAltAzAsync
 - Trained flat exposure settings now update the exact matching filter, binning, gain, and offset entry instead of accidentally reusing a nearby fallback match.
 - Fixed a freeze that could occur when a light exposure with new settings was added to the exposure list of a target.
@@ -91,6 +99,8 @@ This allows you to safely return to a stable release if needed.
     - The switch hub gathers all gauges and switches in one view, with names that identify their source device. Sequencer switch actions remember the selected device and channel even when their order changes.
     - The weather hub lets you choose which device supplies each reading, such as temperature, humidity or wind speed. Devices without assigned readings stay disconnected and are marked as not used.
 - The advanced sequencer now keeps the last 100 configuration edits in memory with Undo, Redo and an Edit History sidebar tab showing affected items, their locations and before/after values. History remains available during unlocked execution and preserves sequence objects and unrelated progress. Standard plugin fields participate automatically; custom plugin editors can opt in through the editor history context. The history list keeps its rows stable during editing and replay. Entries name the edited item and show compact locations, position changes and readable selection labels. Full paths can be expanded without navigating history, and moves omit incidental shifts of neighboring items. Field edits inside compound instructions such as Smart Exposure use the visible instruction's name and position. Core editor coverage includes compound exposure and flat inputs, expression text and stepper controls, coordinate fields, time-provider changes and programmable meridian-flip action sets. Optional custom property and attachment-state providers let plugins capture configuration side effects through the same path as core entities; ordinary fields need no additional interface. Template-instance edits and custom editors now resolve the correct history independently of focus. Whole-target undo preserves the sign of zero declination. Replay keeps history available for retry when a failed edit has been fully rolled back.
+- The user interface stays responsive while images and thumbnails are displayed and the Bahtinov rectangle is dragged. While taking images back to back on 2 CPU cores, the longest block of the user interface fell from up to 280 ms to below 80 ms.
+- Live view and looped snapshots with small images are faster.
 - "Cool Camera" now waits until the sensor enters the target temperature tolerance whether approaching from above or below.
 - The Legacy Sequencer can now reset progress for every target in the current Target Set with one confirmed action.
 - URLs throughout the application can now be copied from their right-click context menu.
@@ -110,7 +120,7 @@ This allows you to safely return to a stable release if needed.
 - Enhanced sequencer exit handling to more reliably detect actual changes and prevent false-positive change prompts.
 - Clicking on slew Alt/Az in the Mount equipment page with Mount drivers that do not support slewing to Alt/Az, will now fallback to slewing to RA/Dec coordinates instead of doing nothing.
 - The manual focuser step buttons now use configurable multipliers. Users can adjust the small step (default 0.5x) and large step (default 5.0x) multipliers in Options > Imaging > Autofocus.
-- Debayer algorithm has been optimized to work fast even on older CPUs
+- Images are processed much faster and with less memory, also on older CPUs. Star detection is about 15 times faster, image statistics about 4 times and debayering with auto stretch about 3 times. A complete image with 26 megapixels in mono or 12 megapixels in color, including saving, is processed 6 to 7 times faster. While taking images back to back, the peak memory of N.I.N.A. dropped from 2.3 to 1.7 GB with a color camera and from 1.3 to 1.1 GB with a mono camera.
 - Star detection and image statistics calculations have been optimized to process pixels in parallel using SIMD vectorization, resulting in a significant speedup on most CPUs.
 - DSLR RAW conversion now uses LibRaw instead of the legacy DCRaw and FreeImage converters.
 - DSLR images with the sensor temperature in the file name are saved much faster, because N.I.N.A. no longer starts exiftool for every image.
@@ -142,6 +152,8 @@ This allows you to safely return to a stable release if needed.
   - Preventing automatic tracking on unpark avoids unexpected mount movement and reduces the risk of pier collisions or other unintended motion, while ensuring consistent and predictable behavior across drivers.
 - `ImageSavedEventArgs.Image` and `BeforeFinalizeImageSavedEventArgs.Image` are null when the preview of an image failed. The image is still saved, so `ImageSaveFailed` is not raised.
 - `Wait Until Safe` instruction no longer requires a safety monitor to be connected. A disconnected safety monitor is treated as unsafe, as it could be disconnected due to communication failures.
+- With High star sensitivity, which is the default, star detection now analyzes a larger image in most setups. It finds more stars and the HFR is about 5% lower, so HFR limits that were entered by hand may need an adjustment. Only unbinned images with 1.5 to 2.5 arcseconds per pixel can be reduced more than before, which gives fewer stars and a slightly higher HFR. In images without stars, the number of false stars changes: darks of mono cameras show fewer, darks of color cameras can show more.
+- The noise reduction setting of star detection now also works on images that are up to 1552 pixels wide. Star count and HFR of these images change when it is set.
 - Plugins that register sequencer symbol functions must now use `ISymbolFunctionArguments`. Use `Count` to inspect the argument count and `Evaluate(index)` to lazily evaluate an argument. This NINA-owned contract prevents future NCalc upgrades from changing the plugin API directly.
 - `StarDetectionAnalysis.HFR` is `NaN` again when no star detection ran, as in 3.2, instead of 0. After a detection without stars it is 0.
 

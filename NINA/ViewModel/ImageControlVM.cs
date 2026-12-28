@@ -189,18 +189,35 @@ namespace NINA.ViewModel {
         private async Task<bool> InspectAberration() {
             try {
                 if(ShowAberration) { 
-                    var vm = new AberrationInspectorVM(profileService);
-                    await vm.Initialize(RenderedImage.Image);
-                    Image = vm.MosaicImage;                    
+                    await Task.Run(ShowNewestAberrationMosaic);
                 } else {
                     await ProcessImageHelper();
                 }
                 return ShowAberration;
+            } catch (OperationCanceledException) {
+                // A newer request processes the image.
+                return false;
             } catch (Exception ex) {
                 Logger.Error(ex);
                 Notification.ShowError(ex.Message);
                 return false;
             }
+        }
+
+        private async Task ShowNewestAberrationMosaic() {
+            await ss.WaitAsync();
+
+            try {
+                await ShowAberrationMosaic();
+            } finally {
+                ss.Release();
+            }
+        }
+
+        private async Task ShowAberrationMosaic() {
+            var vm = new AberrationInspectorVM(profileService);
+            await vm.Initialize(RenderedImage.Image);
+            Image = vm.MosaicImage;
         }
 
         private void Rectangle_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) {
@@ -257,8 +274,12 @@ namespace NINA.ViewModel {
         }
 
         private void BahtinovDragMove(object obj) {
+            if (!ShowBahtinovAnalyzer || Image == null) {
+                return;
+            }
+
             BahtinovRectangle.PropertyChanged -= Rectangle_PropertyChanged;
-            if (ShowBahtinovAnalyzer && Image != null) {
+            try {
                 var dragResult = (DragResult)obj;
 
                 if (dragResult.Mode == DragMode.Move) {
@@ -270,15 +291,44 @@ namespace NINA.ViewModel {
                 if (!IsLiveViewEnabled) {
                     AnalyzeBahtinov();
                 }
-
+            } finally {
                 BahtinovRectangle.PropertyChanged += Rectangle_PropertyChanged;
             }
         }
 
-        private void AnalyzeBahtinov() {
+        /// <summary>
+        /// The analysis takes long for a large rectangle. While the rectangle is dragged only its newest position counts.
+        /// </summary>
+        private Task AnalyzeBahtinov() {
+            var selection = Interlocked.Increment(ref bahtinovSelection);
+
             /* Get Pixels */
             var crop = new CroppedBitmap(Image, new Int32Rect((int)BahtinovRectangle.X, (int)BahtinovRectangle.Y, (int)BahtinovRectangle.Width, (int)BahtinovRectangle.Height));
-            BahtinovImage = new BahtinovAnalysis(crop, profileService.ActiveProfile.ColorSchemaSettings.ColorSchema.BackgroundColor).GrabBahtinov();
+            var pixels = BitmapCopy.Create(crop);
+            var backgroundColor = profileService.ActiveProfile.ColorSchemaSettings.ColorSchema.BackgroundColor;
+
+            return Task.Run(async () => {
+                await bahtinovGate.WaitAsync();
+
+                try {
+                    if (!IsNewestBahtinovSelection(selection)) {
+                        return;
+                    }
+
+                    var result = new BahtinovAnalysis(pixels, backgroundColor).GrabBahtinov();
+                    if (IsNewestBahtinovSelection(selection)) {
+                        BahtinovImage = result;
+                    }
+                } catch (Exception ex) {
+                    Logger.Error(ex);
+                } finally {
+                    bahtinovGate.Release();
+                }
+            });
+        }
+
+        private bool IsNewestBahtinovSelection(int selection) {
+            return ShowBahtinovAnalyzer && selection == Volatile.Read(ref bahtinovSelection);
         }
 
         private void ResizeRectangleBounds(ObservableRectangle rect, Vector vector, DragMode mode) {
@@ -517,25 +567,31 @@ namespace NINA.ViewModel {
 
         private async Task<bool> ProcessImageHelper() {
             try { _prepImageCancellationSource?.Cancel(); } catch { }
-            try {
-                _prepImageTask?.Wait(_prepImageCancellationSource.Token);
-            } catch (OperationCanceledException) {
-            }
             _prepImageCancellationSource?.Dispose();
             _prepImageCancellationSource = new CancellationTokenSource();
-            var renderedImage = RenderedImage;
             var token = _prepImageCancellationSource.Token;
-            if (renderedImage != null) {
-                // Image processing can run synchronously even when it returns a Task.
-                _prepImageTask = Task.Run(() => ProcessAndUpdateImage(renderedImage.ReRender(), new PrepareImageParameters(), token), token);
-                await _prepImageTask;
-            }
+
+            // Image processing can run synchronously even when it returns a Task.
+            await Task.Run(() => ReprocessImage(token), token);
             return true;
+        }
+
+        private async Task ReprocessImage(CancellationToken token) {
+            await ss.WaitAsync(token);
+
+            try {
+                // Read after the wait, a frame that was still being prepared is the one to process now.
+                var renderedImage = RenderedImage;
+                if (renderedImage != null) {
+                    await ProcessAndUpdateImage(renderedImage.ReRender(), new PrepareImageParameters(), token);
+                }
+            } finally {
+                ss.Release();
+            }
         }
 
         public AsyncCommand<bool> PrepareImageCommand { get; private set; }
 
-        private Task _prepImageTask;
         private CancellationTokenSource _prepImageCancellationSource;
 
         private bool _showCrossHair;
@@ -583,6 +639,10 @@ namespace NINA.ViewModel {
         public bool IsLiveViewEnabled { get; internal set; }
 
         public static SemaphoreSlim ss = new SemaphoreSlim(1, 1);
+        private readonly SemaphoreSlim bahtinovGate = new SemaphoreSlim(1, 1);
+        private int bahtinovSelection;
+        private readonly ReplacedFrameCollector frameCollector = new ReplacedFrameCollector();
+        private int waitingFrames;
         private ICameraMediator cameraMediator;
         private IImagingMediator imagingMediator;
         private CameraInfo cameraInfo = DeviceInfo.CreateDefaultInstance<CameraInfo>();
@@ -595,7 +655,12 @@ namespace NINA.ViewModel {
             IImageData data,
             PrepareImageParameters parameters,
             CancellationToken cancelToken) {
-            await ss.WaitAsync(cancelToken);
+            Interlocked.Increment(ref waitingFrames);
+            try {
+                await ss.WaitAsync(cancelToken);
+            } finally {
+                Interlocked.Decrement(ref waitingFrames);
+            }
 
             try {
                 if (data == null) {
@@ -650,15 +715,25 @@ namespace NINA.ViewModel {
 
             this.RenderedImage = processedImage;
             if (ShowAberration) {
-                await this.InspectAberration();
+                try {
+                    if (new AberrationInspectorVM(profileService).IsLargeEnough(processedImage.Image)) {
+                        await ShowAberrationMosaic();
+                    } else {
+                        this.Image = processedImage.Image;
+                    }
+                } catch (Exception ex) {
+                    Logger.Error(ex);
+                    Notification.ShowError(ex.Message);
+                }
             } else {
                 this.Image = processedImage.Image;
             }            
 
-            GC.Collect();
+            (renderedImage as IDebayeredImage)?.DebayeredData?.ReleaseLum();
+            frameCollector.OnFrameReplaced(processedImage.Image, DisplayBitmap.WhenShown(this.Image), Volatile.Read(ref waitingFrames) > 0);
 
             if (ShowBahtinovAnalyzer) {
-                AnalyzeBahtinov();
+                await AnalyzeBahtinov();
             }
             return processedImage;
         }

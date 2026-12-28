@@ -52,6 +52,12 @@ In practice, `NINA` is the composition root for the whole application even thoug
 
 This project should not become the home for reusable abstractions. If a type is not shell-specific, the existing codebase usually places it in one of the library projects above.
 
+## Image Preparation
+
+- `ImageControlVM` prepares one image at a time under its semaphore `ss`: new frames, manual reprocessing and the aberration mosaic. Only worker threads may hold it, because a save can wait for the preparation while the UI thread is blocked. Read the current image after entering, otherwise an older frame can replace a newer one. `ImagePrepared` is raised inside, so a handler must not wait for another preparation.
+- `ReplacedFrameCollector` decides when to collect garbage, because the runtime does not see most of the memory of a frame. There is one collection per large frame, after the panel has drawn the new frame, and small frames share one per 64 MB. WPF starts one itself when it creates a large bitmap, but that runs before the replaced frame is free. It only blocks all threads for large color frames, fast series or when memory is tight. Do not add another `GC.Collect` to the image path.
+- `ImagingVM` keeps no reference to the last prepare task, because its result would hold the frame until the next capture. Callers await the task that they started themselves.
+
 ## Plugin And Docking Integration
 
 Two app-level coordinators are worth knowing before changing UI composition:

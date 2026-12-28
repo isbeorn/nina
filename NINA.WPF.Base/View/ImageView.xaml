@@ -215,7 +215,6 @@
                                     <Image
                                         x:Name="PART_Image"
                                         RenderOptions.BitmapScalingMode="HighQuality"
-                                        Source="{Binding Image, ElementName=PART_ImageView}"
                                         Stretch="Uniform" />
                                 </VisualBrush.Visual>
                             </VisualBrush>
