@@ -468,6 +468,31 @@ namespace NINA.Test.SkySurvey {
             GetPixels(firstRow).Should().Equal(firstPixels, "a row that is still shown must not depend on released frames");
         }
 
+        [Test]
+        public void SaveImageToCache_WritesTheSameFilesAsDirectEncoding(
+            [Values("file", "download", "mosaic", "flipped")] string kind,
+            [Values] bool encodeOnWorker) {
+            BitmapSource image = CreateSurveyBitmapSource(kind);
+            CacheSkySurvey cache = new CacheSkySurvey(cachePath);
+            EncodedSkySurveyImage? encodedImage = encodeOnWorker ? Task.Run(() => EncodedSkySurveyImage.Create(image)).GetAwaiter().GetResult() : null;
+
+            XElement element = cache.SaveImageToCache(new SkySurveyImage {
+                Name = "Direct",
+                Source = "NASASkySurvey",
+                Coordinates = new Coordinates(1, 2, Epoch.J2000, Coordinates.RAType.Hours),
+                FoVWidth = 60,
+                FoVHeight = 40,
+                Image = image
+            }, encodedImage);
+
+            string path = Path.Combine(cachePath, element.Attribute("FileName")!.Value);
+            File.ReadAllBytes(path).Should().Equal(EncodeDirectly(image));
+            foreach (int size in new[] { CacheImage.SmallThumbnailSize, CacheImage.MediumThumbnailSize, CacheImage.BigThumbnailSize }) {
+                TransformedBitmap thumbnail = new TransformedBitmap(image, new ScaleTransform((double)size / image.PixelWidth, (double)size / image.PixelHeight));
+                File.ReadAllBytes(CacheImage.GetImagePathForThumbnail(path, size)).Should().Equal(EncodeDirectly(thumbnail));
+            }
+        }
+
         [TestCase(50, 45, 180, 38, 205, 11)]
         [TestCase(50, 45, 180, 38, 155, 11)]
         [TestCase(50, 70, 350, 60, 10, 0)]
@@ -585,6 +610,61 @@ namespace NINA.Test.SkySurvey {
             byte[] pixels = new byte[stride * source.PixelHeight];
             source.CopyPixels(pixels, stride, 0);
             return pixels;
+        }
+
+        /// <summary>
+        /// The bitmap types that the framing assistant gets from its image sources
+        /// </summary>
+        private static BitmapSource CreateSurveyBitmapSource(string kind) {
+            BitmapSource pixels = CreateGradientBitmapSource(613, 407);
+            BitmapSource source;
+            switch (kind) {
+                case "download":
+                    using (MemoryStream stream = new MemoryStream()) {
+                        PngBitmapEncoder encoder = new PngBitmapEncoder();
+                        encoder.Frames.Add(BitmapFrame.Create(pixels));
+                        encoder.Save(stream);
+                        stream.Position = 0;
+                        BitmapImage download = new BitmapImage();
+                        download.BeginInit();
+                        download.StreamSource = stream;
+                        download.CacheOption = BitmapCacheOption.OnLoad;
+                        download.EndInit();
+                        source = download;
+                    }
+                    break;
+
+                case "mosaic":
+                    DrawingVisual visual = new DrawingVisual();
+                    using (DrawingContext drawingContext = visual.RenderOpen()) {
+                        drawingContext.DrawImage(pixels, new System.Windows.Rect(0, 0, 613, 407));
+                    }
+                    RenderTargetBitmap target = new RenderTargetBitmap(613, 407, 96, 96, PixelFormats.Pbgra32);
+                    target.Render(visual);
+                    source = target;
+                    break;
+
+                case "flipped":
+                    source = new TransformedBitmap(pixels, new ScaleTransform(-1, 1));
+                    break;
+
+                default:
+                    source = pixels;
+                    break;
+            }
+
+            source.Freeze();
+            return source;
+        }
+
+        private byte[] EncodeDirectly(BitmapSource image) {
+            string path = Path.Combine(cachePath, $"{Guid.NewGuid():N}.jpg");
+            using (FileStream stream = new FileStream(path, FileMode.Create)) {
+                JpegBitmapEncoder encoder = new JpegBitmapEncoder { QualityLevel = 70 };
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                encoder.Save(stream);
+            }
+            return File.ReadAllBytes(path);
         }
 
         private static long GetPrivateBytes() {

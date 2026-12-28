@@ -1204,12 +1204,25 @@ namespace NINA.ViewModel.FramingAssistant {
                             }
 
                             skySurveyImage.Name = fileSkySurveyImage.Name;
-
-                            Rectangle = null;
                         } else {
                             if (!string.IsNullOrWhiteSpace(DeepSkyObjectSearchVM.TargetName)) {
                                 skySurveyImage.Name = DeepSkyObjectSearchVM.TargetName;
                             }
+                        }
+
+                        // The user can select another source while the image is encoded
+                        var source = FramingAssistantSource;
+                        var saveInCache = Cache != null && SaveImageInOfflineCache && source != SkySurveySource.SKYATLAS;
+
+                        var encoding = saveInCache ? EncodeForCache(skySurveyImage) : Task.FromResult<EncodedSkySurveyImage>(null);
+                        if (!encoding.IsCompleted) {
+                            var loadToken = _loadImageSource.Token;
+                            await Task.WhenAny(encoding);
+                            loadToken.ThrowIfCancellationRequested();
+                        }
+
+                        if (source == SkySurveySource.FILE) {
+                            Rectangle = null;
                         }
 
                         await _dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() => {
@@ -1218,15 +1231,15 @@ namespace NINA.ViewModel.FramingAssistant {
                             ImageParameter = skySurveyImage;
                         }));
 
-                        if (Cache != null && SaveImageInOfflineCache && FramingAssistantSource != SkySurveySource.SKYATLAS) {
-                            SelectedImageCacheInfo = Cache.SaveImageToCache(skySurveyImage);
+                        if (saveInCache && Cache != null) {
+                            SelectedImageCacheInfo = Cache.SaveImageToCache(skySurveyImage, await encoding);
                             RaisePropertyChanged(nameof(ImageCacheInfo));
                         }
 
-                        SkyMapAnnotator.DynamicFoV = FramingAssistantSource == SkySurveySource.SKYATLAS;
+                        SkyMapAnnotator.DynamicFoV = source == SkySurveySource.SKYATLAS;
                         await SkyMapAnnotator.Initialize(skySurveyImage.Coordinates, AstroUtil.ArcminToDegree(skySurveyImage.FoVHeight), ImageParameter.Image.PixelWidth, ImageParameter.Image.PixelHeight, ImageParameter.Rotation, Cache, _loadImageSource.Token);
                         CalculateRectangle(SkyMapAnnotator.ViewportFoV);
-                        if (FramingAssistantSource != SkySurveySource.FILE) {
+                        if (source != SkySurveySource.FILE) {
                             RectangleTotalRotation = profileService.ActiveProfile.FramingAssistantSettings.LastRotationAngle;
                         }
 
@@ -1249,6 +1262,18 @@ namespace NINA.ViewModel.FramingAssistant {
 
                 return true;
             }
+        }
+
+        /// <summary>
+        /// Encodes the files of a new cache entry on a worker. The entry itself is added on the UI thread afterwards.
+        /// </summary>
+        /// <returns>null when there is no new entry or the image can only be read by its own thread, like a frame of a decoder</returns>
+        private async Task<EncodedSkySurveyImage> EncodeForCache(SkySurveyImage skySurveyImage) {
+            if (!skySurveyImage.Image.IsFrozen || skySurveyImage.Image is BitmapFrame || Cache.Contains(skySurveyImage)) {
+                return null;
+            }
+
+            return await Task.Run(() => EncodedSkySurveyImage.Create(skySurveyImage.Image));
         }
 
         private async Task<FileSkySurveyImage> PlateSolveSkySurvey(FileSkySurveyImage skySurveyImage) {
@@ -1314,6 +1339,7 @@ namespace NINA.ViewModel.FramingAssistant {
                     var transform = new ScaleTransform(-1, 1, 0, 0);
                     tb.Transform = transform;
                     tb.EndInit();
+                    tb.Freeze();
                     skySurveyImage.Image = tb;
                 }
 
