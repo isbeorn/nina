@@ -261,680 +261,241 @@ namespace Accord.Imaging.Filters
         /// 
         protected override unsafe void ProcessFilter(UnmanagedImage sourceData, UnmanagedImage destinationData, Rectangle rect)
         {
-            int pixelSize = Image.GetPixelFormatSize(sourceData.PixelFormat) / 8;
-
-            // processing start and stop X,Y positions
-            int startX = rect.Left;
-            int startY = rect.Top;
-            int stopX = startX + rect.Width;
-            int stopY = startY + rect.Height;
+            int channels = Image.GetPixelFormatSize(sourceData.PixelFormat) / 8;
 
             // check pixel size to find if we deal with 8 or 16 bpp channels
-            if ((pixelSize <= 4) && (pixelSize != 2))
+            if ((channels <= 4) && (channels != 2))
             {
-                int srcStride = sourceData.Stride;
-                int dstStride = destinationData.Stride;
-
-                int srcOffset = srcStride - rect.Width * pixelSize;
-                int dstOffset = dstStride - rect.Width * pixelSize;
-
-                byte* src = (byte*)sourceData.ImageData.ToPointer();
-                byte* dst = (byte*)destinationData.ImageData.ToPointer();
-
-                // allign pointers to the first pixel to process
-                src += (startY * srcStride + startX * pixelSize);
-                dst += (startY * dstStride + startX * pixelSize);
-
-                // do the processing job
-                if (destinationData.PixelFormat == PixelFormat.Format8bppIndexed)
-                {
-                    // grayscale image
-                    Process8bppImage(src, dst, srcStride, dstStride, srcOffset, dstOffset, startX, startY, stopX, stopY);
-                }
-                else
-                {
-                    // RGB image
-                    if ((pixelSize == 3) || (!processAlpha))
-                    {
-                        Process24bppImage(src, dst, srcStride, dstStride, srcOffset, dstOffset, startX, startY, stopX, stopY, pixelSize);
-                    }
-                    else
-                    {
-                        Process32bppImage(src, dst, srcStride, dstStride, srcOffset, dstOffset, startX, startY, stopX, stopY);
-                    }
-                }
+                ProcessImage((byte*)sourceData.ImageData.ToPointer(), (byte*)destinationData.ImageData.ToPointer(),
+                    sourceData.Stride, destinationData.Stride, channels, rect);
             }
             else
             {
-                pixelSize /= 2;
+                ProcessImage((ushort*)sourceData.ImageData.ToPointer(), (ushort*)destinationData.ImageData.ToPointer(),
+                    sourceData.Stride / 2, destinationData.Stride / 2, channels / 2, rect);
+            }
 
-                int dstStride = destinationData.Stride / 2;
-                int srcStride = sourceData.Stride / 2;
+            // only the pointers are used above, which does not stop the garbage collector from freeing the images
+            GC.KeepAlive(sourceData);
+            GC.KeepAlive(destinationData);
+        }
 
-                // base pointers
-                ushort* baseSrc = (ushort*)sourceData.ImageData.ToPointer();
-                ushort* baseDst = (ushort*)destinationData.ImageData.ToPointer();
+        // Collects the kernel elements, which are not zero, together with the offsets of their samples. This is
+        // for pixels, which are not on the edge. Returns false if there are none.
+        private bool TryGetInnerKernel(Rectangle inner, int srcStride, int channels, out int[] weights, out int[] offsets)
+        {
+            int radius = size >> 1;
+            int count = 0;
 
-                // allign pointers by X
-                baseSrc += (startX * pixelSize);
-                baseDst += (startX * pixelSize);
+            weights = new int[size * size];
+            offsets = new int[size * size];
 
-                if (sourceData.PixelFormat == PixelFormat.Format16bppGrayScale)
+            for (int i = 0; i < size; i++)
+            {
+                for (int j = 0; j < size; j++)
                 {
-                    // 16 bpp grayscale image
-                    Process16bppImage(baseSrc, baseDst, srcStride, dstStride, startX, startY, stopX, stopY);
+                    if (kernel[i, j] == 0)
+                        continue;
+
+                    weights[count] = kernel[i, j];
+                    offsets[count] = (i - radius) * srcStride + (j - radius) * channels;
+                    count++;
                 }
-                else
+            }
+
+            Array.Resize(ref weights, count);
+            Array.Resize(ref offsets, count);
+
+            return (inner.Width > 0) && (inner.Height > 0);
+        }
+
+        // Process images with 8 bits per channel
+        private unsafe void ProcessImage(byte* src, byte* dst, int srcStride, int dstStride, int channels, Rectangle rect)
+        {
+            int radius = size >> 1;
+            Rectangle inner = Rectangle.FromLTRB(rect.Left + radius, rect.Top + radius, rect.Right - radius, rect.Bottom - radius);
+            bool processInner = TryGetInnerKernel(inner, srcStride, channels, out int[] weights, out int[] offsets);
+
+            for (int y = rect.Top; y < rect.Bottom; y++)
+            {
+                byte* srcRow = src + y * srcStride;
+                byte* dstRow = dst + y * dstStride;
+                bool isInnerRow = processInner && (y >= inner.Top) && (y < inner.Bottom);
+
+                for (int x = rect.Left; x < rect.Right; x++)
                 {
-                    // RGB image
-                    if ((pixelSize == 3) || (!processAlpha))
+                    if (isInnerRow && (x == inner.Left))
                     {
-                        Process48bppImage(baseSrc, baseDst, srcStride, dstStride, startX, startY, stopX, stopY, pixelSize);
+                        ProcessInnerPixels(srcRow + x * channels, dstRow + x * channels, inner.Width * channels, channels, weights, offsets);
+                        x = inner.Right;
                     }
-                    else
+
+                    // kernel elements, which are inside of the rectangle
+                    int firstRow = Math.Max(-radius, rect.Top - y);
+                    int lastRow = Math.Min(radius, rect.Bottom - 1 - y);
+                    int firstColumn = Math.Max(-radius, rect.Left - x);
+                    int lastColumn = Math.Min(radius, rect.Right - 1 - x);
+                    bool isEdge = (lastRow - firstRow + 1 < size) || (lastColumn - firstColumn + 1 < size);
+
+                    for (int c = 0; c < channels; c++)
                     {
-                        Process64bppImage(baseSrc, baseDst, srcStride, dstStride, startX, startY, stopX, stopY);
+                        byte* p = srcRow + x * channels + c;
+
+                        if ((c == RGB.A) && !processAlpha)
+                        {
+                            dstRow[x * channels + c] = *p;
+                            continue;
+                        }
+
+                        long sum = 0;
+                        long div = 0;
+
+                        for (int i = firstRow; i <= lastRow; i++)
+                        {
+                            for (int j = firstColumn; j <= lastColumn; j++)
+                            {
+                                int k = kernel[i + radius, j + radius];
+
+                                div += k;
+                                sum += k * p[i * srcStride + j * channels];
+                            }
+                        }
+
+                        if (!isEdge || !dynamicDivisorForEdges)
+                            div = divisor;
+
+                        if (div != 0)
+                            sum /= div;
+
+                        dstRow[x * channels + c] = (byte)Math.Max(0, Math.Min(byte.MaxValue, sum + threshold));
                     }
                 }
             }
         }
 
-        // Process 8 bpp grayscale images
-        private unsafe void Process8bppImage(byte* src, byte* dst,
-                                              int srcStride, int dstStride, int srcOffset, int dstOffset,
-                                              int startX, int startY, int stopX, int stopY)
+        private unsafe void ProcessInnerPixels(byte* src, byte* dst, int samples, int channels, int[] weights, int[] offsets)
         {
-            // loop and array indexes
-            int i, j, t, k, ir, jr;
-            // kernel's radius
-            int radius = size >> 1;
-            // color sums
-            long g, div;
+            int count = weights.Length;
+            bool copyAlpha = (channels == 4) && !processAlpha;
 
-            // kernel size
-            int kernelSize = size * size;
-            // number of kernel elements taken into account
-            int processedKernelSize;
-
-            // for each line
-            for (int y = startY; y < stopY; y++)
+            fixed (int* w = weights, o = offsets)
             {
-                // for each pixel
-                for (int x = startX; x < stopX; x++, src++, dst++)
+                for (int s = 0; s < samples; s++, src++, dst++)
                 {
-                    g = div = processedKernelSize = 0;
-
-                    // for each kernel row
-                    for (i = 0; i < size; i++)
+                    if (copyAlpha && ((s & 3) == RGB.A))
                     {
-                        ir = i - radius;
-                        t = y + ir;
-
-                        // skip row
-                        if (t < startY)
-                            continue;
-                        // break
-                        if (t >= stopY)
-                            break;
-
-                        // for each kernel column
-                        for (j = 0; j < size; j++)
-                        {
-                            jr = j - radius;
-                            t = x + jr;
-
-                            // skip column
-                            if (t < startX)
-                                continue;
-
-                            if (t < stopX)
-                            {
-                                k = kernel[i, j];
-
-                                div += k;
-                                g += k * src[ir * srcStride + jr];
-                                processedKernelSize++;
-                            }
-                        }
+                        *dst = *src;
+                        continue;
                     }
 
-                    // check if all kernel elements were processed
-                    if (processedKernelSize == kernelSize)
-                    {
-                        // all kernel elements are processed - we are not on the edge
-                        div = divisor;
-                    }
-                    else
-                    {
-                        // we are on edge. do we need to use dynamic divisor or not?
-                        if (!dynamicDivisorForEdges)
-                        {
-                            // do
-                            div = divisor;
-                        }
-                    }
+                    long sum = 0;
 
-                    // check divider
-                    if (div != 0)
-                    {
-                        g /= div;
-                    }
-                    g += threshold;
-                    *dst = (byte)((g > 255) ? 255 : ((g < 0) ? 0 : g));
-                }
-                src += srcOffset;
-                dst += dstOffset;
-            }
-        }
+                    for (int i = 0; i < count; i++)
+                        sum += w[i] * src[o[i]];
 
-        // Process 24 bpp images or 32 bpp images with copying alpha channel
-        private unsafe void Process24bppImage(byte* src, byte* dst,
-                                               int srcStride, int dstStride, int srcOffset, int dstOffset,
-                                               int startX, int startY, int stopX, int stopY, int pixelSize)
-        {
-            // loop and array indexes
-            int i, j, t, k, ir, jr;
-            // kernel's radius
-            int radius = size >> 1;
-            // color sums
-            long r, g, b, div;
+                    if (divisor != 1)
+                        sum = Divide(sum);
 
-            // kernel size
-            int kernelSize = size * size;
-            // number of kernel elements taken into account
-            int processedKernelSize;
-
-            byte* p;
-
-            // for each line
-            for (int y = startY; y < stopY; y++)
-            {
-                // for each pixel
-                for (int x = startX; x < stopX; x++, src += pixelSize, dst += pixelSize)
-                {
-                    r = g = b = div = processedKernelSize = 0;
-
-                    // for each kernel row
-                    for (i = 0; i < size; i++)
-                    {
-                        ir = i - radius;
-                        t = y + ir;
-
-                        // skip row
-                        if (t < startY)
-                            continue;
-                        // break
-                        if (t >= stopY)
-                            break;
-
-                        // for each kernel column
-                        for (j = 0; j < size; j++)
-                        {
-                            jr = j - radius;
-                            t = x + jr;
-
-                            // skip column
-                            if (t < startX)
-                                continue;
-
-                            if (t < stopX)
-                            {
-                                k = kernel[i, j];
-                                p = &src[ir * srcStride + jr * pixelSize];
-
-                                div += k;
-
-                                r += k * p[RGB.R];
-                                g += k * p[RGB.G];
-                                b += k * p[RGB.B];
-
-                                processedKernelSize++;
-                            }
-                        }
-                    }
-
-                    // check if all kernel elements were processed
-                    if (processedKernelSize == kernelSize)
-                    {
-                        // all kernel elements are processed - we are not on the edge
-                        div = divisor;
-                    }
-                    else
-                    {
-                        // we are on edge. do we need to use dynamic divisor or not?
-                        if (!dynamicDivisorForEdges)
-                        {
-                            // do
-                            div = divisor;
-                        }
-                    }
-
-                    // check divider
-                    if (div != 0)
-                    {
-                        r /= div;
-                        g /= div;
-                        b /= div;
-                    }
-                    r += threshold;
-                    g += threshold;
-                    b += threshold;
-
-                    dst[RGB.R] = (byte)((r > 255) ? 255 : ((r < 0) ? 0 : r));
-                    dst[RGB.G] = (byte)((g > 255) ? 255 : ((g < 0) ? 0 : g));
-                    dst[RGB.B] = (byte)((b > 255) ? 255 : ((b < 0) ? 0 : b));
-
-                    // take care of alpha channel
-                    if (pixelSize == 4)
-                        dst[RGB.A] = src[RGB.A];
-                }
-                src += srcOffset;
-                dst += dstOffset;
-            }
-        }
-
-        // Process 32 bpp images including alpha channel
-        private unsafe void Process32bppImage(byte* src, byte* dst,
-                                               int srcStride, int dstStride, int srcOffset, int dstOffset,
-                                               int startX, int startY, int stopX, int stopY)
-        {
-            // loop and array indexes
-            int i, j, t, k, ir, jr;
-            // kernel's radius
-            int radius = size >> 1;
-            // color sums
-            long r, g, b, a, div;
-
-            // kernel size
-            int kernelSize = size * size;
-            // number of kernel elements taken into account
-            int processedKernelSize;
-
-            byte* p;
-
-            // for each line
-            for (int y = startY; y < stopY; y++)
-            {
-                // for each pixel
-                for (int x = startX; x < stopX; x++, src += 4, dst += 4)
-                {
-                    r = g = b = a = div = processedKernelSize = 0;
-
-                    // for each kernel row
-                    for (i = 0; i < size; i++)
-                    {
-                        ir = i - radius;
-                        t = y + ir;
-
-                        // skip row
-                        if (t < startY)
-                            continue;
-                        // break
-                        if (t >= stopY)
-                            break;
-
-                        // for each kernel column
-                        for (j = 0; j < size; j++)
-                        {
-                            jr = j - radius;
-                            t = x + jr;
-
-                            // skip column
-                            if (t < startX)
-                                continue;
-
-                            if (t < stopX)
-                            {
-                                k = kernel[i, j];
-                                p = &src[ir * srcStride + jr * 4];
-
-                                div += k;
-
-                                r += k * p[RGB.R];
-                                g += k * p[RGB.G];
-                                b += k * p[RGB.B];
-                                a += k * p[RGB.A];
-
-                                processedKernelSize++;
-                            }
-                        }
-                    }
-
-                    // check if all kernel elements were processed
-                    if (processedKernelSize == kernelSize)
-                    {
-                        // all kernel elements are processed - we are not on the edge
-                        div = divisor;
-                    }
-                    else
-                    {
-                        // we are on edge. do we need to use dynamic divisor or not?
-                        if (!dynamicDivisorForEdges)
-                        {
-                            // do
-                            div = divisor;
-                        }
-                    }
-
-                    // check divider
-                    if (div != 0)
-                    {
-                        r /= div;
-                        g /= div;
-                        b /= div;
-                        a /= div;
-                    }
-                    r += threshold;
-                    g += threshold;
-                    b += threshold;
-                    a += threshold;
-
-                    dst[RGB.R] = (byte)((r > 255) ? 255 : ((r < 0) ? 0 : r));
-                    dst[RGB.G] = (byte)((g > 255) ? 255 : ((g < 0) ? 0 : g));
-                    dst[RGB.B] = (byte)((b > 255) ? 255 : ((b < 0) ? 0 : b));
-                    dst[RGB.A] = (byte)((a > 255) ? 255 : ((a < 0) ? 0 : a));
-                }
-                src += srcOffset;
-                dst += dstOffset;
-            }
-        }
-
-        // Process 16 bpp grayscale images
-        private unsafe void Process16bppImage(ushort* baseSrc, ushort* baseDst, int srcStride, int dstStride,
-                                               int startX, int startY, int stopX, int stopY)
-        {
-            // loop and array indexes
-            int i, j, t, k, ir, jr;
-            // kernel's radius
-            int radius = size >> 1;
-            // color sums
-            long g, div;
-
-            // kernel size
-            int kernelSize = size * size;
-            // number of kernel elements taken into account
-            int processedKernelSize;
-
-            // for each line
-            for (int y = startY; y < stopY; y++)
-            {
-                ushort* src = baseSrc + y * srcStride;
-                ushort* dst = baseDst + y * dstStride;
-
-                // for each pixel
-                for (int x = startX; x < stopX; x++, src++, dst++)
-                {
-                    g = div = processedKernelSize = 0;
-
-                    // for each kernel row
-                    for (i = 0; i < size; i++)
-                    {
-                        ir = i - radius;
-                        t = y + ir;
-
-                        // skip row
-                        if (t < startY)
-                            continue;
-                        // break
-                        if (t >= stopY)
-                            break;
-
-                        // for each kernel column
-                        for (j = 0; j < size; j++)
-                        {
-                            jr = j - radius;
-                            t = x + jr;
-
-                            // skip column
-                            if (t < startX)
-                                continue;
-
-                            if (t < stopX)
-                            {
-                                k = kernel[i, j];
-
-                                div += k;
-                                g += k * src[ir * srcStride + jr];
-                                processedKernelSize++;
-                            }
-                        }
-                    }
-
-                    // check if all kernel elements were processed
-                    if (processedKernelSize == kernelSize)
-                    {
-                        // all kernel elements are processed - we are not on the edge
-                        div = divisor;
-                    }
-                    else
-                    {
-                        // we are on edge. do we need to use dynamic divisor or not?
-                        if (!dynamicDivisorForEdges)
-                        {
-                            // do
-                            div = divisor;
-                        }
-                    }
-
-                    // check divider
-                    if (div != 0)
-                    {
-                        g /= div;
-                    }
-                    g += threshold;
-                    *dst = (ushort)((g > 65535) ? 65535 : ((g < 0) ? 0 : g));
+                    *dst = (byte)Math.Max(0, Math.Min(byte.MaxValue, sum + threshold));
                 }
             }
         }
 
-        // Process 48 bpp images or 64 bpp images with copying alpha channel
-        private unsafe void Process48bppImage(ushort* baseSrc, ushort* baseDst, int srcStride, int dstStride,
-                                               int startX, int startY, int stopX, int stopY, int pixelSize)
+        // Dividing integers is much faster than dividing long values on older processors. The
+        // divisor -1 is left out, because the lowest integer has no positive counterpart.
+        private long Divide(long sum)
         {
-            // loop and array indexes
-            int i, j, t, k, ir, jr;
-            // kernel's radius
+            return ((sum == (int)sum) && (divisor != -1)) ? (int)sum / divisor : sum / divisor;
+        }
+
+        // Process images with 16 bits per channel
+        private unsafe void ProcessImage(ushort* src, ushort* dst, int srcStride, int dstStride, int channels, Rectangle rect)
+        {
             int radius = size >> 1;
-            // color sums
-            long r, g, b, div;
+            Rectangle inner = Rectangle.FromLTRB(rect.Left + radius, rect.Top + radius, rect.Right - radius, rect.Bottom - radius);
+            bool processInner = TryGetInnerKernel(inner, srcStride, channels, out int[] weights, out int[] offsets);
 
-            // kernel size
-            int kernelSize = size * size;
-            // number of kernel elements taken into account
-            int processedKernelSize;
-
-            ushort* p;
-
-            // for each line
-            for (int y = startY; y < stopY; y++)
+            for (int y = rect.Top; y < rect.Bottom; y++)
             {
-                ushort* src = baseSrc + y * srcStride;
-                ushort* dst = baseDst + y * dstStride;
+                ushort* srcRow = src + y * srcStride;
+                ushort* dstRow = dst + y * dstStride;
+                bool isInnerRow = processInner && (y >= inner.Top) && (y < inner.Bottom);
 
-                // for each pixel
-                for (int x = startX; x < stopX; x++, src += pixelSize, dst += pixelSize)
+                for (int x = rect.Left; x < rect.Right; x++)
                 {
-                    r = g = b = div = processedKernelSize = 0;
-
-                    // for each kernel row
-                    for (i = 0; i < size; i++)
+                    if (isInnerRow && (x == inner.Left))
                     {
-                        ir = i - radius;
-                        t = y + ir;
+                        ProcessInnerPixels(srcRow + x * channels, dstRow + x * channels, inner.Width * channels, channels, weights, offsets);
+                        x = inner.Right;
+                    }
 
-                        // skip row
-                        if (t < startY)
-                            continue;
-                        // break
-                        if (t >= stopY)
-                            break;
+                    // kernel elements, which are inside of the rectangle
+                    int firstRow = Math.Max(-radius, rect.Top - y);
+                    int lastRow = Math.Min(radius, rect.Bottom - 1 - y);
+                    int firstColumn = Math.Max(-radius, rect.Left - x);
+                    int lastColumn = Math.Min(radius, rect.Right - 1 - x);
+                    bool isEdge = (lastRow - firstRow + 1 < size) || (lastColumn - firstColumn + 1 < size);
 
-                        // for each kernel column
-                        for (j = 0; j < size; j++)
+                    for (int c = 0; c < channels; c++)
+                    {
+                        ushort* p = srcRow + x * channels + c;
+
+                        if ((c == RGB.A) && !processAlpha)
                         {
-                            jr = j - radius;
-                            t = x + jr;
+                            dstRow[x * channels + c] = *p;
+                            continue;
+                        }
 
-                            // skip column
-                            if (t < startX)
-                                continue;
+                        long sum = 0;
+                        long div = 0;
 
-                            if (t < stopX)
+                        for (int i = firstRow; i <= lastRow; i++)
+                        {
+                            for (int j = firstColumn; j <= lastColumn; j++)
                             {
-                                k = kernel[i, j];
-                                p = &src[ir * srcStride + jr * pixelSize];
+                                int k = kernel[i + radius, j + radius];
 
                                 div += k;
-
-                                r += k * p[RGB.R];
-                                g += k * p[RGB.G];
-                                b += k * p[RGB.B];
-
-                                processedKernelSize++;
+                                sum += k * p[i * srcStride + j * channels];
                             }
                         }
-                    }
 
-                    // check if all kernel elements were processed
-                    if (processedKernelSize == kernelSize)
-                    {
-                        // all kernel elements are processed - we are not on the edge
-                        div = divisor;
-                    }
-                    else
-                    {
-                        // we are on edge. do we need to use dynamic divisor or not?
-                        if (!dynamicDivisorForEdges)
-                        {
-                            // do
+                        if (!isEdge || !dynamicDivisorForEdges)
                             div = divisor;
-                        }
+
+                        if (div != 0)
+                            sum /= div;
+
+                        dstRow[x * channels + c] = (ushort)Math.Max(0, Math.Min(ushort.MaxValue, sum + threshold));
                     }
-
-                    // check divider
-                    if (div != 0)
-                    {
-                        r /= div;
-                        g /= div;
-                        b /= div;
-                    }
-                    r += threshold;
-                    g += threshold;
-                    b += threshold;
-
-                    dst[RGB.R] = (ushort)((r > 65535) ? 65535 : ((r < 0) ? 0 : r));
-                    dst[RGB.G] = (ushort)((g > 65535) ? 65535 : ((g < 0) ? 0 : g));
-                    dst[RGB.B] = (ushort)((b > 65535) ? 65535 : ((b < 0) ? 0 : b));
-
-                    // take care of alpha channel
-                    if (pixelSize == 4)
-                        dst[RGB.A] = src[RGB.A];
                 }
             }
         }
 
-        // Process 64 bpp images including alpha channel
-        private unsafe void Process64bppImage(ushort* baseSrc, ushort* baseDst, int srcStride, int dstStride,
-                                               int startX, int startY, int stopX, int stopY)
+        private unsafe void ProcessInnerPixels(ushort* src, ushort* dst, int samples, int channels, int[] weights, int[] offsets)
         {
-            // loop and array indexes
-            int i, j, t, k, ir, jr;
-            // kernel's radius
-            int radius = size >> 1;
-            // color sums
-            long r, g, b, a, div;
+            int count = weights.Length;
+            bool copyAlpha = (channels == 4) && !processAlpha;
 
-            // kernel size
-            int kernelSize = size * size;
-            // number of kernel elements taken into account
-            int processedKernelSize;
-
-            ushort* p;
-
-            // for each line
-            for (int y = startY; y < stopY; y++)
+            fixed (int* w = weights, o = offsets)
             {
-                ushort* src = baseSrc + y * srcStride;
-                ushort* dst = baseDst + y * dstStride;
-
-                // for each pixel
-                for (int x = startX; x < stopX; x++, src += 4, dst += 4)
+                for (int s = 0; s < samples; s++, src++, dst++)
                 {
-                    r = g = b = a = div = processedKernelSize = 0;
-
-                    // for each kernel row
-                    for (i = 0; i < size; i++)
+                    if (copyAlpha && ((s & 3) == RGB.A))
                     {
-                        ir = i - radius;
-                        t = y + ir;
-
-                        // skip row
-                        if (t < startY)
-                            continue;
-                        // break
-                        if (t >= stopY)
-                            break;
-
-                        // for each kernel column
-                        for (j = 0; j < size; j++)
-                        {
-                            jr = j - radius;
-                            t = x + jr;
-
-                            // skip column
-                            if (t < startX)
-                                continue;
-
-                            if (t < stopX)
-                            {
-                                k = kernel[i, j];
-                                p = &src[ir * srcStride + jr * 4];
-
-                                div += k;
-
-                                r += k * p[RGB.R];
-                                g += k * p[RGB.G];
-                                b += k * p[RGB.B];
-                                a += k * p[RGB.A];
-
-                                processedKernelSize++;
-                            }
-                        }
+                        *dst = *src;
+                        continue;
                     }
 
-                    // check if all kernel elements were processed
-                    if (processedKernelSize == kernelSize)
-                    {
-                        // all kernel elements are processed - we are not on the edge
-                        div = divisor;
-                    }
-                    else
-                    {
-                        // we are on edge. do we need to use dynamic divisor or not?
-                        if (!dynamicDivisorForEdges)
-                        {
-                            // do
-                            div = divisor;
-                        }
-                    }
+                    long sum = 0;
 
-                    // check divider
-                    if (div != 0)
-                    {
-                        r /= div;
-                        g /= div;
-                        b /= div;
-                        a /= div;
-                    }
-                    r += threshold;
-                    g += threshold;
-                    b += threshold;
-                    a += threshold;
+                    for (int i = 0; i < count; i++)
+                        sum += w[i] * src[o[i]];
 
-                    dst[RGB.R] = (ushort)((r > 65535) ? 65535 : ((r < 0) ? 0 : r));
-                    dst[RGB.G] = (ushort)((g > 65535) ? 65535 : ((g < 0) ? 0 : g));
-                    dst[RGB.B] = (ushort)((b > 65535) ? 65535 : ((b < 0) ? 0 : b));
-                    dst[RGB.A] = (ushort)((a > 65535) ? 65535 : ((a < 0) ? 0 : a));
+                    if (divisor != 1)
+                        sum = Divide(sum);
+
+                    *dst = (ushort)Math.Max(0, Math.Min(ushort.MaxValue, sum + threshold));
                 }
             }
         }
