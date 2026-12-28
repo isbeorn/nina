@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory)]
     [string]$OutputDirectory,
     [ValidateSet('Baseline', 'ReadyToRun', 'ReadyToRunComposite')]
-    [string]$Mode = 'ReadyToRun',
+    [string]$Mode = 'Baseline',
     [ValidateSet('Release', 'SignedRelease')]
     [string]$Configuration = 'Release',
     [switch]$Sign,
@@ -46,7 +46,7 @@ foreach ($vendor in @('Canon', 'Nikon')) {
 }
 
 if ($Sign) {
-    # R2R rewrites assemblies. Sign the final published outputs via the shared Certum signing helper.
+    # The ReadyToRun modes rewrite assemblies. Sign the final published outputs via the shared Certum signing helper.
     $signScript = Join-Path $PSScriptRoot 'sign-files.ps1'
     $signArgs = @{
         PublishDirectory = $outputPath

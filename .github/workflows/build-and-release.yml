@@ -199,8 +199,8 @@ jobs:
         pandoc RELEASE_NOTES.md -f markdown -t rtf -s -o RELEASE_NOTES.rtf
         pandoc RELEASE_NOTES.md -f markdown -t html -s -o RELEASE_NOTES.html --template md-template.html --metadata title="Nighttime Imaging 'N' Astronomy"
 
-    - name: Publish NINA with ReadyToRun
-      run: .github/scripts/publish-application.ps1 -Configuration ${{ env.BUILD_CONFIG }} -Mode ReadyToRun -OutputDirectory "$env:RUNNER_TEMP\nina-publish"
+    - name: Publish NINA
+      run: .github/scripts/publish-application.ps1 -Configuration ${{ env.BUILD_CONFIG }} -Mode Baseline -OutputDirectory "$env:RUNNER_TEMP\nina-publish"
 
     - name: Build MkDocs documentation
       run: |

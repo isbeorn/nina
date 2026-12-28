@@ -72,7 +72,8 @@ $targetSet = [System.Collections.Generic.HashSet[string]]::new([System.StringCom
 
 if (-not [string]::IsNullOrWhiteSpace($PublishDirectory)) {
     $resolvedPublishDir = (Resolve-Path -LiteralPath $PublishDirectory).Path
-    $publishedFiles = Get-ChildItem -LiteralPath $resolvedPublishDir -File | Where-Object {
+    # Recurse to include the translation assemblies in the culture folders.
+    $publishedFiles = Get-ChildItem -LiteralPath $resolvedPublishDir -File -Recurse | Where-Object {
         $_.Name -like 'NINA*.dll' -or $_.Name -in @('NINA.exe', 'Accord.Imaging.dll', 'nikoncswrapper.dll')
     }
     foreach ($file in $publishedFiles) {
