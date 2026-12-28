@@ -72,6 +72,32 @@ namespace NINA.Test.Image.FileFormat {
         }
 
         /// <summary>
+        /// Verifies the data block matches a pixel by pixel encoding for sizes around vector, write chunk and FITS block boundaries.
+        /// </summary>
+        [Test]
+        public void FITSWrite_MatchesReferenceEncodingAtSizeBoundaries([Values(0, 1, 7, 8, 9, 1439, 1440, 1441, 131071, 131072, 131073, 262145)] int pixelCount) {
+            var random = new Random(pixelCount);
+            var pixels = new ushort[pixelCount];
+            for (int i = 0; i < pixelCount; i++) {
+                pixels[i] = (ushort)random.Next(ushort.MaxValue + 1);
+            }
+
+            int dataLength = (pixelCount * 2 + FITS.BLOCKSIZE - 1) / FITS.BLOCKSIZE * FITS.BLOCKSIZE;
+            byte[] expected = new byte[dataLength];
+            for (int i = 0; i < pixelCount; i++) {
+                int value = pixels[i] - 32768;
+                expected[2 * i] = (byte)(value >> 8);
+                expected[(2 * i) + 1] = (byte)value;
+            }
+
+            using var stream = new MemoryStream();
+            new FITS(pixels, width: pixelCount, height: 1).Write(stream);
+
+            stream.Length.Should().Be(FITS.BLOCKSIZE + dataLength);
+            stream.ToArray().AsSpan(FITS.BLOCKSIZE).SequenceEqual(expected).Should().BeTrue();
+        }
+
+        /// <summary>
         /// Verifies observer latitude, longitude, and site are emitted independently instead of depending on unrelated elevation/name fields.
         /// </summary>
         [Test]

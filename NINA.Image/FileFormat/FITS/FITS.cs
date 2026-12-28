@@ -275,10 +275,9 @@ namespace NINA.Image.FileFormat.FITS {
             this.Data.Write(s);
 
             long remainingBlockPadding = (long)Math.Ceiling((double)s.Position / (double)BLOCKSIZE) * (long)BLOCKSIZE - s.Position;
-            byte zeroByte = 0;
             //Pad remaining FITS block with zero values
-            for (int i = 0; i < remainingBlockPadding; i++) {
-                s.WriteByte(zeroByte);
+            if (remainingBlockPadding > 0) {
+                s.Write(new byte[remainingBlockPadding], 0, (int)remainingBlockPadding);
             }
         }
 

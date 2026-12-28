@@ -545,11 +545,10 @@ namespace NINA.Image.ImageData {
                 CFitsioFITS f = null;
                 try {
                     if (Data.FlatArrayInt != null) {
-                        f = new CFitsioFITS(uniquePath, Data.FlatArrayInt, Properties.Width, Properties.Height, compression);
+                        f = new CFitsioFITS(uniquePath, Data.FlatArrayInt, Properties.Width, Properties.Height, compression, MetaData);
                     } else {
-                        f = new CFitsioFITS(uniquePath, Data.FlatArray, Properties.Width, Properties.Height, compression);
+                        f = new CFitsioFITS(uniquePath, Data.FlatArray, Properties.Width, Properties.Height, compression, MetaData);
                     }
-                    f.TryPopulateHeaderCards(MetaData, MetaData.GetValidGenericHeaders());
                 } finally {
                     f?.Close();
                 }

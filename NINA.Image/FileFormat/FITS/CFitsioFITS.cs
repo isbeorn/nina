@@ -13,7 +13,11 @@ namespace NINA.Image.FileFormat.FITS {
 
         private delegate int PixelWriter(nint filePtr, long numberOfPixels, out int status);
 
-        private CFitsioFITS(string filePath, BITPIX bitpix, int width, int height, COMPRESSION compression, PixelWriter writePixels) {
+        /// <remarks>
+        /// When a card does not fit into the header anymore, cfitsio inserts a block and moves everything behind it. With metadata at hand the
+        /// complete header is therefore written before the pixels.
+        /// </remarks>
+        private CFitsioFITS(string filePath, BITPIX bitpix, int width, int height, COMPRESSION compression, PixelWriter writePixels, ImageMetaData metaData = null) {
             CfitsioNative.fits_create_diskfile(out filePtr, filePath, out var status);
             CheckStatus("fits_create_diskfile", status);
 
@@ -26,8 +30,21 @@ namespace NINA.Image.FileFormat.FITS {
                 CfitsioNative.fits_create_img(filePtr, bitpix, 2, new int[] { width, height }, out status);
                 CheckStatus("fits_create_img", status);
 
+                IGenericMetaDataHeader[] genericHeaders = metaData?.GetValidGenericHeaders();
+                bool isHeaderFirst = metaData != null && !genericHeaders.Any(DescribesPixelData);
+                if (isHeaderFirst) {
+                    TryPopulateHeaderCards(metaData, genericHeaders);
+                    // Close adds the cards CHECKSUM and DATASUM. Without space for them the file is only written slower.
+                    CfitsioNative.fits_set_hdrsize(filePtr, 2, out status);
+                    LogErrorStatus("fits_set_hdrsize", status);
+                }
+
                 writePixels(filePtr, width * height, out status);
                 CheckStatus("fits_write_img", status);
+
+                if (metaData != null && !isHeaderFirst) {
+                    TryPopulateHeaderCards(metaData, genericHeaders);
+                }
             } catch {
                 // The caller gets no instance to close, so the file handle has to be released here
                 CfitsioNative.fits_close_file(filePtr, out _);
@@ -36,8 +53,15 @@ namespace NINA.Image.FileFormat.FITS {
         }
 
         public CFitsioFITS(string filePath, ushort[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, data, width, height, compression, null) {
+        }
+
+        /// <summary>
+        /// Writes the pixels and the header cards of the metadata
+        /// </summary>
+        internal CFitsioFITS(string filePath, ushort[] data, int width, int height, COMPRESSION compression, ImageMetaData metaData)
             : this(filePath, BITPIX.USHORT_IMG, width, height, compression,
-                  (nint file, long count, out int status) => CfitsioNative.fits_write_img(file, DATATYPE.TUSHORT, 1, count, data, out status)) {
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img(file, DATATYPE.TUSHORT, 1, count, data, out status), metaData) {
         }
 
         public CFitsioFITS(string filePath, uint[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
@@ -46,8 +70,15 @@ namespace NINA.Image.FileFormat.FITS {
         }
 
         public CFitsioFITS(string filePath, int[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, data, width, height, compression, null) {
+        }
+
+        /// <summary>
+        /// Writes the pixels and the header cards of the metadata
+        /// </summary>
+        internal CFitsioFITS(string filePath, int[] data, int width, int height, COMPRESSION compression, ImageMetaData metaData)
             : this(filePath, BITPIX.LONG_IMG, width, height, compression,
-                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_int(file, DATATYPE.TINT, 1, count, data, out status)) {
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_int(file, DATATYPE.TINT, 1, count, data, out status), metaData) {
         }
 
         public CFitsioFITS(string filePath, float[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
@@ -58,6 +89,20 @@ namespace NINA.Image.FileFormat.FITS {
         public CFitsioFITS(string filePath, double[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
             : this(filePath, BITPIX.DOUBLE_IMG, width, height, compression,
                   (nint file, long count, out int status) => CfitsioNative.fits_write_img_double(file, DATATYPE.TDOUBLE, 1, count, data, out status)) {
+        }
+
+        /// <summary>
+        /// Keywords that cfitsio itself uses to describe, scale, compress or checksum the data. They can come from a loaded file.
+        /// Written before the pixels they would change how the pixels are stored. All table keywords start with T and all compression keywords with Z.
+        /// cfitsio removes the prefix HIERARCH from short keywords, so it can hide any of them.
+        /// </summary>
+        private static bool DescribesPixelData(IGenericMetaDataHeader header) {
+            string keyword = header.Key.Trim().ToUpperInvariant();
+            return keyword.StartsWith('T')
+                || keyword.StartsWith('Z')
+                || keyword.StartsWith("NAXIS", StringComparison.Ordinal)
+                || keyword.StartsWith("HIERARCH", StringComparison.Ordinal)
+                || keyword is "SIMPLE" or "BITPIX" or "EXTEND" or "BZERO" or "BSCALE" or "BLANK" or "PCOUNT" or "GCOUNT" or "GROUPS" or "XTENSION" or "END" or "CHECKSUM" or "DATASUM";
         }
 
         public void AddHeader(string keyword, string value, string comment) {
@@ -107,7 +152,7 @@ namespace NINA.Image.FileFormat.FITS {
         /// <summary>
         /// Adds as many cards as possible. The pixels must be saved whatever is wrong with the metadata, so errors are only logged.
         /// </summary>
-        internal void TryPopulateHeaderCards(ImageMetaData metaData, IGenericMetaDataHeader[] genericHeaders) {
+        private void TryPopulateHeaderCards(ImageMetaData metaData, IGenericMetaDataHeader[] genericHeaders) {
             try {
                 AddMetaDataCards(metaData);
             } catch (Exception ex) {

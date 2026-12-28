@@ -78,6 +78,7 @@ The boundary is:
 
 - Metadata never costs the pixels. Every writer skips generic headers without a keyword and logs an entry that it cannot store.
 - Writers only create new files. This lets a failed attempt delete its partial file without touching an existing one, before the save queue tries again. `CFitsioFITS` files are not deleted.
+- `CFitsioFITS` writes the header before the pixels, because CFITSIO otherwise moves the pixels when the header grows. Only a generic header that describes the pixel data, such as `BZERO`, makes it write the header last.
 
 ## Dependency Position
 
