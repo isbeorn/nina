@@ -68,6 +68,20 @@ namespace NINA.Test.Image.ImageData {
         }
 
         [Test]
+        public void Create_AlmostConstantImage_HasValidStandardDeviation() {
+            /* The variance of 1 / 6000000 is smaller than the rounding error of its terms, so it can come out negative */
+            var data = new ushort[3000 * 2000];
+            Array.Fill(data, (ushort)40000);
+            data[0] = 39999;
+
+            var statistics = CreateMeasured(Properties(3000, 2000), data);
+
+            statistics.StDev.Should().BeInRange(0, 0.001);
+            statistics.Median.Should().Be(40000);
+            statistics.MedianAbsoluteDeviation.Should().Be(0);
+        }
+
+        [Test]
         public void Create_SequentialValues_ComputesAllStatistics() {
             /* 65x65 = 4225 pixels holding the values 1..4225, each exactly once */
             var data = new ushort[OddPixelCount];
@@ -181,6 +195,17 @@ namespace NINA.Test.Image.ImageData {
             statistics.Median.Should().BeApproximately(0d, 1e-9);
             statistics.StDev.Should().BeApproximately(0d, 1e-9);
             statistics.MedianAbsoluteDeviation.Should().BeApproximately(0d, 1e-9);
+        }
+
+        [TestCase(OddPixelCount)]
+        [TestCase((OddPixelCount / 2) + 1)]
+        public void Create_MostlySaturatedImage_HasSaturatedMedian(int saturatedPixels) {
+            var data = BuildHistogramImage((1000, OddPixelCount - saturatedPixels), (ushort.MaxValue, saturatedPixels));
+
+            var statistics = CreateMeasured(Properties(OddWidth, OddHeight), data);
+
+            statistics.Median.Should().Be(ReferenceMedian(data)).And.Be(ushort.MaxValue);
+            statistics.MedianAbsoluteDeviation.Should().Be(ReferenceMedianAbsoluteDeviation(data)).And.Be(0d);
         }
 
         [TestCase(42)]

@@ -87,7 +87,8 @@ namespace NINA.Image.ImageData {
 
                 double mean = sum / (double)count;
                 double variance = (squareSum - count * mean * mean) / (count);
-                double stdev = Math.Sqrt(variance);
+                /* Rounding can turn the variance of an almost constant image slightly negative */
+                double stdev = Math.Sqrt(Math.Max(0, variance));
 
                 var occurrences = 0;
                 double median = 0d;
@@ -95,7 +96,7 @@ namespace NINA.Image.ImageData {
                 var medianlength = array.Length / 2.0;
 
                 /* Determine median out of histogram array */
-                for (ushort i = 0; i < ushort.MaxValue; i++) {
+                for (int i = 0; i <= ushort.MaxValue; i++) {
                     occurrences += pixelValueCounts[i];
                     if (occurrences > medianlength) {
                         median1 = i;

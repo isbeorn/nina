@@ -59,7 +59,8 @@ namespace NINA.Image.ImageData {
             this.RAWType = rawType;
         }
 
-        private ushort[] cachedFlatArray;
+        private readonly object flatArrayLock = new object();
+        private volatile ushort[] cachedFlatArray;
         public ushort[] FlatArray {
             get {
                 if (cachedFlatArray != null)
@@ -68,18 +69,22 @@ namespace NINA.Image.ImageData {
                 if (FlatArrayInt == null)
                     return null;
 
-                cachedFlatArray = new ushort[FlatArrayInt.Length];
-                for (int i = 0; i < FlatArrayInt.Length; i++) {
-                    // Ensure the conversion is safe
-                    if (FlatArrayInt[i] < 0 || FlatArrayInt[i] > ushort.MaxValue) {
-                        cachedFlatArray[i] = ushort.MaxValue;
-                    } else {
-                        cachedFlatArray[i] = (ushort)FlatArrayInt[i];
-                    }
+                // Statistics, rendering and image handlers can ask for the array at the same time, so it is only published once it is complete
+                lock (flatArrayLock) {
+                    return cachedFlatArray ??= ConvertToUShort(FlatArrayInt);
                 }
-
-                return cachedFlatArray;
             }
+        }
+
+        private static ushort[] ConvertToUShort(int[] source) {
+            var converted = new ushort[source.Length];
+            for (int i = 0; i < source.Length; i++) {
+                // Ensure the conversion is safe
+                int value = source[i];
+                converted[i] = value < 0 || value > ushort.MaxValue ? ushort.MaxValue : (ushort)value;
+            }
+
+            return converted;
         }
 
         public int[] FlatArrayInt { get; private set; }

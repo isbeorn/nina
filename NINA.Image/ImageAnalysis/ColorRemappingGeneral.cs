@@ -100,24 +100,31 @@ namespace NINA.Image.ImageAnalysis {
         ///
         protected override unsafe void ProcessFilter(UnmanagedImage image, Rectangle rect) {
             // processing start and stop X,Y positions
-            int stopX = rect.Width;
-            int stopY = rect.Height;
+            int startX = rect.Left;
+            int startY = rect.Top;
+            int stopX = rect.Right;
+            int stopY = rect.Bottom;
 
             // do the job
-            ushort* ptr = (ushort*)image.ImageData.ToPointer();
+            byte* scan0 = (byte*)image.ImageData.ToPointer();
 
             if (image.PixelFormat == System.Drawing.Imaging.PixelFormat.Format16bppGrayScale) {
                 // grayscale image
-                for (int y = 0; y < stopY; y++) {
-                    for (int x = 0; x < stopX; x++, ptr++) {
+                for (int y = startY; y < stopY; y++) {
+                    // rows are padded to a multiple of 4 bytes
+                    ushort* ptr = (ushort*)(scan0 + ((long)y * image.Stride)) + startX;
+
+                    for (int x = startX; x < stopX; x++, ptr++) {
                         // gray
                         *ptr = grayMap[*ptr];
                     }
                 }
             } else {
                 // RGB image
-                for (int y = 0; y < stopY; y++) {
-                    for (int x = 0; x < stopX; x++, ptr += 3) {
+                for (int y = startY; y < stopY; y++) {
+                    ushort* ptr = (ushort*)(scan0 + ((long)y * image.Stride)) + (startX * 3);
+
+                    for (int x = startX; x < stopX; x++, ptr += 3) {
                         // red
                         ptr[RGB.R] = redMap[ptr[RGB.R]];
                         // green

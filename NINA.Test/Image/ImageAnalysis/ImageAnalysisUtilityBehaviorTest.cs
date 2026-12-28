@@ -7,6 +7,7 @@ using NUnit.Framework;
 using OxyPlot;
 using System;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Linq;
@@ -110,6 +111,31 @@ namespace NINA.Test.Image.ImageAnalysis {
             secondProjection.Should().BeSameAs(firstProjection);
             secondProjection[2].Should().Be(42);
             imageArray.FlatArrayInt.Should().BeSameAs(source);
+        }
+
+        /// <summary>
+        /// Verifies consumers that ask for the 16-bit projection while it is being converted get the same, completely converted array.
+        /// </summary>
+        [Test]
+        public void ImageArrayInt_FlatArrayIsCompleteForConcurrentReaders() {
+            const int readerCount = 4;
+            var imageArray = new ImageArrayInt(Enumerable.Repeat(42, 4_000_000).ToArray());
+            var projections = new ushort[readerCount][];
+            var lastValues = new ushort[readerCount];
+            using var barrier = new Barrier(readerCount);
+
+            var readers = Enumerable.Range(0, readerCount).Select(index => new Thread(() => {
+                barrier.SignalAndWait();
+                var started = Stopwatch.StartNew();
+                SpinWait.SpinUntil(() => started.ElapsedMilliseconds >= index);
+                projections[index] = imageArray.FlatArray;
+                lastValues[index] = projections[index][^1];
+            })).ToList();
+            readers.ForEach(reader => reader.Start());
+            readers.ForEach(reader => reader.Join());
+
+            lastValues.Should().OnlyContain(value => value == 42);
+            projections.Should().OnlyContain(projection => ReferenceEquals(projection, projections[0]));
         }
 
         /// <summary>
