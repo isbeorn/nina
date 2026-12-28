@@ -18,7 +18,9 @@ using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -300,7 +302,7 @@ namespace NINA.Image.RawConverter {
         }
 
         private static unsafe CopiedFrame CopyUshortFrame(IntPtr image, ActiveFrame frame, int bitDepth, bool bitScaling) {
-            var pixels = new ushort[frame.Width * frame.Height];
+            var pixels = GC.AllocateUninitializedArray<ushort>(frame.Width * frame.Height);
             var source = (ushort*)image.ToPointer();
             var effectiveBitDepth = NormalizeBitDepth(bitDepth);
             var maxValueForEffectiveBitDepth = GetMaxValueForBitDepth(effectiveBitDepth);
@@ -312,6 +314,15 @@ namespace NINA.Image.RawConverter {
                 for (var y = 0; y < frame.Height; y++) {
                     var sourceRow = source + ((frame.Top + y) * frame.RowStride) + frame.Left;
                     var destinationRow = destination + (y * frame.Width);
+
+                    // Only a row that raises the bit depth needs to be looked at pixel by pixel
+                    var rowMaxValue = CopyRow(sourceRow, destinationRow, frame.Width, shift);
+                    if (rowMaxValue <= maxValueForEffectiveBitDepth) {
+                        maxPixelValue = Math.Max(maxPixelValue, rowMaxValue);
+                        writtenPixels += frame.Width;
+                        continue;
+                    }
+
                     for (var x = 0; x < frame.Width; x++) {
                         var value = sourceRow[x];
                         if (value > maxPixelValue) {
@@ -338,6 +349,34 @@ namespace NINA.Image.RawConverter {
             }
 
             return new CopiedFrame(pixels, maxPixelValue, effectiveBitDepth, bitScaling ? 16 : effectiveBitDepth);
+        }
+
+        /// <summary>
+        /// Copies a row shifted to the left and returns the largest value of the source row
+        /// </summary>
+        // Without this the loop runs unoptimized for the first frames: the runtime has no precompiled code for vector
+        // methods and recompiles them only after many calls, which a capture does not reach quickly
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static unsafe ushort CopyRow(ushort* source, ushort* destination, int length, int shift) {
+            var maxValues = Vector128<ushort>.Zero;
+            var x = 0;
+            for (; x <= length - Vector128<ushort>.Count; x += Vector128<ushort>.Count) {
+                var values = Vector128.Load(source + x);
+                maxValues = Vector128.Max(maxValues, values);
+                Vector128.ShiftLeft(values, shift).Store(destination + x);
+            }
+
+            ushort maxValue = 0;
+            for (var i = 0; i < Vector128<ushort>.Count; i++) {
+                maxValue = Math.Max(maxValue, maxValues.GetElement(i));
+            }
+
+            for (; x < length; x++) {
+                maxValue = Math.Max(maxValue, source[x]);
+                destination[x] = (ushort)(source[x] << shift);
+            }
+
+            return maxValue;
         }
 
         private static unsafe void ShiftCopiedPixelsRight(ushort* pixels, int length, int shift) {
