@@ -21,11 +21,13 @@ using NINA.Core.Utility;
 using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media;
@@ -142,93 +144,75 @@ namespace NINA.Image.ImageAnalysis {
             public double Average { get; private set; }
 
             public void Calculate(List<PixelData> pixelData) {
-                this.HFR = double.NaN;
-                this.FWHM = double.NaN;
-                this.Eccentricity = double.NaN;
-                this.Average = double.NaN;
+                ResetMeasurements();
 
                 if (pixelData.Count == 0) {
                     return;
                 }
 
-                // Convert AoS pixel data to SoA layout for vectorized operations
-                var pixelCount = pixelData.Count;
-                var posXArr = new double[pixelCount];
-                var posYArr = new double[pixelCount];
-                var valuesArr = new double[pixelCount];
-                for (int i = 0; i < pixelCount; i++) {
-                    var pd = pixelData[i];
-                    posXArr[i] = pd.PosX;
-                    posYArr[i] = pd.PosY;
-                    valuesArr[i] = pd.Value;
-                }
-                ReadOnlySpan<double> posXSpan = posXArr;
-                ReadOnlySpan<double> posYSpan = posYArr;
-                ReadOnlySpan<double> valuesSpan = valuesArr;
+                using var values = new ScratchBuffer<double>(pixelData.Count);
+                using var runs = new ScratchBuffer<PixelRun>(pixelData.Count);
+                Measure(StarPixels.FromList(pixelData, values.Span, runs.Span));
+            }
 
-                var centroidRadius = GetMeasurementRadius(this.Position, posXSpan, posYSpan);
-                var (Center, TotalFlux) = CalculateCentroid(posXSpan, posYSpan, valuesSpan, this.Position, centroidRadius, iterate: true);
+            /// <summary>
+            /// Measures the star from all pixels of a region of the image
+            /// </summary>
+            internal void Calculate(ushort[] image, int imageWidth, Rectangle region) {
+                ResetMeasurements();
+
+                using var runs = new ScratchBuffer<PixelRun>(region.Width);
+                Measure(StarPixels.FromImage(image, imageWidth, region, runs.Span));
+            }
+
+            private void ResetMeasurements() {
+                this.HFR = double.NaN;
+                this.FWHM = double.NaN;
+                this.Eccentricity = double.NaN;
+                this.Average = double.NaN;
+            }
+
+            private void Measure(StarPixels pixels) {
+                var centroidRadius = GetMeasurementRadius(this.Position, pixels.Bounds);
+                var (Center, TotalFlux) = CalculateCentroid(pixels, this.Position, centroidRadius);
                 if (TotalFlux <= 0) {
                     return;
                 }
 
                 this.Position = Center;
 
-                var measurementRadius = GetMeasurementRadius(this.Position, posXSpan, posYSpan);
-                var radialSamples = CollectRadialSamples(posXSpan, posYSpan, valuesSpan, this.Position, measurementRadius);
-                if (radialSamples.Count == 0) {
+                var measurementRadius = GetMeasurementRadius(this.Position, pixels.Bounds);
+                var window = pixels.Bounds.Around(this.Position, measurementRadius);
+                var capacity = pixels.CountWithin(window);
+                using var buffer = new ScratchBuffer<double>(4 * capacity);
+                var samples = new RadialSamples(buffer.Span, capacity);
+                samples = samples[..CollectRadialSamples(pixels, window, this.Position, measurementRadius, samples)];
+                if (samples.Length == 0) {
                     return;
                 }
 
-                var totalFlux = radialSamples.Sum(sample => sample.PositiveFlux);
+                var totalFlux = 0d;
+                var positiveSampleCount = 0;
+                var maxDistance = samples.Distance[0];
+                for (var i = 0; i < samples.Length; i++) {
+                    totalFlux += Math.Max(samples.Flux[i], 0);
+                    positiveSampleCount += samples.Flux[i] > 0 ? 1 : 0;
+                    maxDistance = Math.Max(maxDistance, samples.Distance[i]);
+                }
+
                 if (totalFlux <= 0) {
                     return;
                 }
 
-                var positiveSampleCount = radialSamples.Count(sample => sample.PositiveFlux > 0);
                 this.Average = positiveSampleCount > 0 ? totalFlux / positiveSampleCount : double.NaN;
-                this.HFR = CalculateHalfFluxRadius(radialSamples, totalFlux);
-                this.FWHM = CalculateFwhm(radialSamples);
-                this.Eccentricity = CalculateEccentricity(radialSamples, this.Position);
+                this.HFR = CalculateHalfFluxRadius(samples, totalFlux, maxDistance);
+                this.FWHM = CalculateFwhm(samples, maxDistance);
+                this.Eccentricity = CalculateEccentricity(samples);
             }
 
-            internal static bool InsideCircle(double x, double y, double centerX, double centerY, double radius) {
-                return Math.Pow(x - centerX, 2) + Math.Pow(y - centerY, 2) <= Math.Pow(radius, 2);
-            }
-
-            private double GetMeasurementRadius(Point center, ReadOnlySpan<double> posX, ReadOnlySpan<double> posY) {
-                var vectorSize = Vector<double>.Count;
-                var vMinX = new Vector<double>(double.MaxValue);
-                var vMaxX = new Vector<double>(double.MinValue);
-                var vMinY = new Vector<double>(double.MaxValue);
-                var vMaxY = new Vector<double>(double.MinValue);
-                int i = 0;
-
-                for (; i <= posX.Length - vectorSize; i += vectorSize) {
-                    var vx = new Vector<double>(posX.Slice(i, vectorSize));
-                    var vy = new Vector<double>(posY.Slice(i, vectorSize));
-                    vMinX = Vector.Min(vMinX, vx);
-                    vMaxX = Vector.Max(vMaxX, vx);
-                    vMinY = Vector.Min(vMinY, vy);
-                    vMaxY = Vector.Max(vMaxY, vy);
-                }
-
-                double minX = double.MaxValue, maxX = double.MinValue;
-                double minY = double.MaxValue, maxY = double.MinValue;
-                for (int j = 0; j < vectorSize; j++) {
-                    minX = Math.Min(minX, vMinX[j]);
-                    maxX = Math.Max(maxX, vMaxX[j]);
-                    minY = Math.Min(minY, vMinY[j]);
-                    maxY = Math.Max(maxY, vMaxY[j]);
-                }
-
-                for (; i < posX.Length; i++) {
-                    minX = Math.Min(minX, posX[i]);
-                    maxX = Math.Max(maxX, posX[i]);
-                    minY = Math.Min(minY, posY[i]);
-                    maxY = Math.Max(maxY, posY[i]);
-                }
-
+            private double GetMeasurementRadius(Point center, PixelBounds bounds) {
+                double minX = bounds.MinX, maxX = bounds.MaxX;
+                double minY = bounds.MinY, maxY = bounds.MaxY;
                 var availableRadius = Math.Min(
                     Math.Min(center.X - minX, maxX - center.X),
                     Math.Min(center.Y - minY, maxY - center.Y)) - 0.5d;
@@ -237,90 +221,61 @@ namespace NINA.Image.ImageAnalysis {
                 return Math.Max(1d, Math.Min(requestedRadius, availableRadius));
             }
 
-            private (Point Center, double TotalFlux) CalculateCentroid(ReadOnlySpan<double> posX, ReadOnlySpan<double> posY, ReadOnlySpan<double> values, Point center, double radius, bool iterate) {
+            private (Point Center, double TotalFlux) CalculateCentroid(StarPixels pixels, Point center, double radius) {
                 // Windowed centroiding with a circular Gaussian weight follows the standard
                 // weighted-moment source-extraction approach used in SExtractor. See
                 // Bertin & Arnouts (1996), https://doi.org/10.1051/aas:1996164 and
                 // https://sextractor.readthedocs.io/en/latest/PositionWin.html
                 var sigma = GetWindowSigma(radius);
                 var currentCenter = center;
-                var maxIterations = iterate ? CentroidMaxIterations : 1;
                 var lastTotalFlux = 0d;
                 var radiusSq = radius * radius;
                 var negHalfInvSigmaSq = -0.5d / (sigma * sigma);
-                var count = posX.Length;
 
-                // Scratch arrays allocated once, reused across centroid iterations
-                var fPosX = new double[count];
-                var fPosY = new double[count];
-                var fFlux = new double[count];
-                var fWeightedFlux = new double[count];
+                for (var iteration = 0; iteration < CentroidMaxIterations; iteration++) {
+                    var window = pixels.Bounds.Around(currentCenter, radius);
 
-                for (var iteration = 0; iteration < maxIterations; iteration++) {
-                    var filteredCount = 0;
-                    var cx = (double)currentCenter.X;
-                    var cy = (double)currentCenter.Y;
+                    // The Gaussian is the product of its two axes, so one exponential per row and column is enough
+                    using var rowDistSq = new ScratchBuffer<double>(window.Height);
+                    using var rowWeight = new ScratchBuffer<double>(window.Height);
+                    for (var row = 0; row < window.Height; row++) {
+                        var dy = (double)window.MinY + row - currentCenter.Y;
+                        rowDistSq.Span[row] = dy * dy;
+                        rowWeight.Span[row] = Math.Exp(dy * dy * negHalfInvSigmaSq);
+                    }
 
-                    // Scalar pre-filter: compact qualifying pixels into contiguous spans
-                    // and compute Gaussian window weight (Math.Exp is not vectorizable
-                    // without System.Numerics.Tensors)
-                    for (int i = 0; i < count; i++) {
-                        var dx = posX[i] - cx;
-                        var dy = posY[i] - cy;
-                        var distSq = (dx * dx) + (dy * dy);
-                        if (distSq > radiusSq) {
+                    var sumWeightedFlux = 0d;
+                    var sumX = 0d;
+                    var sumY = 0d;
+                    var sumFlux = 0d;
+                    foreach (var pixelRun in pixels.Runs) {
+                        var run = pixels.Clip(pixelRun, window);
+                        if (run.Length <= 0) {
                             continue;
                         }
 
-                        var flux = values[i] - SurroundingMean;
-                        if (flux <= 0) {
-                            continue;
+                        var dx = (double)run.X - currentCenter.X;
+                        var distSqX = dx * dx;
+                        var distSqY = rowDistSq.Span.Slice(run.Y - window.MinY, run.Length);
+                        var weightY = rowWeight.Span.Slice(run.Y - window.MinY, run.Length);
+                        var runWeightedFlux = 0d;
+                        var runY = 0d;
+                        for (int i = 0, index = run.Start; i < distSqY.Length; i++, index += pixels.Stride) {
+                            var flux = pixels[index] - SurroundingMean;
+                            if (distSqX + distSqY[i] > radiusSq || flux <= 0) {
+                                continue;
+                            }
+
+                            var weightedFlux = flux * weightY[i];
+                            runWeightedFlux += weightedFlux;
+                            runY += (run.Y + i) * weightedFlux;
+                            sumFlux += flux;
                         }
 
-                        var window = Math.Exp(distSq * negHalfInvSigmaSq);
-                        fPosX[filteredCount] = posX[i];
-                        fPosY[filteredCount] = posY[i];
-                        fFlux[filteredCount] = flux;
-                        fWeightedFlux[filteredCount] = flux * window;
-                        filteredCount++;
-                    }
-
-                    if (filteredCount == 0) {
-                        return (currentCenter, 0);
-                    }
-
-                    // Vectorized accumulation over the filtered SoA spans
-                    var fPosXSpan = fPosX.AsSpan(0, filteredCount);
-                    var fPosYSpan = fPosY.AsSpan(0, filteredCount);
-                    var fFluxSpan = fFlux.AsSpan(0, filteredCount);
-                    var fWeightedFluxSpan = fWeightedFlux.AsSpan(0, filteredCount);
-
-                    var vectorSize = Vector<double>.Count;
-                    var vSumWeightedFlux = Vector<double>.Zero;
-                    var vSumX = Vector<double>.Zero;
-                    var vSumY = Vector<double>.Zero;
-                    var vSumFlux = Vector<double>.Zero;
-                    int vi = 0;
-
-                    for (; vi <= filteredCount - vectorSize; vi += vectorSize) {
-                        var vWF = new Vector<double>(fWeightedFluxSpan.Slice(vi, vectorSize));
-                        vSumWeightedFlux += vWF;
-                        vSumX += new Vector<double>(fPosXSpan.Slice(vi, vectorSize)) * vWF;
-                        vSumY += new Vector<double>(fPosYSpan.Slice(vi, vectorSize)) * vWF;
-                        vSumFlux += new Vector<double>(fFluxSpan.Slice(vi, vectorSize));
-                    }
-
-                    double sumWeightedFlux = Vector.Dot(vSumWeightedFlux, Vector<double>.One);
-                    double sumX = Vector.Dot(vSumX, Vector<double>.One);
-                    double sumY = Vector.Dot(vSumY, Vector<double>.One);
-                    double sumFlux = Vector.Dot(vSumFlux, Vector<double>.One);
-
-                    // Scalar tail for remaining elements
-                    for (; vi < filteredCount; vi++) {
-                        sumWeightedFlux += fWeightedFluxSpan[vi];
-                        sumX += fPosXSpan[vi] * fWeightedFluxSpan[vi];
-                        sumY += fPosYSpan[vi] * fWeightedFluxSpan[vi];
-                        sumFlux += fFluxSpan[vi];
+                        var weightX = Math.Exp(distSqX * negHalfInvSigmaSq);
+                        sumWeightedFlux += runWeightedFlux * weightX;
+                        sumX += run.X * (runWeightedFlux * weightX);
+                        sumY += runY * weightX;
                     }
 
                     if (sumWeightedFlux <= 0) {
@@ -329,7 +284,7 @@ namespace NINA.Image.ImageAnalysis {
 
                     var refinedCenter = new Point((float)(sumX / sumWeightedFlux), (float)(sumY / sumWeightedFlux));
                     lastTotalFlux = sumFlux;
-                    if (!iterate || refinedCenter.DistanceTo(currentCenter) <= CentroidConvergencePixels) {
+                    if (refinedCenter.DistanceTo(currentCenter) <= CentroidConvergencePixels) {
                         return (refinedCenter, lastTotalFlux);
                     }
 
@@ -343,44 +298,31 @@ namespace NINA.Image.ImageAnalysis {
                 return Math.Max(radius / 2d, 1d);
             }
 
-            private List<RadialSample> CollectRadialSamples(ReadOnlySpan<double> posX, ReadOnlySpan<double> posY, ReadOnlySpan<double> values, Point center, double radius) {
-                var count = posX.Length;
-                var distArr = new double[count];
+            private int CollectRadialSamples(StarPixels pixels, PixelBounds window, Point center, double radius, RadialSamples samples) {
+                var sampleCount = 0;
+                foreach (var pixelRun in pixels.Runs) {
+                    var run = pixels.Clip(pixelRun, window);
+                    var dx = (double)run.X - center.X;
+                    for (int i = 0, index = run.Start; i < run.Length; i++, index += pixels.Stride) {
+                        var y = run.Y + i;
+                        var dy = (double)y - center.Y;
+                        var distance = Math.Sqrt((dx * dx) + (dy * dy));
+                        if (distance > radius) {
+                            continue;
+                        }
 
-                // Vectorized batch distance computation: dist = sqrt(dx² + dy²)
-                var vectorSize = Vector<double>.Count;
-                var vCenterX = new Vector<double>(center.X);
-                var vCenterY = new Vector<double>(center.Y);
-                int i = 0;
-
-                for (; i <= count - vectorSize; i += vectorSize) {
-                    var vDx = new Vector<double>(posX.Slice(i, vectorSize)) - vCenterX;
-                    var vDy = new Vector<double>(posY.Slice(i, vectorSize)) - vCenterY;
-                    var vDistSq = (vDx * vDx) + (vDy * vDy);
-                    Vector.SquareRoot(vDistSq).CopyTo(distArr.AsSpan(i, vectorSize));
-                }
-
-                // Scalar tail
-                for (; i < count; i++) {
-                    var dx = posX[i] - center.X;
-                    var dy = posY[i] - center.Y;
-                    distArr[i] = Math.Sqrt((dx * dx) + (dy * dy));
-                }
-
-                var samples = new List<RadialSample>();
-                for (int j = 0; j < count; j++) {
-                    if (distArr[j] > radius) {
-                        continue;
+                        samples.Distance[sampleCount] = distance;
+                        samples.Flux[sampleCount] = pixels[index] - SurroundingMean;
+                        samples.OffsetX[sampleCount] = run.X - center.X;
+                        samples.OffsetY[sampleCount] = y - center.Y;
+                        sampleCount++;
                     }
-
-                    var flux = values[j] - SurroundingMean;
-                    samples.Add(new RadialSample(distArr[j], flux, Math.Max(flux, 0), (int)posX[j], (int)posY[j]));
                 }
 
-                return samples;
+                return sampleCount;
             }
 
-            private static double CalculateHalfFluxRadius(List<RadialSample> samples, double totalFlux) {
+            private static double CalculateHalfFluxRadius(RadialSamples samples, double totalFlux, double maxDistance) {
                 // Curve-of-growth HFR: sort background-subtracted flux by radius and interpolate
                 // the radius at which the enclosed flux reaches 50% of the total enclosed flux.
                 // This follows the standard half-light / half-flux radius definition rather than
@@ -388,34 +330,69 @@ namespace NINA.Image.ImageAnalysis {
                 // Larry Weber & Steve Brady, "Fast Auto-Focus Method and Software for CCD-based
                 // Telescopes" (CCDWare), http://www.ccdware.com/Files/ITS%20Paper.pdf
                 var targetFlux = totalFlux / 2d;
-                var cumulativeFlux = 0d;
-                var previousFlux = 0d;
-                var previousRadius = 0d;
 
-                foreach (var sample in samples.OrderBy(s => s.Distance)) {
-                    if (sample.PositiveFlux <= 0) {
+                // Sorting is only necessary within the radial bin in which the target is reached
+                using var binFluxes = new ScratchBuffer<double>(GetRadialBin(maxDistance) + 1);
+                binFluxes.Span.Clear();
+                for (var i = 0; i < samples.Length; i++) {
+                    if (samples.Flux[i] <= 0) {
                         continue;
                     }
 
-                    cumulativeFlux += sample.PositiveFlux;
+                    binFluxes.Span[GetRadialBin(samples.Distance[i])] += samples.Flux[i];
+                }
+
+                var cumulativeFlux = 0d;
+                var targetBin = 0;
+                while (targetBin < binFluxes.Span.Length && cumulativeFlux + binFluxes.Span[targetBin] < targetFlux) {
+                    cumulativeFlux += binFluxes.Span[targetBin];
+                    targetBin++;
+                }
+
+                using var binSamples = new ScratchBuffer<(double Distance, int Index)>(samples.Length);
+                var binSampleCount = 0;
+                var previousFlux = cumulativeFlux;
+                var previousRadius = 0d;
+                for (var i = 0; i < samples.Length; i++) {
+                    if (samples.Flux[i] <= 0) {
+                        continue;
+                    }
+
+                    var bin = GetRadialBin(samples.Distance[i]);
+                    if (bin < targetBin) {
+                        previousRadius = Math.Max(previousRadius, samples.Distance[i]);
+                    } else if (bin == targetBin) {
+                        binSamples.Span[binSampleCount++] = (samples.Distance[i], i);
+                    }
+                }
+
+                // Samples at the same distance keep their order
+                var sortedSamples = binSamples.Span[..binSampleCount];
+                sortedSamples.Sort();
+                foreach (var (distance, index) in sortedSamples) {
+                    cumulativeFlux += samples.Flux[index];
                     if (cumulativeFlux < targetFlux) {
                         previousFlux = cumulativeFlux;
-                        previousRadius = sample.Distance;
+                        previousRadius = distance;
                         continue;
                     }
 
-                    if (cumulativeFlux == previousFlux || sample.Distance <= previousRadius) {
-                        return sample.Distance;
+                    if (cumulativeFlux == previousFlux || distance <= previousRadius) {
+                        return distance;
                     }
 
                     var fraction = (targetFlux - previousFlux) / (cumulativeFlux - previousFlux);
-                    return previousRadius + (fraction * (sample.Distance - previousRadius));
+                    return previousRadius + (fraction * (distance - previousRadius));
                 }
 
-                return samples.Max(sample => sample.Distance);
+                return previousRadius;
             }
 
-            private double CalculateFwhm(List<RadialSample> samples) {
+            private static int GetRadialBin(double distance) {
+                return (int)(distance / RadialProfileBinWidth);
+            }
+
+            private double CalculateFwhm(RadialSamples samples, double maxDistance) {
                 // FWHM is measured from the azimuthally averaged, background-subtracted radial
                 // profile and linearly interpolated at the half-maximum crossing. This is a
                 // standard stellar profile width measure; compare the open Photutils radial
@@ -429,16 +406,19 @@ namespace NINA.Image.ImageAnalysis {
                 }
 
                 var halfMaximum = peakFlux / 2d;
-                var maxDistance = samples.Max(sample => sample.Distance);
-                var binCount = (int)Math.Ceiling(maxDistance / RadialProfileBinWidth) + 1;
-                var sums = new double[binCount];
-                var distanceSums = new double[binCount];
-                var counts = new int[binCount];
+                var binCount = GetRadialBin(maxDistance) + 1;
+                using var binSums = new ScratchBuffer<double>(2 * binCount);
+                using var binCounts = new ScratchBuffer<int>(binCount);
+                binSums.Span.Clear();
+                binCounts.Span.Clear();
+                var sums = binSums.Span[..binCount];
+                var distanceSums = binSums.Span[binCount..];
+                var counts = binCounts.Span;
 
-                foreach (var sample in samples) {
-                    var index = Math.Min((int)Math.Floor(sample.Distance / RadialProfileBinWidth), binCount - 1);
-                    sums[index] += sample.RawFlux;
-                    distanceSums[index] += sample.Distance;
+                for (var i = 0; i < samples.Length; i++) {
+                    var index = GetRadialBin(samples.Distance[i]);
+                    sums[index] += samples.Flux[i];
+                    distanceSums[index] += samples.Distance[i];
                     counts[index]++;
                 }
 
@@ -473,7 +453,7 @@ namespace NINA.Image.ImageAnalysis {
                 return double.NaN;
             }
 
-            private static double CalculateEccentricity(List<RadialSample> samples, Point center) {
+            private static double CalculateEccentricity(RadialSamples samples) {
                 // Eccentricity from background-subtracted, flux-weighted second central moments
                 // within the local measurement aperture:
                 // e = sqrt(1 - lambda_minor / lambda_major), where the lambdas are the
@@ -482,63 +462,22 @@ namespace NINA.Image.ImageAnalysis {
                 // Bertin & Arnouts (1996), SExtractor, A&AS 117, 393,
                 // https://doi.org/10.1051/aas:1996164
 
-                // Pack positive-flux samples into parallel SoA arrays so Vector<double> can
-                // operate on contiguous single-field spans (RadialSample is AoS and cannot be
-                // cast directly).
-                var count = 0;
-                var fluxArr = new double[samples.Count];
-                var dxArr = new double[samples.Count];
-                var dyArr = new double[samples.Count];
-
-                foreach (var sample in samples) {
-                    if (sample.PositiveFlux <= 0) {
+                var totalFlux = 0d;
+                var momentXX = 0d;
+                var momentYY = 0d;
+                var momentXY = 0d;
+                for (var i = 0; i < samples.Length; i++) {
+                    var flux = samples.Flux[i];
+                    if (flux <= 0) {
                         continue;
                     }
-                    fluxArr[count] = sample.PositiveFlux;
-                    dxArr[count] = sample.PosX - center.X;
-                    dyArr[count] = sample.PosY - center.Y;
-                    count++;
-                }
 
-                if (count == 0) {
-                    return double.NaN;
-                }
-
-                var fluxSpan = fluxArr.AsSpan(0, count);
-                var dxSpan = dxArr.AsSpan(0, count);
-                var dySpan = dyArr.AsSpan(0, count);
-
-                var vectorSize = Vector<double>.Count;
-                var vTotalFlux = Vector<double>.Zero;
-                var vMomentXX = Vector<double>.Zero;
-                var vMomentYY = Vector<double>.Zero;
-                var vMomentXY = Vector<double>.Zero;
-                int i = 0;
-
-                for (; i <= count - vectorSize; i += vectorSize) {
-                    var vFlux = new Vector<double>(fluxSpan.Slice(i, vectorSize));
-                    var vDx = new Vector<double>(dxSpan.Slice(i, vectorSize));
-                    var vDy = new Vector<double>(dySpan.Slice(i, vectorSize));
-                    vTotalFlux += vFlux;
-                    vMomentXX += vFlux * vDx * vDx;
-                    vMomentYY += vFlux * vDy * vDy;
-                    vMomentXY += vFlux * vDx * vDy;
-                }
-
-                double totalFlux = Vector.Dot(vTotalFlux, Vector<double>.One);
-                double momentXX = Vector.Dot(vMomentXX, Vector<double>.One);
-                double momentYY = Vector.Dot(vMomentYY, Vector<double>.One);
-                double momentXY = Vector.Dot(vMomentXY, Vector<double>.One);
-
-                // Scalar tail for remaining elements that do not fill a full vector
-                for (; i < count; i++) {
-                    var f = fluxSpan[i];
-                    var ddx = dxSpan[i];
-                    var ddy = dySpan[i];
-                    totalFlux += f;
-                    momentXX += f * ddx * ddx;
-                    momentYY += f * ddy * ddy;
-                    momentXY += f * ddx * ddy;
+                    var dx = samples.OffsetX[i];
+                    var dy = samples.OffsetY[i];
+                    totalFlux += flux;
+                    momentXX += flux * dx * dx;
+                    momentYY += flux * dy * dy;
+                    momentXY += flux * dx * dy;
                 }
 
                 if (totalFlux <= 0) {
@@ -578,7 +517,177 @@ namespace NINA.Image.ImageAnalysis {
         }
 
         public record PixelData(int PosX, int PosY, double Value);
-        private record RadialSample(double Distance, double RawFlux, double PositiveFlux, int PosX, int PosY);
+
+        /// <summary>
+        /// Pixels with the same X and ascending Y coordinates
+        /// </summary>
+        private readonly record struct PixelRun(int X, int Y, int Length, int Start);
+
+        /// <summary>
+        /// Pixels of a star in the order in which the measurements accumulate them, either in place in the image or copied from a list
+        /// </summary>
+        private readonly ref struct StarPixels {
+            private readonly ReadOnlySpan<ushort> image;
+            private readonly ReadOnlySpan<double> values;
+
+            private StarPixels(ReadOnlySpan<ushort> image, ReadOnlySpan<double> values, int stride, ReadOnlySpan<PixelRun> runs, PixelBounds bounds) {
+                this.image = image;
+                this.values = values;
+                Stride = stride;
+                Runs = runs;
+                Bounds = bounds;
+            }
+
+            public double this[int index] => image.IsEmpty ? values[index] : image[index];
+
+            /// <summary>
+            /// Distance between the values of a run
+            /// </summary>
+            public int Stride { get; }
+
+            public ReadOnlySpan<PixelRun> Runs { get; }
+            public PixelBounds Bounds { get; }
+
+            public static StarPixels FromImage(ushort[] image, int imageWidth, Rectangle region, Span<PixelRun> runs) {
+                for (var i = 0; i < region.Width; i++) {
+                    runs[i] = new PixelRun(region.X + i, region.Y, region.Height, region.X + i + (region.Y * imageWidth));
+                }
+
+                return new StarPixels(image, default, imageWidth, runs, new PixelBounds(region.Left, region.Right - 1, region.Top, region.Bottom - 1));
+            }
+
+            public static StarPixels FromList(List<PixelData> pixels, Span<double> values, Span<PixelRun> runs) {
+                var runCount = 0;
+                int minX = int.MaxValue, maxX = int.MinValue;
+                int minY = int.MaxValue, maxY = int.MinValue;
+                for (var i = 0; i < pixels.Count; i++) {
+                    var pixel = pixels[i];
+                    values[i] = pixel.Value;
+                    minX = Math.Min(minX, pixel.PosX);
+                    maxX = Math.Max(maxX, pixel.PosX);
+                    minY = Math.Min(minY, pixel.PosY);
+                    maxY = Math.Max(maxY, pixel.PosY);
+
+                    if (runCount > 0 && runs[runCount - 1] is var last && last.X == pixel.PosX && last.Y + last.Length == pixel.PosY) {
+                        runs[runCount - 1] = last with { Length = last.Length + 1 };
+                    } else {
+                        runs[runCount++] = new PixelRun(pixel.PosX, pixel.PosY, 1, i);
+                    }
+                }
+
+                return new StarPixels(default, values, 1, runs[..runCount], new PixelBounds(minX, maxX, minY, maxY));
+            }
+
+            /// <summary>
+            /// The part of the run within the window. The length is not positive if there is none.
+            /// </summary>
+            public PixelRun Clip(PixelRun run, PixelBounds window) {
+                if (run.X < window.MinX || run.X > window.MaxX) {
+                    return default;
+                }
+
+                var y = Math.Max(run.Y, window.MinY);
+                return new PixelRun(run.X, y, Math.Min(run.Y + run.Length - 1, window.MaxY) - y + 1, run.Start + ((y - run.Y) * Stride));
+            }
+
+            public int CountWithin(PixelBounds window) {
+                var count = 0;
+                foreach (var run in Runs) {
+                    count += Math.Max(0, Clip(run, window).Length);
+                }
+
+                return count;
+            }
+        }
+
+        /// <summary>
+        /// Inclusive range of pixel coordinates
+        /// </summary>
+        private readonly record struct PixelBounds(int MinX, int MaxX, int MinY, int MaxY) {
+            public int Height => Math.Max(0, MaxY - MinY + 1);
+
+            /// <summary>
+            /// The part of the bounds that contains all pixels up to the radius
+            /// </summary>
+            public PixelBounds Around(Point center, double radius) {
+                return new PixelBounds(
+                    LowerLimit(center.X - radius, MinX),
+                    UpperLimit(center.X + radius, MaxX),
+                    LowerLimit(center.Y - radius, MinY),
+                    UpperLimit(center.Y + radius, MaxY));
+            }
+
+            private static int LowerLimit(double value, int min) {
+                return value > min ? (int)Math.Floor(value) : min;
+            }
+
+            private static int UpperLimit(double value, int max) {
+                return value < max ? (int)Math.Ceiling(value) : max;
+            }
+        }
+
+        /// <summary>
+        /// Background-subtracted pixels within the measurement aperture as one span per field
+        /// </summary>
+        private readonly ref struct RadialSamples {
+
+            public RadialSamples(Span<double> buffer, int length) {
+                Distance = buffer[..length];
+                Flux = buffer.Slice(length, length);
+                OffsetX = buffer.Slice(2 * length, length);
+                OffsetY = buffer.Slice(3 * length, length);
+            }
+
+            private RadialSamples(Span<double> distance, Span<double> flux, Span<double> offsetX, Span<double> offsetY) {
+                Distance = distance;
+                Flux = flux;
+                OffsetX = offsetX;
+                OffsetY = offsetY;
+            }
+
+            public Span<double> Distance { get; }
+            public Span<double> Flux { get; }
+            public Span<double> OffsetX { get; }
+            public Span<double> OffsetY { get; }
+            public int Length => Distance.Length;
+
+            public RadialSamples Slice(int start, int length) {
+                return new RadialSamples(Distance.Slice(start, length), Flux.Slice(start, length), OffsetX.Slice(start, length), OffsetY.Slice(start, length));
+            }
+        }
+
+        /// <summary>
+        /// Uninitialized memory that is given back at the end of the using scope
+        /// </summary>
+        private readonly ref struct ScratchBuffer<T> where T : unmanaged {
+            // The pool rounds up to a power of two. The next one belongs to the large object heap.
+            private const int MaxPooledBytes = 65536;
+
+            private readonly T[] array;
+            private readonly ScratchMemory.Block block;
+
+            public ScratchBuffer(int length) {
+                int byteCount = length * Unsafe.SizeOf<T>();
+
+                if (byteCount <= MaxPooledBytes) {
+                    array = ArrayPool<T>.Shared.Rent(length);
+                    Span = array.AsSpan(0, length);
+                } else {
+                    block = ScratchMemory.Shared.Rent(byteCount);
+                    Span = MemoryMarshal.Cast<byte, T>(block.Span);
+                }
+            }
+
+            public Span<T> Span { get; }
+
+            public void Dispose() {
+                if (array != null) {
+                    ArrayPool<T>.Shared.Return(array);
+                } else {
+                    block.Dispose();
+                }
+            }
+        }
 
         public async Task<StarDetectionResult> Detect(IRenderedImage image, PixelFormat pf, StarDetectionParams p, IProgress<ApplicationStatus> progress, CancellationToken token) {
             var result = new StarDetectionResult();
@@ -663,6 +772,8 @@ namespace NINA.Image.ImageAnalysis {
                 List<Star> starList = new List<Star>();
                 double sumRadius = 0;
                 double sumSquares = 0;
+                int minimumNumberOfPixels = (int)Math.Ceiling(Math.Max(state._originalBitmapSource.PixelWidth, state._originalBitmapSource.PixelHeight) / 1000d);
+                using var valueCounts = new ScratchBuffer<int>(ushort.MaxValue + 1);
                 foreach (Blob blob in blobs) {
                     token.ThrowIfCancellationRequested();
 
@@ -703,50 +814,8 @@ namespace NINA.Image.ImageAnalysis {
                         s = new Star { Position = new Point(centerPoint.X * (float)state._inverseResizefactor, centerPoint.Y * (float)state._inverseResizefactor), Radius = Math.Max(rect.Width, rect.Height) / 2, Rectangle = rect };
                     }
 
-                    /* get pixeldata */
-                    double starPixelSum = 0;
-                    int starPixelCount = 0;
-                    var backgroundPixelValues = new List<double>();
-                    List<ushort> innerStarPixelValues = new List<ushort>();
-
-                    var pixelDataList = new List<PixelData>();
-                    for (int x = largeRect.X; x < largeRect.X + largeRect.Width; x++) {
-                        for (int y = largeRect.Y; y < largeRect.Y + largeRect.Height; y++) {
-                            var pixelValue = state._iarr.FlatArray[x + (state.imageProperties.Width * y)];
-                            if (x >= s.Rectangle.X && x < s.Rectangle.X + s.Rectangle.Width && y >= s.Rectangle.Y && y < s.Rectangle.Y + s.Rectangle.Height) { //We're in the small rectangle directly surrounding the star
-                                if (Star.InsideCircle(x, y, s.Position.X, s.Position.Y, s.Radius)) { // We're in the inner sanctum of the star
-                                    starPixelSum += pixelValue;
-                                    starPixelCount++;
-                                    innerStarPixelValues.Add(pixelValue);
-                                    s.MaxPixelValue = Math.Max(s.MaxPixelValue, pixelValue);
-                                }
-                            } else { //We're in the larger surrounding holed rectangle, providing local background
-                                backgroundPixelValues.Add(pixelValue);
-                            }
-
-                            ushort value = pixelValue;
-                            var pd = new PixelData(PosX: x, PosY: y, Value: value);
-                            pixelDataList.Add(pd);
-                        }
-                    }
-
-                    if (starPixelCount == 0) {
-                        continue;
-                    }
-
-                    s.MeanBrightness = starPixelSum / starPixelCount;
-                    if (backgroundPixelValues.Count == 0) {
-                        continue;
-                    }
-
-                    var backgroundStats = EstimateBackground(backgroundPixelValues);
-                    double largeRectMean = backgroundStats.Background;
-                    s.SurroundingMean = largeRectMean;
-                    double largeRectStdev = backgroundStats.Sigma;
-                    int minimumNumberOfPixels = (int)Math.Ceiling(Math.Max(state._originalBitmapSource.PixelWidth, state._originalBitmapSource.PixelHeight) / 1000d);
-
-                    if (s.MeanBrightness >= largeRectMean + Math.Min(0.1 * largeRectMean, largeRectStdev) && innerStarPixelValues.Count(pv => pv > largeRectMean + (1.5 * largeRectStdev)) > minimumNumberOfPixels) {
-                        s.Calculate(pixelDataList);
+                    if (StandsOutFromBackground(s, state._iarr.FlatArray, state.imageProperties.Width, largeRect, minimumNumberOfPixels, valueCounts.Span)) {
+                        s.Calculate(state._iarr.FlatArray, state.imageProperties.Width, largeRect);
                         //It's a local maximum, and has enough bright pixels, so likely to be a star.
                         if (s.Position.X > (s.Rectangle.X + 1) && s.Position.Y > (s.Rectangle.Y + 1) && s.Position.X < (s.Rectangle.X + s.Rectangle.Width - 2) && s.Position.Y < (s.Rectangle.Y + s.Rectangle.Height - 2)) {
                             // Only add star when centroid is not touching the rectangle edges
@@ -805,7 +874,118 @@ namespace NINA.Image.ImageAnalysis {
             return focus / x;
         }
 
-        private static (double Background, double Sigma) EstimateBackground(List<double> pixelValues) {
+        /// <summary>
+        /// Determines brightness and local background of the star and checks if it has enough pixels that are clearly brighter
+        /// </summary>
+        internal static bool StandsOutFromBackground(Star s, ushort[] image, int imageWidth, Rectangle largeRect, int minimumNumberOfPixels, Span<int> valueCounts) {
+            using var buffer = new ScratchBuffer<ushort>(2 * largeRect.Width * largeRect.Height);
+            var starRect = Rectangle.Intersect(s.Rectangle, largeRect);
+
+            var starPixels = buffer.Span;
+            var starPixelCount = 0;
+            var radiusSq = Math.Pow(s.Radius, 2);
+            for (var y = starRect.Top; y < starRect.Bottom; y++) {
+                var row = image.AsSpan(starRect.X + (imageWidth * y), starRect.Width);
+                double dy = (double)y - s.Position.Y;
+                var distSqY = dy * dy;
+
+                // The pixels of a row within the radius lie next to each other
+                var start = 0;
+                while (start < row.Length && IsOutside(starRect.X + start)) {
+                    start++;
+                }
+
+                var stop = row.Length;
+                while (stop > start && IsOutside(starRect.X + stop - 1)) {
+                    stop--;
+                }
+
+                row[start..stop].CopyTo(starPixels[starPixelCount..]);
+                starPixelCount += stop - start;
+
+                bool IsOutside(int x) {
+                    double dx = (double)x - s.Position.X;
+                    return (dx * dx) + distSqY > radiusSq;
+                }
+            }
+
+            if (starPixelCount <= minimumNumberOfPixels) {
+                return false;
+            }
+
+            starPixels = starPixels[..starPixelCount];
+
+            // The large rectangle without the small rectangle directly surrounding the star provides the local background
+            var backgroundPixels = buffer.Span[starPixelCount..];
+            var backgroundPixelCount = 0;
+            for (var y = largeRect.Top; y < largeRect.Bottom; y++) {
+                var row = image.AsSpan(largeRect.X + (imageWidth * y), largeRect.Width);
+                if (y < starRect.Top || y >= starRect.Bottom) {
+                    row.CopyTo(backgroundPixels[backgroundPixelCount..]);
+                    backgroundPixelCount += row.Length;
+                } else {
+                    var left = row[..(starRect.Left - largeRect.Left)];
+                    var right = row[(starRect.Right - largeRect.Left)..];
+                    left.CopyTo(backgroundPixels[backgroundPixelCount..]);
+                    right.CopyTo(backgroundPixels[(backgroundPixelCount + left.Length)..]);
+                    backgroundPixelCount += left.Length + right.Length;
+                }
+            }
+
+            if (backgroundPixelCount == 0) {
+                return false;
+            }
+
+            var (background, sigma) = EstimateBackground(backgroundPixels[..backgroundPixelCount], backgroundPixels[backgroundPixelCount..], valueCounts);
+
+            var starPixelSum = 0L;
+            ushort maxPixelValue = 0;
+            foreach (var pixelValue in starPixels) {
+                starPixelSum += pixelValue;
+                maxPixelValue = Math.Max(maxPixelValue, pixelValue);
+            }
+
+            s.MeanBrightness = (double)starPixelSum / starPixelCount;
+            s.MaxPixelValue = maxPixelValue;
+            s.SurroundingMean = background;
+
+            if (s.MeanBrightness < background + Math.Min(0.1 * background, sigma)) {
+                return false;
+            }
+
+            var limit = background + (1.5 * sigma);
+            var brightPixelCount = 0;
+            foreach (var pixelValue in starPixels) {
+                if (pixelValue > limit) {
+                    brightPixelCount++;
+                }
+            }
+
+            return brightPixelCount > minimumNumberOfPixels;
+        }
+
+        /// <param name="pixelValues">Background pixels. Their order can change.</param>
+        /// <param name="scratch">Memory of at least the same length</param>
+        /// <param name="counts">Memory for the number of pixels per value. Pixels with a larger range of values are sorted.</param>
+        internal static (double Background, double Sigma) EstimateBackground(Span<ushort> pixelValues, Span<ushort> scratch, Span<int> counts) {
+            if (pixelValues.Length == 0) {
+                return (0d, 0d);
+            }
+
+            var (min, max) = GetValueRange(pixelValues);
+            var valueRange = max - min + 1;
+
+            // Counting visits every value of the range. It is faster than sorting up to a range of about twice the number of pixels.
+            // The lower limit keeps the counts small for CPUs with small caches.
+            if (valueRange <= Math.Min(counts.Length, pixelValues.Length)) {
+                return EstimateBackground(new CountedPixels(pixelValues, min, counts[..valueRange]));
+            }
+
+            RadixSort(pixelValues, scratch);
+            return EstimateBackground(new SortedPixels(pixelValues));
+        }
+
+        private static (double Background, double Sigma) EstimateBackground<T>(T pixels) where T : struct, IBackgroundPixels, allows ref struct {
             // Robust local sky estimate from a sigma-clipped median. Sigma clipping is standard
             // practice for astronomical background estimation in the presence of source pixels
             // and outliers; see the Astropy CCD Reduction Guide:
@@ -813,100 +993,245 @@ namespace NINA.Image.ImageAnalysis {
             const int maxIterations = 3;
             const double sigmaThreshold = 3d;
 
-            var values = pixelValues.ToList();
-            if (values.Count == 0) {
-                return (0d, 0d);
-            }
-
-            for (var iteration = 0; iteration < maxIterations && values.Count > 1; iteration++) {
-                values.Sort();
-                var median = MedianFromSorted(values);
-                var deviations = new List<double>(values.Count);
-                CollectionsMarshal.SetCount(deviations, values.Count);
-                var deviationsSpan = CollectionsMarshal.AsSpan(deviations);
-                var valuesSpan = CollectionsMarshal.AsSpan(values);
-                var vMedian = new Vector<double>(median);
-                var vectorSize = Vector<double>.Count;
-                int devIdx = 0;
-
-                // Vectorized computation of MAD
-                for (; devIdx <= valuesSpan.Length - vectorSize; devIdx += vectorSize) {
-                    var v = new Vector<double>(valuesSpan.Slice(devIdx, vectorSize));
-                    Vector.Abs(v - vMedian).CopyTo(deviationsSpan.Slice(devIdx, vectorSize));
-                }
-
-                // Handle any remaining elements that don't fit into a vector
-                for (; devIdx < valuesSpan.Length; devIdx++) {
-                    deviationsSpan[devIdx] = Math.Abs(valuesSpan[devIdx] - median);
-                }
-
-                deviations.Sort();
-                var mad = MedianFromSorted(deviations);
-                var sigma = mad > 0 ? 1.4826d * mad : StandardDeviation(values, median);
+            for (var iteration = 0; iteration < maxIterations && pixels.Count > 1; iteration++) {
+                var median = GetMedian(pixels);
+                var mad = GetMedianAbsoluteDeviation(pixels, median);
+                var sigma = mad > 0 ? 1.4826d * mad : GetStandardDeviation(pixels, median);
                 if (sigma <= 0) {
                     return (median, 0d);
                 }
 
-                var clipped = new List<double>(values.Count);
-                for (var index = 0; index < values.Count; index++) {
-                    var value = values[index];
-                    if (Math.Abs(value - median) <= sigmaThreshold * sigma) {
-                        clipped.Add(value);
-                    }
-                }
-                if (clipped.Count == values.Count || clipped.Count == 0) {
+                var previousCount = pixels.Count;
+                pixels.Clip(median, sigmaThreshold * sigma);
+                if (pixels.Count == previousCount) {
                     return (median, sigma);
                 }
-
-                values = clipped;
             }
 
-            values.Sort();
-            var finalMedian = MedianFromSorted(values);
-            return (finalMedian, StandardDeviation(values, finalMedian));
+            var finalMedian = GetMedian(pixels);
+            return (finalMedian, GetStandardDeviation(pixels, finalMedian));
         }
 
-        private static double MedianFromSorted(List<double> values) {
-            if (values.Count == 0) {
-                return 0d;
+        private static double GetMedian<T>(T pixels) where T : struct, IBackgroundPixels, allows ref struct {
+            var middle = pixels.Count / 2;
+            if (pixels.Count % 2 == 0) {
+                return (pixels.GetValue(middle - 1) + pixels.GetValue(middle)) / 2d;
             }
 
-            var middle = values.Count / 2;
-            if (values.Count % 2 == 0) {
-                return (values[middle - 1] + values[middle]) / 2d;
-            }
-
-            return values[middle];
+            return pixels.GetValue(middle);
         }
 
-        private static double StandardDeviation(List<double> values, double mean) {
-            if (values.Count == 0) {
-                return 0d;
+        private static double GetMedianAbsoluteDeviation<T>(T pixels, double median) where T : struct, IBackgroundPixels, allows ref struct {
+            var middle = pixels.Count / 2;
+            if (pixels.Count % 2 == 0) {
+                return (pixels.GetDeviation(median, middle - 1) + pixels.GetDeviation(median, middle)) / 2d;
             }
 
-            var span = CollectionsMarshal.AsSpan(values);
-            var vMean = new Vector<double>(mean);
-            var vSumSquares = Vector<double>.Zero;
-            var vectorSize = Vector<double>.Count;
-            int i = 0;
+            return pixels.GetDeviation(median, middle);
+        }
 
-            // Use vectorized operations to compute the sum of squared deviations from the mean.
-            // CPUs with AVX2 (Haswell microarch and later) can do 8 doubles at a time.
-            for (; i <= span.Length - vectorSize; i += vectorSize) {
-                var v = new Vector<double>(span.Slice(i, vectorSize));
-                var delta = v - vMean;
-                vSumSquares += delta * delta;
+        private static double GetStandardDeviation<T>(T pixels, double median) where T : struct, IBackgroundPixels, allows ref struct {
+            // The median is a multiple of 0.5, so the sum of the squares is exact with integers
+            return Math.Sqrt(pixels.GetSquaredDeviations((int)(2 * median)) / 4d / pixels.Count);
+        }
+
+        // Vector operations are slow calls until a method is optimized, which would affect the first frames
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static (ushort Min, ushort Max) GetValueRange(ReadOnlySpan<ushort> values) {
+            var min = ushort.MaxValue;
+            var max = ushort.MinValue;
+            var vMin = Vector128<ushort>.AllBitsSet;
+            var vMax = Vector128<ushort>.Zero;
+            for (; values.Length >= Vector128<ushort>.Count; values = values[Vector128<ushort>.Count..]) {
+                var vValues = Vector128.Create(values);
+                vMin = Vector128.Min(vMin, vValues);
+                vMax = Vector128.Max(vMax, vValues);
             }
 
-            double sumSquares = Vector.Dot(vSumSquares, Vector<double>.One);
-
-            // Handle any remaining elements that don't fit into a vector
-            for (; i < span.Length; i++) {
-                var delta = span[i] - mean;
-                sumSquares += delta * delta;
+            foreach (var value in values) {
+                min = Math.Min(min, value);
+                max = Math.Max(max, value);
             }
 
-            return Math.Sqrt(sumSquares / values.Count);
+            for (var i = 0; i < Vector128<ushort>.Count; i++) {
+                min = Math.Min(min, vMin[i]);
+                max = Math.Max(max, vMax[i]);
+            }
+
+            return (min, max);
+        }
+
+        private static void RadixSort(Span<ushort> values, Span<ushort> scratch) {
+            Span<int> lowOffsets = stackalloc int[256];
+            Span<int> highOffsets = stackalloc int[256];
+            lowOffsets.Clear();
+            highOffsets.Clear();
+            foreach (var value in values) {
+                lowOffsets[(byte)value]++;
+                highOffsets[value >> 8]++;
+            }
+
+            int lowOffset = 0, highOffset = 0;
+            for (var i = 0; i < 256; i++) {
+                (lowOffsets[i], lowOffset) = (lowOffset, lowOffset + lowOffsets[i]);
+                (highOffsets[i], highOffset) = (highOffset, highOffset + highOffsets[i]);
+            }
+
+            scratch = scratch[..values.Length];
+            foreach (var value in values) {
+                scratch[lowOffsets[(byte)value]++] = value;
+            }
+
+            foreach (var value in scratch) {
+                values[highOffsets[value >> 8]++] = value;
+            }
+        }
+
+        /// <summary>
+        /// Order statistics of the pixels around a star
+        /// </summary>
+        private interface IBackgroundPixels {
+            int Count { get; }
+
+            /// <summary>
+            /// Value at the given index of the ascending values
+            /// </summary>
+            int GetValue(int index);
+
+            /// <summary>
+            /// Value at the given index of the ascending absolute deviations from the median
+            /// </summary>
+            double GetDeviation(double median, int index);
+
+            /// <summary>
+            /// Four times the sum of the squared deviations from the median
+            /// </summary>
+            long GetSquaredDeviations(int doubledMedian);
+
+            /// <summary>
+            /// Removes all pixels that are further away from the median than the limit
+            /// </summary>
+            void Clip(double median, double limit);
+        }
+
+        private ref struct SortedPixels(ReadOnlySpan<ushort> values) : IBackgroundPixels {
+            private ReadOnlySpan<ushort> values = values;
+
+            public readonly int Count => values.Length;
+
+            public readonly int GetValue(int index) {
+                return values[index];
+            }
+
+            public readonly double GetDeviation(double median, int index) {
+                // The values up to this deviation are a range around the median, so its start can be found with a binary search
+                var low = 0;
+                var high = values.Length - index - 1;
+                while (low < high) {
+                    var start = (low + high) / 2;
+                    if (median - values[start] > values[start + index + 1] - median) {
+                        low = start + 1;
+                    } else {
+                        high = start;
+                    }
+                }
+
+                return Math.Max(median - values[low], values[low + index] - median);
+            }
+
+            public readonly long GetSquaredDeviations(int doubledMedian) {
+                var sum = 0L;
+                foreach (var value in values) {
+                    long delta = (2 * value) - doubledMedian;
+                    sum += delta * delta;
+                }
+
+                return sum;
+            }
+
+            public void Clip(double median, double limit) {
+                var start = 0;
+                while (median - values[start] > limit) {
+                    start++;
+                }
+
+                var end = values.Length;
+                while (values[end - 1] - median > limit) {
+                    end--;
+                }
+
+                values = values[start..end];
+            }
+        }
+
+        /// <summary>
+        /// Number of pixels for each value from low to high. Much faster than sorting when many pixels share a small range of values.
+        /// </summary>
+        private ref struct CountedPixels : IBackgroundPixels {
+            private readonly ReadOnlySpan<int> counts;
+            private readonly int min;
+            private int low;
+            private int high;
+
+            public CountedPixels(ReadOnlySpan<ushort> values, int min, Span<int> counts) {
+                counts.Clear();
+                foreach (var value in values) {
+                    counts[value - min]++;
+                }
+
+                this.counts = counts;
+                this.min = min;
+                high = counts.Length - 1;
+                Count = values.Length;
+            }
+
+            public int Count { get; private set; }
+
+            public readonly int GetValue(int index) {
+                var value = low;
+                for (var pixelCount = counts[value]; pixelCount <= index; pixelCount += counts[value]) {
+                    value++;
+                }
+
+                return min + value;
+            }
+
+            public readonly double GetDeviation(double median, int index) {
+                // Goes in both directions from the median. A value that equals the median must not count twice.
+                var below = (int)Math.Floor(median) - min;
+                var above = (int)Math.Ceiling(median) - min;
+                var pixelCount = below == above ? -counts[below] : 0;
+                while (true) {
+                    pixelCount += below >= low ? counts[below] : 0;
+                    pixelCount += above <= high ? counts[above] : 0;
+                    if (pixelCount > index) {
+                        return min + above - median;
+                    }
+
+                    below--;
+                    above++;
+                }
+            }
+
+            public readonly long GetSquaredDeviations(int doubledMedian) {
+                var sum = 0L;
+                for (var value = low; value <= high; value++) {
+                    long delta = (2 * (min + value)) - doubledMedian;
+                    sum += delta * delta * counts[value];
+                }
+
+                return sum;
+            }
+
+            public void Clip(double median, double limit) {
+                while (median - (min + low) > limit) {
+                    Count -= counts[low++];
+                }
+
+                while (min + high - median > limit) {
+                    Count -= counts[high--];
+                }
+            }
         }
 
         private static BlobCounter DetectStructures(Bitmap bmp, CancellationToken token) {
