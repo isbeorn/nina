@@ -46,6 +46,8 @@ This allows you to safely return to a stable release if needed.
 - The guiding RMS no longer counts dither marks or, after a dither, guide steps that have already left the graph. This also changes `RMSTotal`, `RMSRA` and `RMSDec` in sequencer expressions, so check conditions and triggers that use them. The RMS stored with images was not affected.
 - ToupTek based filter wheels and focusers will no longer be listed in the camera connector.
 - When updating the application, the color schema upgrades now properly apply updated or added colors
+- Notifications no longer take the keyboard focus from the text field you are typing in.
+- Fixed an error of the cooling chart that could occur while the camera was polled.
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata
 - Fixed excessive debug logging after disconnecting the OpenMeteo weather client
 - The native star detector now rejects stars whose refined centroid falls on any edge of the detection rectangle, preventing truncated stars from biasing autofocus measurements
@@ -71,6 +73,7 @@ This allows you to safely return to a stable release if needed.
 ## Improvements
 - XISF images with ZLIB compression are saved 3 to 5 times faster at the same compression level, using the zlib built into .NET for saving and reading. The file format does not change.
 - Plugins can now provide primary and blind plate solvers, including optional embedded settings. Profiles retain unavailable plugin selections and report an error only when those solvers are used.
+- The new control `CoalescingPlot` can replace the OxyPlot `Plot` in XAML. It draws only once when several series, axes or annotations change together, and not while it is hidden.
 - **Equipment hubs**
     - Combine multiple Safety Monitor, Switch or Weather devices by selecting a N.I.N.A. hub in the driver list. Choose its devices through the gear button and see their connection status and any errors on the equipment screen.
     - The safety hub considers conditions safe only when every device is connected and reports safe. Each device's safety status is shown separately.
@@ -80,6 +83,7 @@ This allows you to safely return to a stable release if needed.
 - "Cool Camera" now waits until the sensor enters the target temperature tolerance whether approaching from above or below.
 - The Legacy Sequencer can now reset progress for every target in the current Target Set with one confirmed action.
 - URLs throughout the application can now be copied from their right-click context menu.
+- Charts and loading spinners need less CPU, and charts on hidden tabs are no longer redrawn.
 - The simple sequencer's Active Sequence Details now shows the configured camera readout mode when multiple modes are available.
 - Mount Dither can now enforce a configurable minimum movement between exposures, preventing randomly selected offsets that are too small to be useful.
 - PHD2 users can optionally show guide-star mass and SNR in the guide graphs, using PHD2-style independent scaling in the upper half of the chart.
@@ -99,6 +103,8 @@ This allows you to safely return to a stable release if needed.
 - Native Nikon and Canon camera drivers can now be configured to use the file format selection, such as FITS or XISF, instead of always saving native camera RAW files.
 - Sky brightness readings in the Weather device windows have been increased from 2 decimal places to 5 so that measurements obtained in low light conditions are adequately displayed.
 - Improved Sky Atlas search performance.
+- The Sky Atlas and the offline framing map need less memory for cached images.
+- The user interface stays responsive while a framing image is saved to the offline cache.
 - The Sky Atlas minimum altitude filter can now be selected in 5° steps up to 85°, instead of 10° steps up to 80°, allowing finer control over which targets a search returns.
 - The Sky Atlas apparent size filter now offers 2°, 3° and 4° entries, which previously jumped straight from 1° to 5°. These sizes cover the field of view of many long focal length refractor and camera combinations.
 - Added a Utility sequencer instruction that loads a saved Imaging tab layout during a sequence.

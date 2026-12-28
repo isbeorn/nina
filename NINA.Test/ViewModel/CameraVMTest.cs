@@ -16,6 +16,7 @@ using NINA.WPF.Base.ViewModel.Equipment.Camera;
 using System.Threading;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace NINA.Test.ViewModel {
 
@@ -100,6 +101,32 @@ namespace NINA.Test.ViewModel {
             cameraMediator.Verify(x => x.Broadcast(It.Is<CameraInfo>(info => info.Connected && info.DeviceId == "camera" && info.XSize == 6248)), Times.AtLeastOnce);
             applicationStatusMediator.Verify(x => x.StatusUpdate(It.Is<ApplicationStatus>(status => status.Source == vm.Title && !string.IsNullOrEmpty(status.Status))), Times.Once);
             applicationStatusMediator.Verify(x => x.StatusUpdate(It.Is<ApplicationStatus>(status => status.Source == vm.Title && status.Status == string.Empty)), Times.Once);
+        }
+
+        /// <summary>
+        /// Verifies that polling does not change the cooling history while the UI thread is busy with it.
+        /// This protects the cooling chart, which enumerates the history on the UI thread.
+        /// </summary>
+        [Test]
+        public async Task CoolerHistory_EnumeratedOnTheUiThreadWhilePolling_ChangesOnlyAfterwards() {
+            applicationSettings.Object.DevicePollingInterval = 0.005;
+            CameraVM vm = CreateVm();
+            Mock<ICamera> camera = CreateCamera(connects: true);
+            int polls = 0;
+            camera.SetupGet(x => x.CoolerPower).Returns(() => Interlocked.Increment(ref polls));
+            deviceChooser.SetupGet(x => x.SelectedDevice).Returns(camera.Object);
+            await vm.Connect();
+
+            LinkedList<CameraCoolingStep>.Enumerator chart = vm.CoolerHistory.GetEnumerator();
+            int start = Volatile.Read(ref polls);
+            SpinWait.SpinUntil(() => Volatile.Read(ref polls) > start + 3, TimeSpan.FromSeconds(10)).Should().BeTrue();
+            Action readNextStep = () => chart.MoveNext();
+
+            readNextStep.Should().NotThrow();
+            Application.Current.Dispatcher.Invoke(() => { }, DispatcherPriority.Normal);
+            vm.CoolerHistory.Should().HaveCountGreaterThanOrEqualTo(3);
+
+            await vm.Disconnect();
         }
 
         /// <summary>

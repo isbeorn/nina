@@ -31,6 +31,9 @@ using System.Runtime.InteropServices;
 // The following GUID is for the ID of the typelib if this project is exposed to COM
 [assembly: Guid("a407425a-4bf0-429e-8867-045c4cd10d3f")]
 
+[assembly: InternalsVisibleTo("NINA")]
+[assembly: InternalsVisibleTo("NINA.Test")]
+
 // Version information for an assembly consists of the following four values:
 //
 //      Major Version

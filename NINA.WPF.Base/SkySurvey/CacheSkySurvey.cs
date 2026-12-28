@@ -20,7 +20,6 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Xml.Linq;
 
@@ -110,66 +109,46 @@ namespace NINA.WPF.Base.SkySurvey {
         }
 
         public XElement SaveImageToCache(SkySurveyImage skySurveyImage) {
+            return SaveImageToCache(skySurveyImage, encodedImage: null);
+        }
+
+        /// <param name="skySurveyImage">The image to add</param>
+        /// <param name="encodedImage">The files of the image, or null to encode them here</param>
+        internal XElement SaveImageToCache(SkySurveyImage skySurveyImage, EncodedSkySurveyImage encodedImage) {
             try {
-                var element =
-                    Cache
-                    .Elements("Image")
-                    .Where(
-                        x => x.Attribute("Id").Value == skySurveyImage.Id.ToString()
-                    ).FirstOrDefault();
+                var element = FindElement(skySurveyImage);
                 if (element == null) {
-                    element =
-                    Cache
-                    .Elements("Image")
-                    .Where(
-                        x =>
-                            x.Attribute("RA").Value == skySurveyImage.Coordinates.RA.ToString("R", CultureInfo.InvariantCulture)
-                            && x.Attribute("Dec").Value == skySurveyImage.Coordinates.Dec.ToString("R", CultureInfo.InvariantCulture)
-                            && x.Attribute("FoVW").Value == skySurveyImage.FoVWidth.ToString("R", CultureInfo.InvariantCulture)
-                            && x.Attribute("Source").Value == skySurveyImage.Source
-                    ).FirstOrDefault();
-
-                    if (element == null) {
-                        if (!Directory.Exists(framingAssistantCachePath)) {
-                            Directory.CreateDirectory(framingAssistantCachePath);
-                        }
-
-                        var sanitizedName = CoreUtil.ReplaceAllInvalidFilenameChars(skySurveyImage.Name);
-                        var originalImgFilePath = Path.Combine(framingAssistantCachePath, sanitizedName + ".jpg");
-
-
-                        originalImgFilePath = RestoreNameFromUniqueBracket(originalImgFilePath);
-                        
-                        var imgFilePath = CoreUtil.GetUniqueFilePath(originalImgFilePath);
-                        var name = Path.GetFileNameWithoutExtension(originalImgFilePath);
-
-                        using (var fileStream = new FileStream(imgFilePath, FileMode.Create)) {
-                            var encoder = new JpegBitmapEncoder();
-                            encoder.QualityLevel = 70;
-                            encoder.Frames.Add(BitmapFrame.Create(skySurveyImage.Image));
-                            encoder.Save(fileStream);
-                        }
-
-                        SaveThumbnail(skySurveyImage.Image, CacheImage.BigThumbnailSize, imgFilePath);
-                        SaveThumbnail(skySurveyImage.Image, CacheImage.MediumThumbnailSize, imgFilePath);
-                        SaveThumbnail(skySurveyImage.Image, CacheImage.SmallThumbnailSize, imgFilePath);
-
-                        XElement xml = new XElement("Image",
-                            new XAttribute("Id", skySurveyImage.Id),
-                            new XAttribute("RA", skySurveyImage.Coordinates.RA.ToString("R", CultureInfo.InvariantCulture)),
-                            new XAttribute("Dec", skySurveyImage.Coordinates.Dec.ToString("R", CultureInfo.InvariantCulture)),
-                            new XAttribute("Rotation", skySurveyImage.Rotation),
-                            new XAttribute("FoVW", skySurveyImage.FoVWidth.ToString("R", CultureInfo.InvariantCulture)),
-                            new XAttribute("FoVH", skySurveyImage.FoVHeight.ToString("R", CultureInfo.InvariantCulture)),
-                            new XAttribute("FileName", Path.GetFileName(imgFilePath)),
-                            new XAttribute("Source", skySurveyImage.Source),
-                            new XAttribute("Name", name)
-                        );
-
-                        Cache.Add(xml);
-                        Cache.Save(framingAssistantCachInfo);
-                        return xml;
+                    if (!Directory.Exists(framingAssistantCachePath)) {
+                        Directory.CreateDirectory(framingAssistantCachePath);
                     }
+
+                    var sanitizedName = CoreUtil.ReplaceAllInvalidFilenameChars(skySurveyImage.Name);
+                    var originalImgFilePath = Path.Combine(framingAssistantCachePath, sanitizedName + ".jpg");
+
+
+                    originalImgFilePath = RestoreNameFromUniqueBracket(originalImgFilePath);
+                        
+                    var imgFilePath = CoreUtil.GetUniqueFilePath(originalImgFilePath);
+                    var name = Path.GetFileNameWithoutExtension(originalImgFilePath);
+
+                    encodedImage ??= EncodedSkySurveyImage.Create(skySurveyImage.Image);
+                    encodedImage.Save(imgFilePath);
+
+                    XElement xml = new XElement("Image",
+                        new XAttribute("Id", skySurveyImage.Id),
+                        new XAttribute("RA", skySurveyImage.Coordinates.RA.ToString("R", CultureInfo.InvariantCulture)),
+                        new XAttribute("Dec", skySurveyImage.Coordinates.Dec.ToString("R", CultureInfo.InvariantCulture)),
+                        new XAttribute("Rotation", skySurveyImage.Rotation),
+                        new XAttribute("FoVW", skySurveyImage.FoVWidth.ToString("R", CultureInfo.InvariantCulture)),
+                        new XAttribute("FoVH", skySurveyImage.FoVHeight.ToString("R", CultureInfo.InvariantCulture)),
+                        new XAttribute("FileName", Path.GetFileName(imgFilePath)),
+                        new XAttribute("Source", skySurveyImage.Source),
+                        new XAttribute("Name", name)
+                    );
+
+                    Cache.Add(xml);
+                    Cache.Save(framingAssistantCachInfo);
+                    return xml;
                 }
                 return element;
             } catch (Exception ex) {
@@ -178,16 +157,19 @@ namespace NINA.WPF.Base.SkySurvey {
             }
         }
         
-        private void SaveThumbnail(BitmapSource image, int size, string path) {
-            var rescaledImage = new TransformedBitmap(image, new ScaleTransform((double)size / image.PixelWidth, (double)size / image.PixelHeight));
-            var adjustedPath = CacheImage.GetImagePathForThumbnail(path, size);
+        internal bool Contains(SkySurveyImage skySurveyImage) {
+            return FindElement(skySurveyImage) != null;
+        }
 
-            using (var fileStream = new FileStream(adjustedPath, FileMode.Create)) {
-                var encoder = new JpegBitmapEncoder();
-                encoder.QualityLevel = 70;
-                encoder.Frames.Add(BitmapFrame.Create(rescaledImage));
-                encoder.Save(fileStream);
-            }
+        private XElement FindElement(SkySurveyImage skySurveyImage) {
+            var elements = Cache.Elements("Image");
+            return elements.FirstOrDefault(x => x.Attribute("Id").Value == skySurveyImage.Id.ToString())
+                ?? elements.FirstOrDefault(
+                    x =>
+                        x.Attribute("RA").Value == skySurveyImage.Coordinates.RA.ToString("R", CultureInfo.InvariantCulture)
+                        && x.Attribute("Dec").Value == skySurveyImage.Coordinates.Dec.ToString("R", CultureInfo.InvariantCulture)
+                        && x.Attribute("FoVW").Value == skySurveyImage.FoVWidth.ToString("R", CultureInfo.InvariantCulture)
+                        && x.Attribute("Source").Value == skySurveyImage.Source);
         }
         
         private string RestoreNameFromUniqueBracket(string originalImgFilePath) {

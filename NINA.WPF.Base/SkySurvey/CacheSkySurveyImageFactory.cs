@@ -60,7 +60,11 @@ namespace NINA.WPF.Base.SkySurvey {
                 var projection = new SkyMapViewportProjection(ViewportFoV);
                 var relevantImages = GetCacheImagesForViewport();
                 foreach (var cacheImage in relevantImages) {
-                    if (File.Exists(cacheImage.ImagePath)) {
+                    using (cacheImage) {
+                        if (!File.Exists(cacheImage.ImagePath)) {
+                            continue;
+                        }
+
                         var image = cacheImage.GetImageForScale(ViewportFoV.HFoV, 400);
                         var sourceR = new RectangleF(0, 0, image.Width, image.Height);
 

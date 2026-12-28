@@ -10,6 +10,7 @@
     x:Class="NINA.View.AnchorableImageHistoryView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:wpfbase="clr-namespace:NINA.WPF.Base.View;assembly=NINA.WPF.Base"
     xmlns:conv="clr-namespace:NINA.Core.Utility.Converters;assembly=NINA.Core"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:enum="clr-namespace:NINA.Core.Enum;assembly=NINA.Core"
@@ -135,7 +136,7 @@
                     </Style>
                 </StackPanel.Style>
             </StackPanel>
-            <oxy:Plot
+            <wpfbase:CoalescingPlot
                 Grid.Row="1"
                 Background="{StaticResource BackgroundBrush}"
                 PlotAreaBackground="{StaticResource BackgroundBrush}"
@@ -463,7 +464,7 @@
                         TrackerKey="ImageProperties"
                         YAxisKey="Right" />
                 </oxy:Plot.Series>
-            </oxy:Plot>
+            </wpfbase:CoalescingPlot>
         </Grid>
     </ScrollViewer>
 </UserControl>

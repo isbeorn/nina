@@ -15,6 +15,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:LoadingControl}">
                     <ControlTemplate.Resources>
+                        <!--  LoadingControl turns PART_Rotation itself. The storyboard stays for code that looks it up.  -->
                         <Storyboard x:Key="Storyboard" Timeline.DesiredFrameRate="15">
                             <DoubleAnimation
                                 RepeatBehavior="Forever"
@@ -44,22 +45,9 @@
                             Stretch="Uniform"
                             UseLayoutRounding="True" />
                         <Grid.RenderTransform>
-                            <RotateTransform Angle="0" />
+                            <RotateTransform x:Name="PART_Rotation" Angle="0" />
                         </Grid.RenderTransform>
                     </Grid>
-
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsVisible" Value="True">
-                            <Trigger.EnterActions>
-                                <BeginStoryboard x:Name="ProgressAnimation_BeginStoryboard" Storyboard="{StaticResource Storyboard}" />
-                            </Trigger.EnterActions>
-                        </Trigger>
-                        <Trigger Property="IsVisible" Value="False">
-                            <Trigger.EnterActions>
-                                <RemoveStoryboard BeginStoryboardName="ProgressAnimation_BeginStoryboard" />
-                            </Trigger.EnterActions>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

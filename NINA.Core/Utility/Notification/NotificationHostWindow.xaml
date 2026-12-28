@@ -19,6 +19,7 @@
     AllowsTransparency="True"
     Background="Transparent"
     ResizeMode="NoResize"
+    ShowActivated="False"
     ShowInTaskbar="False"
     SizeToContent="WidthAndHeight"
     WindowStyle="None"

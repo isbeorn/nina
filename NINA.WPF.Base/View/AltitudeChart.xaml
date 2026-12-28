@@ -36,14 +36,13 @@
         <Grid.Resources>
             <util:BindingProxy x:Key="proxy" Data="{Binding ElementName=UC, Path=NighttimeData}" />
         </Grid.Resources>
-        <local:CachedPlot
-            Style="{DynamicResource {x:Type oxy:Plot}}"
+        <local:CoalescingPlot
             MinHeight="75"
             VerticalAlignment="Stretch"
             Background="{StaticResource BackgroundBrush}"
             PlotAreaBackground="{StaticResource BackgroundBrush}"
             PlotAreaBorderColor="{Binding Path=Color, Source={StaticResource BorderBrush}}">
-            <local:CachedPlot.Axes>
+            <local:CoalescingPlot.Axes>
                 <oxy:LinearAxis
                     AxislineColor="{Binding Path=Color, Source={StaticResource PrimaryBrush}}"
                     EndPosition="1"
@@ -72,8 +71,8 @@
                     StringFormat="HH"
                     TextColor="{Binding Path=Color, Source={StaticResource PrimaryBrush}}"
                     TicklineColor="{Binding Path=Color, Source={StaticResource SecondaryBrush}}" />
-            </local:CachedPlot.Axes>
-            <local:CachedPlot.Series>
+            </local:CoalescingPlot.Axes>
+            <local:CoalescingPlot.Series>
                 <oxy:AreaSeries
                     Color2="Transparent"
                     DataFieldX="Key"
@@ -133,8 +132,8 @@
                     Visibility="{Binding Moon.DisplayMoon, Converter={StaticResource BooleanToVisibilityHiddenConverter}}"
                     Color="{Binding Moon.Color}" />
 
-            </local:CachedPlot.Series>
-            <local:CachedPlot.Annotations>
+            </local:CoalescingPlot.Series>
+            <local:CoalescingPlot.Annotations>
                 <oxy:LineAnnotation
                     MaximumY="90"
                     Text="{ns:Loc LblNow}"
@@ -175,8 +174,8 @@
                         </MultiBinding>
                     </oxy:PointAnnotation.Text>
                 </oxy:PointAnnotation>
-            </local:CachedPlot.Annotations>
-        </local:CachedPlot>
+            </local:CoalescingPlot.Annotations>
+        </local:CoalescingPlot>
 
         <Grid
             Margin="{Binding MoonMargin, ElementName=UC}"
