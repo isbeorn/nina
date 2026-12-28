@@ -67,6 +67,8 @@ This allows you to safely return to a stable release if needed.
 - ASCOM cameras that report extremely large binning ranges no longer take minutes to connect while N.I.N.A. builds the selectable binning modes.
 - ASCOM camera downloads now use N.I.N.A.'s exposure timestamps when the driver reports a missing or invalid exposure start time.
 - A failed download from an ASCOM camera is now reported instead of returning the previous image. The same applies when the driver fails to answer whether the image is ready.
+- A failed download from an Atik camera in fast mode is now reported instead of returning the previous image.
+- Atik cameras in fast mode now keep fractions of a second in the exposure time. Before, 0.5 seconds became 0 and 1.5 seconds became 1.
 - Canceling a native Nikon automatic shutter exposure no longer sends an unsupported Bulb termination command that could terminate N.I.N.A.
 
 ## Improvements
