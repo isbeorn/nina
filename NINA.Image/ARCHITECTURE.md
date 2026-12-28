@@ -60,6 +60,11 @@ The data flow is explicit in the code:
 - The stretch takes over the pixels of a `DebayeredImage`. Its `OriginalImage` is created on the first read and then debayers the frame again, so do not read it for every frame.
 - `LRGBArrays` creates the channels of a debayered image when they are read for the first time. Code that neither changes the luminance nor hands it out uses `ReadOnlyLum`. `ReleaseLum` can then free it once the frame is processed. A luminance that was read through the public `Lum` stays with the frame, because the reader may have changed it.
 
+## Bitmaps On Worker Threads
+
+- Use `BitmapSource.Create`, `CopyPixels` and the WPF converters (`TransformedBitmap`, `CroppedBitmap`, `FormatConvertedBitmap`) on worker threads. `WriteableBitmap`, `RenderTargetBitmap` and visuals register a media context that keeps the dispatcher of the thread and its handles until the application exits. Code that needs them runs on its own thread and shuts down the dispatcher of that thread, like `AberrationInspectorVM` in `NINA`.
+- `DisplayBitmap.Get` returns a copy in a format that WPF composes directly. Without it WPF converts the whole frame on the UI thread when it first draws it. The copy is shared by all users of a frame and lives as long as the frame. Only frozen images get one.
+
 ## File Formats And Native Dependencies
 
 The project is responsible for the code that understands supported image formats, but not for shipping every native dependency. The current code path in `BaseImageData` handles:

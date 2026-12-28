@@ -66,6 +66,10 @@ The equipment view models under `ViewModel/Equipment/*` are the reusable UI-faci
 
 `ViewModel/Equipment/Dome/DomeFollower.cs` is a good example of the project's role: it coordinates dome-following behavior using profile settings and equipment mediators, but it still lives in a reusable UI/support layer rather than the app executable.
 
+## Image Panel
+
+`View/ImageView` shows a display copy that a worker creates, see [bitmaps on worker threads](../NINA.Image/ARCHITECTURE.md#bitmaps-on-worker-threads). `PART_Image.Source` is therefore another object than `ImageView.Image` and follows it a moment later. While the panel is hidden, it holds an empty placeholder of the same size, because WPF would convert the frame on the UI thread even then. Take sizes for overlays from the shown image.
+
 ## Sky Survey Subsystem
 
 The `SkySurvey/` folder is a contained subsystem for retrieving and caching survey imagery. `SkySurveyFactory` selects implementations based on `SkySurveySource`, and the project provides both remote providers and cache/file-backed variants.
