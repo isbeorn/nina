@@ -155,3 +155,88 @@ Composite saves another 237.8 ms over ordinary ReadyToRun in this workload, with
 Releases use `Baseline` because ReadyToRun rewrites third-party assemblies and strips their vendor signatures. A shorter check on 2026-12-28 (NINA 3.3.0.1075, same machine in normal use, six measured launches per variant) also compared ReadyToRun restricted to the assemblies built from this repository. Median first render was 3858 ms for baseline, 3876 ms for the restricted variant and 2992 ms for ordinary ReadyToRun, with published payloads of 480.5 MiB, 489.1 MiB and 541.6 MiB. The restricted variant kept the vendor signatures but showed no measurable startup gain.
 
 The local check also loaded and initialized a synthetic external MEF plugin in all three variants, built all three MSIs and compared extracted runtime files with their published SHA-256 hashes for ordinary and composite ReadyToRun. This verifies package selection and basic extension loading; it does not replace production certificate signing, installer upgrade tests or hardware testing. Installer builds retain the existing WiX deprecation, file metadata and same-version upgrade warnings. Local raw measurements and package checks are retained under `TestResults/readytorun`.
+
+## Image Pipeline
+
+Two tools share one catalogue of stages. The BenchmarkDotNet classes measure speed and managed allocations. The probe proves identical results with fingerprints and reports native memory peaks, which BenchmarkDotNet cannot do. Take published timings from BenchmarkDotNet only: the timings of the probe are meant for a quick look while developing.
+
+### Speed
+
+Publish both builds, for example from two worktrees, with the repository's [.NET environment setup](../.agents/skills/nina-repository/references/testing-map.md#command-setup). Any commit works that contains this project. Then run the comparison from the solution root of the newer source:
+
+```powershell
+dotnet publish NINA.Benchmark/NINA.Benchmark.csproj -c Release --no-restore `
+    -p:UseSharedCompilation=false -p:GeneratePackageOnBuild=false -p:RunPostBuildEvent=Never `
+    -o TestResults/image-pipeline/bin/current
+./NINA.Benchmark/Compare-ImagePipeline.ps1 -Corpus $corpus `
+    -Baseline TestResults/image-pipeline/bin/baseline -Current TestResults/image-pipeline/bin/current
+```
+
+`ImagePipelineFrameBenchmark` measures `end-to-end/frame`, the default application flow of one exposure, for a mono, a color and a dark frame in about 10 minutes. `ImagePipelineStageBenchmark` measures the main stages in about 6 minutes. `-Filter '*FrameBenchmark*'` or `-Filter '*StageBenchmark*'` selects one of them, `-Frames`, `-Stages` and `-Setups` replace the default combinations. Without `-Baseline` and `-Current` the script measures the current source alone. The tables and the JSON files with every single measurement end up in `TestResults/image-pipeline/benchmark/results`.
+
+Every build and processor setup is a job of its own, and both builds of a setup share one table with the older one as baseline. For each build, BenchmarkDotNet compiles the image pipeline code of this project against the assemblies in the published directory (`NinaBuildDirectory` in the project file). Before a process measures anything, it compares its NINA and Accord assemblies with that directory and checks its processors and AVX. A mismatch stops the job. The `Build` column shows the first digits of the SHA-256 value of `NINA.Image.dll`.
+
+`LowPower` uses two physical cores and `DOTNET_EnableAVX=0`, `Normal` uses eight logical processors with all instruction sets. The [limits of the low power mode](#identical-results-and-native-memory) apply here as well.
+
+How the measurement avoids common errors:
+
+- Every iteration is one call. Images create values such as the statistics and the color channels on first use and keep them, so a second call with the same image would be cheaper than any call in the application. The setup of each iteration therefore copies the pixels into a new image and processes it up to the measured stage. A complete frame starts from a new pixel array. Loading starts from a file that is in the file cache of Windows.
+- BenchmarkDotNet consumes the returned result. Complete frames keep the previous result alive until the next one is ready, as the application does.
+- Complete frames include the garbage collection after each frame and follow each other without a further one. Single stages start after a garbage collection.
+- Loading the corpus file, copies, preceding stages and deleting saved files are not part of the measured time.
+- Every job starts several processes. Each one makes at least 12 calls to warm up, because the runtime replaces code with faster versions during that time, then measures 10 to 20 calls until the error is small enough. Frames of noise take seconds in builds before the faster star detection, so the baseline only gets three calls in each of two processes for them.
+- The two builds of a pair run directly after each other. BenchmarkDotNet keeps the power plan of the PC.
+
+`Error` is half of the 99.9% confidence interval over all calls of one run. It does not cover the difference between processes and between runs: on a desktop with other work, the same stage took 49 ms in one run and 42 ms in another, and some stages that write files settle at a different time in every process. Compare ratios, and repeat a comparison before trusting a difference below 10%. Stage times do not add up to the time of a frame: builds move work between stages, for example from debayering to the stretch, which is why both are one stage here.
+
+Reference results from 2026-12-28, develop 217bd4c91 compared with the state after the image processing, camera download and image file changes of version 3.3, on a Ryzen 9 7950X with Windows 11, .NET 10.0.16 and the power plan High performance, without other work on the PC. Times are medians, memory is the managed allocation of one call. The baseline of `save-xisf/none` on LowPower has two groups of times, 30 ms in one process and 75 ms in the other, so its mean would describe neither.
+
+| Setup | Complete frame | Baseline | Current | Ratio | Allocated |
+| --- | --- | ---: | ---: | ---: | ---: |
+| LowPower | Mono, 26 MP | 760 ms | 104 ms | 0.14 | 420 to 1.3 MB |
+| LowPower | Color, 12 MP | 596 ms | 96 ms | 0.16 | 398 to 25 MB |
+| LowPower | Dark, 26 MP | 5822 ms | 131 ms | 0.02 | 6807 to 2.6 MB |
+| Normal | Mono, 26 MP | 757 ms | 102 ms | 0.13 | 420 to 1.3 MB |
+| Normal | Color, 12 MP | 533 ms | 81 ms | 0.15 | 398 to 28 MB |
+| Normal | Dark, 26 MP | 5999 ms | 131 ms | 0.02 | 6807 to 2.6 MB |
+
+| Stage | Frame | LowPower | Ratio | Normal | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `statistics/create` | Mono | 26.2 to 6.1 ms | 0.23 | 25.9 to 6.1 ms | 0.23 |
+| `render/stretch` | Mono | 22.0 to 18.3 ms | 0.83 | 23.2 to 18.4 ms | 0.79 |
+| `render/debayer-stretch` | Color | 143 to 44 ms | 0.31 | 83 to 29 ms | 0.35 |
+| `detect/high-none` | Mono | 473 to 28 ms | 0.06 | 469 to 26 ms | 0.05 |
+| `detect/high-none` | Color | 302 to 21 ms | 0.07 | 302 to 20 ms | 0.07 |
+| `save-fits/legacy` | Mono | 120 to 13 ms | 0.11 | 114 to 14 ms | 0.12 |
+| `save-xisf/none` | Mono | 75 to 11 ms | 0.14 | 76 to 11 ms | 0.14 |
+| `save-xisf/lz4-shuffle` | Mono | 81 to 40 ms | 0.50 | 79 to 40 ms | 0.50 |
+| `load/xisf` | Mono | 9.9 to 6.9 ms | 0.69 | 9.7 to 6.5 ms | 0.67 |
+
+These numbers do not cover the first frames after a start, the display in the image panel, the download from a camera, files that are not in the file cache and the speed of a real low power processor.
+
+### Identical Results And Native Memory
+
+The image pipeline probe drives the public imaging APIs from file loading and exposure conversion through rendering, star detection and annotation to every save format. It measures each stage and fingerprints its output, so two builds of the production code can be compared for speed, memory and identical results. Publish each build with the repository's [.NET environment setup](../.agents/skills/nina-repository/references/testing-map.md#command-setup), then run from the solution root:
+
+```powershell
+dotnet publish NINA.Benchmark/NINA.Benchmark.csproj -c Release --no-restore `
+    -p:UseSharedCompilation=false -p:GeneratePackageOnBuild=false -p:RunPostBuildEvent=Never `
+    -o TestResults/image-pipeline/bin/current
+./NINA.Benchmark/Measure-ImagePipeline.ps1 -Corpus $corpus `
+    -A TestResults/image-pipeline/bin/baseline -B TestResults/image-pipeline/bin/current `
+    -Images 'mono.fits;color.xisf' -Stages 'end-to-end;detect;save-fits,save-tiff' `
+    -OutputDirectory TestResults/image-pipeline/timing
+./NINA.Benchmark/Measure-ImagePipeline.ps1 -Corpus $corpus -Fingerprint `
+    -A TestResults/image-pipeline/bin/baseline -B TestResults/image-pipeline/bin/current `
+    -OutputDirectory TestResults/image-pipeline/fingerprints
+```
+
+`$corpus` is a directory with FITS, XISF, TIFF or CR2 camera frames. Frames are not checked in, and the default image list of the script names the files of the reference corpus. `NINA.Benchmark.exe --image-pipeline` without further arguments prints the image modifiers, stage groups and options of a single process. Modifiers derive 61 MP, odd-sized, GRBG/GBRG and synthetic color frames in memory.
+
+A full fingerprint run takes about an hour per build. `-Reference` compares a build with the results of an earlier run instead of repeating it, and `-Images` and `-Stages` restrict the comparison to what a change can affect.
+
+Exit code 0 means identical output and 1 means that star measurements deviate within the tolerance while count, order and bounding boxes match. Any other difference in pixels, statistics or file bytes returns 2. Fingerprints exclude the XISF creation time and the dates and checksum value that cfitsio writes, but a wrong checksum is reported.
+
+The default `LowPower` mode approximates an Intel J4005 with two physical cores and `DOTNET_EnableAVX=0`. This setting only affects managed code: GDI+, WIC, cfitsio and the C runtime keep using AVX. Clock speed, caches and memory bandwidth are not emulated either, so compare ratios and not absolute times. Builds alternate within every round and each process handles one image and stage group. `spread %` is the range of the round medians. Wall time varies by up to 50% between processes on a busy desktop, so use at least three rounds and repeat a comparison before trusting a difference below 10%.
+
+`first ms` is the first call in a fresh process and includes JIT compilation. `+private MB` is the peak growth during one call and includes native bitmap memory that the managed counters miss. `end-to-end/frame` follows the application including the garbage collection after every frame; `-ProbeArguments '--no-frame-gc'` leaves that out.

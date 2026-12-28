@@ -13,6 +13,7 @@
 #endregion "copyright"
 
 using BenchmarkDotNet.Running;
+using NINA.Benchmark.ImagePipeline;
 
 namespace NINA.Benchmark {
 
@@ -27,6 +28,11 @@ namespace NINA.Benchmark {
 
             if (args.Length == 2 && args[0] == "--horizon-file-diagnostics") {
                 HorizonFileDiagnostics.Write(args[1]);
+                return;
+            }
+
+            if (args.Length > 0 && args[0] == ImagePipelineProbe.Switch) {
+                Environment.ExitCode = ImagePipelineProbe.Run(args[1..]);
                 return;
             }
 
