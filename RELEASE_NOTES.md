@@ -148,6 +148,7 @@ This allows you to safely return to a stable release if needed.
   - Preventing automatic tracking on unpark avoids unexpected mount movement and reduces the risk of pier collisions or other unintended motion, while ensuring consistent and predictable behavior across drivers.
 - `ImageSavedEventArgs.Image` and `BeforeFinalizeImageSavedEventArgs.Image` are null when the preview of an image failed. The image is still saved, so `ImageSaveFailed` is not raised.
 - `Wait Until Safe` instruction no longer requires a safety monitor to be connected. A disconnected safety monitor is treated as unsafe, as it could be disconnected due to communication failures.
+- The noise reduction setting of star detection now also works on images that are up to 1552 pixels wide. Star count and HFR of these images change when it is set.
 - Plugins that register sequencer symbol functions must now use `ISymbolFunctionArguments`. Use `Count` to inspect the argument count and `Evaluate(index)` to lazily evaluate an argument. This NINA-owned contract prevents future NCalc upgrades from changing the plugin API directly.
 - `StarDetectionAnalysis.HFR` is `NaN` again when no star detection ran, as in 3.2, instead of 0. After a detection without stars it is 0.
 

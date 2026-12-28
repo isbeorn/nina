@@ -704,7 +704,7 @@ namespace NINA.Image.ImageAnalysis {
                         token.ThrowIfCancellationRequested();
 
                         /* Perform initial noise reduction on full size image if necessary */
-                        if (p.NoiseReduction != NoiseReductionEnum.None && bitmapToAnalyze.Width > _maxWidth) {
+                        if (p.NoiseReduction != NoiseReductionEnum.None) {
                             ReduceNoise(bitmapToAnalyze, p);
                         }
 
