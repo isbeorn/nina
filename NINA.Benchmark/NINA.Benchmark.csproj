@@ -10,21 +10,34 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- With the folder of a published build in NinaBuildDirectory, the image pipeline benchmarks measure its assemblies instead of the current source. -->
+  <PropertyGroup Condition="'$(NinaBuildDirectory)' != ''">
+    <OutputType>Library</OutputType>
+  </PropertyGroup>
+
   <ItemGroup>
     <Compile Remove="StartupProbe\**\*.cs" />
     <Compile Remove="**\obj\**\*.cs" />
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="'$(NinaBuildDirectory)' == ''">
     <ProjectReference Include="..\NINA.WPF.Base\NINA.WPF.Base.csproj" />
     <ProjectReference Include="..\NINA.Sequencer\NINA.Sequencer.csproj" />
+  </ItemGroup>
+
+  <!-- An older build can lack what the other benchmarks need. -->
+  <ItemGroup Condition="'$(NinaBuildDirectory)' != ''">
+    <Compile Remove="*.cs" />
+    <Reference Include="$(NinaBuildDirectory)\*.dll" Exclude="$(NinaBuildDirectory)\NINA.Benchmark.dll" />
   </ItemGroup>
 
   <ItemGroup>
     <Content Include="..\NINA\External\x64\SOFA\SOFA_2023_10_11.dll" Link="External\x64\SOFA\SOFA_2023_10_11.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\NINA\External\x64\NOVAS\NOVAS31lib.dll" Link="External\x64\NOVAS\NOVAS31lib.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\NINA\External\x64\NOVAS\cio_ra.bin" Link="External\x64\NOVAS\cio_ra.bin" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\NINA\External\x64\Cfitsio\*.dll" LinkBase="External\x64\Cfitsio" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\NINA\External\x64\Libraw\*.dll" LinkBase="External\x64\Libraw" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

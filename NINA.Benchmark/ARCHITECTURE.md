@@ -39,6 +39,17 @@ See [README.md](README.md#target-crossing-prediction) for commands, measurement 
 
 `Measure-Startup.ps1` separately benchmarks published applications. Its `StartupProbe` project is excluded from the BenchmarkDotNet executable and loaded only through `DOTNET_STARTUP_HOOKS` in the child process. It redirects NINA's existing storage seam to an isolated directory and substitutes an in-memory settings provider. It records the first `MainWindow.ContentRendered` event, process CPU, JIT counters and memory, then publishes an atomic result so the runner can stop the test process without waiting for native SDK shutdown. It does not add hooks to production startup code. See `README.md` for the controlled workload and limitations.
 
+## Image Pipeline
+
+`ImagePipelineFrameBenchmark` and `ImagePipelineStageBenchmark` in `ImagePipeline/` measure time and managed allocations with BenchmarkDotNet.
+
+- `ImagePipelineStages` is the catalogue of measured operations. Stages call public production APIs only, so the same source compiles against older and newer production code.
+- `ProbeImage` loads a corpus file, completes its metadata with fixed values and derives synthetic frames.
+- `ImagePipelineConfig` creates one job for each build and processor setup. A job compiles `ImagePipeline/` against the assemblies of a published build through the MSBuild property `NinaBuildDirectory`. The code in this folder may therefore only use types that both builds have and must not depend on the rest of the project.
+- `ImagePipelineWorkload` defines the frames, stages, builds and processor setups. `BenchmarkProcess` stops a measured process that has other assemblies, processors or instruction sets than its job.
+- `ImagePipelineBenchmark` gives every call a new image. Keep it that way: images cache values that they create on first use.
+- `Compare-ImagePipeline.ps1` passes its parameters on as `NINA_BENCHMARK_*` variables, because BenchmarkDotNet creates configurations without arguments.
+
 ## Contribution Notes
 
 - Benchmark production code directly where possible instead of maintaining a second optimized implementation in this project.

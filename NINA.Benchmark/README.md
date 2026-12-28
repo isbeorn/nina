@@ -153,3 +153,36 @@ Reference comparison on 2026-09-30: NINA 3.3.0.1062, AMD Ryzen 9 7950X, Windows 
 Ordinary ReadyToRun is the release-workflow choice. Composite saves another 237.8 ms in this workload, with another 57.4 MiB of published payload and 12.9 MiB of compressed MSI. Keep composite available for experiments rather than assuming that this machine's warm-cache results apply to cold disk reads or all plugin combinations. Neither result demonstrates a steady-state imaging speedup.
 
 The local check also loaded and initialized a synthetic external MEF plugin in all three variants, built all three MSIs and compared extracted runtime files with their published SHA-256 hashes for ordinary and composite ReadyToRun. This verifies package selection and basic extension loading; it does not replace production certificate signing, installer upgrade tests or hardware testing. Installer builds retain the existing WiX deprecation, file metadata and same-version upgrade warnings. Local raw measurements and package checks are retained under `TestResults/readytorun`.
+
+## Image Pipeline
+
+The BenchmarkDotNet classes measure the speed and the managed allocations of the image pipeline from an exposure to the saved file.
+
+### Speed
+
+Publish both builds, for example from two worktrees, with the repository's [.NET environment setup](../.agents/skills/nina-repository/references/testing-map.md#command-setup). Any commit works that contains this project. Then run the comparison from the solution root of the newer source:
+
+```powershell
+dotnet publish NINA.Benchmark/NINA.Benchmark.csproj -c Release --no-restore `
+    -p:UseSharedCompilation=false -p:GeneratePackageOnBuild=false -p:RunPostBuildEvent=Never `
+    -o TestResults/image-pipeline/bin/current
+./NINA.Benchmark/Compare-ImagePipeline.ps1 -Corpus $corpus `
+    -Baseline TestResults/image-pipeline/bin/baseline -Current TestResults/image-pipeline/bin/current
+```
+
+`ImagePipelineFrameBenchmark` measures `end-to-end/frame`, the default application flow of one exposure, for a mono, a color and a dark frame in about 10 minutes. `ImagePipelineStageBenchmark` measures the main stages in about 6 minutes. `-Filter '*FrameBenchmark*'` or `-Filter '*StageBenchmark*'` selects one of them, `-Frames`, `-Stages` and `-Setups` replace the default combinations. Without `-Baseline` and `-Current` the script measures the current source alone. The tables and the JSON files with every single measurement end up in `TestResults/image-pipeline/benchmark/results`.
+
+Every build and processor setup is a job of its own, and both builds of a setup share one table with the older one as baseline. For each build, BenchmarkDotNet compiles the image pipeline code of this project against the assemblies in the published directory (`NinaBuildDirectory` in the project file). Before a process measures anything, it compares its NINA and Accord assemblies with that directory and checks its processors and AVX. A mismatch stops the job. The `Build` column shows the first digits of the SHA-256 value of `NINA.Image.dll`.
+
+`LowPower` uses two physical cores and `DOTNET_EnableAVX=0`, `Normal` uses eight logical processors with all instruction sets. Turning AVX off only affects managed code, and clock speed, caches and memory bandwidth of a slow processor are not emulated, so compare ratios and not absolute times.
+
+How the measurement avoids common errors:
+
+- Every iteration is one call. Images create values such as the statistics and the color channels on first use and keep them, so a second call with the same image would be cheaper than any call in the application. The setup of each iteration therefore copies the pixels into a new image and processes it up to the measured stage. A complete frame starts from a new pixel array. Loading starts from a file that is in the file cache of Windows.
+- BenchmarkDotNet consumes the returned result. Complete frames keep the previous result alive until the next one is ready, as the application does.
+- Complete frames include the garbage collection after each frame and follow each other without a further one. Single stages start after a garbage collection.
+- Loading the corpus file, copies, preceding stages and deleting saved files are not part of the measured time.
+- Every job starts several processes. Each one makes at least 12 calls to warm up, because the runtime replaces code with faster versions during that time, then measures 10 to 20 calls until the error is small enough. Frames of noise take seconds in builds before the faster star detection, so the baseline only gets three calls in each of two processes for them.
+- The two builds of a pair run directly after each other. BenchmarkDotNet keeps the power plan of the PC.
+
+`Error` is half of the 99.9% confidence interval over all calls of one run. It does not cover the difference between processes and between runs: on a desktop with other work, the same stage took 49 ms in one run and 42 ms in another, and some stages that write files settle at a different time in every process. Compare ratios, and repeat a comparison before trusting a difference below 10%. Stage times do not add up to the time of a frame: builds move work between stages, for example from debayering to the stretch, which is why both are one stage here.
