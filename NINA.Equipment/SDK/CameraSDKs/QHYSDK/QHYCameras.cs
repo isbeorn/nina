@@ -38,7 +38,7 @@ namespace QHYCCD {
         }
 
         public QHYCamera GetCamera(uint cameraId, IProfileService profileService) {
-            if (cameraId > Count) {
+            if (cameraId >= Count) {
                 throw new IndexOutOfRangeException();
             }
 
