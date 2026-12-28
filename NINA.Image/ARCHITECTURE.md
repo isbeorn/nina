@@ -66,6 +66,7 @@ The data flow is explicit in the code:
 - `BitmapCopy.Create` detaches a scaled, cropped or converted bitmap from its source. `CachedBitmap` and `BitmapFrame` keep the full frame alive.
 - `DisplayBitmap.Get` returns a copy in a format that WPF composes directly. Without it WPF converts the whole frame on the UI thread when it first draws it. The copy is shared by all users of a frame and lives as long as the frame. Only frozen images get one.
 - `FrameReduction` creates thumbnails of 16 bit frames directly from their rows. Use it only when `DisplayBitmap.IsCopyExpected` is false, otherwise it is cheaper to share the display copy.
+- `DisplayBitmap.WhenShown` completes when an `ImageView` has drawn the image and released the one before. It never completes without a panel, so image processing must not await it. `ReplacedFrameCollector` in `NINA` attaches a continuation instead.
 
 ## File Formats And Native Dependencies
 

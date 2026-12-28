@@ -68,7 +68,7 @@ The equipment view models under `ViewModel/Equipment/*` are the reusable UI-faci
 
 ## Image Panel
 
-`View/ImageView` shows a display copy that a worker creates, see [bitmaps on worker threads](../NINA.Image/ARCHITECTURE.md#bitmaps-on-worker-threads). `PART_Image.Source` is therefore another object than `ImageView.Image` and follows it a moment later. While the panel is hidden, it holds an empty placeholder of the same size, because WPF would convert the frame on the UI thread even then. Take sizes for overlays from the shown image.
+`View/ImageView` shows a display copy that a worker creates, see [bitmaps on worker threads](../NINA.Image/ARCHITECTURE.md#bitmaps-on-worker-threads). `PART_Image.Source` is therefore another object than `ImageView.Image` and follows it a moment later. While the panel is hidden, it holds an empty placeholder of the same size, because WPF would convert the frame on the UI thread even then. Take sizes for overlays from the shown image. The panel reports each drawn image through `DisplayBitmap.SetShown`, also while it is hidden, because the garbage collection of replaced frames waits for it.
 
 ## Sky Survey Subsystem
 

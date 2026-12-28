@@ -641,6 +641,8 @@ namespace NINA.ViewModel {
         public static SemaphoreSlim ss = new SemaphoreSlim(1, 1);
         private readonly SemaphoreSlim bahtinovGate = new SemaphoreSlim(1, 1);
         private int bahtinovSelection;
+        private readonly ReplacedFrameCollector frameCollector = new ReplacedFrameCollector();
+        private int waitingFrames;
         private ICameraMediator cameraMediator;
         private IImagingMediator imagingMediator;
         private CameraInfo cameraInfo = DeviceInfo.CreateDefaultInstance<CameraInfo>();
@@ -653,7 +655,12 @@ namespace NINA.ViewModel {
             IImageData data,
             PrepareImageParameters parameters,
             CancellationToken cancelToken) {
-            await ss.WaitAsync(cancelToken);
+            Interlocked.Increment(ref waitingFrames);
+            try {
+                await ss.WaitAsync(cancelToken);
+            } finally {
+                Interlocked.Decrement(ref waitingFrames);
+            }
 
             try {
                 if (data == null) {
@@ -723,7 +730,7 @@ namespace NINA.ViewModel {
             }            
 
             (renderedImage as IDebayeredImage)?.DebayeredData?.ReleaseLum();
-            GC.Collect();
+            frameCollector.OnFrameReplaced(processedImage.Image, DisplayBitmap.WhenShown(this.Image), Volatile.Read(ref waitingFrames) > 0);
 
             if (ShowBahtinovAnalyzer) {
                 await AnalyzeBahtinov();
