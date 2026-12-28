@@ -14,6 +14,7 @@
 
 using NINA.Core.Enum;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -46,6 +47,10 @@ namespace NINA.Image.ImageData {
         }
 
         public BitmapSource OriginalImage { get; private set; }
+
+        // Only full-field, unrestricted detections can be reused by the tilt inspector.
+        public IReadOnlyList<DetectedStar> FullFieldStars { get; private set; }
+        public string StarDetectorName => starDetection.Name;
 
         public RenderedImage(BitmapSource image, IImageData rawImageData, IProfileService profileService, IStarDetection starDetection, IStarAnnotator starAnnotator) {
             this.OriginalImage = image;
@@ -102,6 +107,8 @@ namespace NINA.Image.ImageData {
             }
 
             var starDetectionResult = await starDetection.Detect(this, this.Image.Format, starDetectionParams, progress, cancelToken);
+            FullFieldStars = !starDetectionParams.UseROI && starDetectionParams.NumberOfAFStars == 0
+                ? starDetectionResult?.StarList : null;
             if (annotateImage && starDetectionResult != null) {
                 cancelToken.ThrowIfCancellationRequested();
                 var maxStars = profileService.ActiveProfile.ImageSettings.AnnotateUnlimitedStars ? -1 : 200;

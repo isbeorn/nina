@@ -21,7 +21,14 @@
     d:DesignHeight="300"
     d:DesignWidth="300"
     mc:Ignorable="d">
+    <UserControl.InputBindings>
+        <KeyBinding Key="F4" Command="{Binding ToggleTiltCommand}" />
+    </UserControl.InputBindings>
     <Grid x:Name="LayoutRoot">
+        <Grid.RowDefinitions>
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <Popup
             behaviors:MouseFollowBehavior.Enabled="True"
             IsOpen="{Binding ShowPixelPeeper}"
@@ -110,7 +117,7 @@
         </Popup>
 
         <wpfbase:ImageView
-            Image="{Binding Image}"
+            Image="{Binding DisplayImage}"
             ImageFlip="{Binding ImageFlipValue}"
             ImageRotation="{Binding ImageRotation}"
             RightMouseButtonDownCommand="{Binding PixelPeepStartCommand}"
@@ -227,6 +234,28 @@
                                 </Style.Triggers>
                             </Style>
                         </ToggleButton.Style>
+                    </ToggleButton>
+                    <ToggleButton
+                        Width="35"
+                        Margin="2.5"
+                        AutomationProperties.Name="{ns:Loc LblTiltInspector}"
+                        Command="{Binding ToggleTiltCommand}"
+                        IsChecked="{Binding ShowTiltInspector, Mode=OneWay}"
+                        Style="{StaticResource TB}"
+                        ToolTip="{ns:Loc LblTiltInspectorTip}">
+                        <Path Margin="6" Stretch="Uniform" StrokeThickness="1.6"
+                              Data="M 2,4 L 10,3 L 19,1 L 20,10 L 18,19 L 10,18 L 2,17 L 3,10 Z M 2,4 L 18,19 M 19,1 L 2,17">
+                            <Path.Style>
+                                <Style TargetType="Path">
+                                    <Setter Property="Stroke" Value="{StaticResource ButtonForegroundDisabledBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ShowTiltInspector}" Value="True">
+                                            <Setter Property="Stroke" Value="{StaticResource ButtonForegroundBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Path.Style>
+                        </Path>
                     </ToggleButton>
                     <ninactrl:CancellableButton
                         Grid.Column="0"
@@ -408,6 +437,7 @@
                 </StackPanel>
             </wpfbase:ImageView.ButtonHeaderContent>
             <wpfbase:ImageView.ImageAreaContent>
+                <Grid>
                 <StackPanel>
                     <StackPanel.Resources>
                         <s:Int32 x:Key="zero">0</s:Int32>
@@ -498,7 +528,36 @@
                         </Border>
                     </Grid>
                 </StackPanel>
+                <local:TiltDiagram
+                    Width="{Binding DisplayImage.Width}"
+                    Height="{Binding DisplayImage.Height}"
+                    Flip="{Binding ImageFlipValue}"
+                    IsHitTestVisible="False"
+                    Measurement="{Binding TiltResult}"
+                    Rotation="{Binding ImageRotation}"
+                    Visibility="{Binding ShowTiltInspector, Converter={StaticResource BooleanToVisibilityCollapsedConverter}}">
+                    <local:TiltDiagram.Style>
+                        <Style TargetType="local:TiltDiagram">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ActiveProfile.ColorSchemaSettings.ColorSchema.Name, Source={StaticResource ProfileService}}" Value="Dark">
+                                    <Setter Property="OverlayBrush" Value="#CE4545" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ActiveProfile.ColorSchemaSettings.ColorSchema.Name, Source={StaticResource ProfileService}}" Value="Custom">
+                                    <Setter Property="OverlayBrush" Value="{StaticResource CrosshairBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ActiveProfile.ColorSchemaSettings.ColorSchema.Name, Source={StaticResource ProfileService}}" Value="Alternative Custom">
+                                    <Setter Property="OverlayBrush" Value="{StaticResource CrosshairBrush}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </local:TiltDiagram.Style>
+                </local:TiltDiagram>
+                </Grid>
             </wpfbase:ImageView.ImageAreaContent>
         </wpfbase:ImageView>
+        <Border Grid.Row="1" Padding="6,3" Background="{StaticResource BackgroundBrush}"
+                Visibility="{Binding ShowTiltInspector, Converter={StaticResource BooleanToVisibilityCollapsedConverter}}">
+            <TextBlock Text="{Binding TiltSummary}" TextWrapping="Wrap" />
+        </Border>
     </Grid>
 </UserControl>
