@@ -77,16 +77,26 @@ namespace NINA.Image.FileFormat.FITS {
 
         public void Write(Stream s) {
             /* Write header */
+            int writtenCards = 0;
             foreach (var card in this.HeaderCards) {
-                var b = card.Encode();
+                byte[] b;
+                try {
+                    b = card.Encode();
+                } catch (Exception ex) {
+                    // For example a keyword that does not fit into a card. It must not cost the pixels.
+                    Logger.Error($"FITS header {card.Key} cannot be saved", ex);
+                    continue;
+                }
+
                 s.Write(b, 0, FITS.HEADERCARDSIZE);
+                writtenCards++;
             }
 
             /* Close header http://archive.stsci.edu/fits/fits_standard/node64.html#SECTION001221000000000000000 */
             s.Write(Encoding.ASCII.GetBytes("END".PadRight(FITS.HEADERCARDSIZE)), 0, FITS.HEADERCARDSIZE);
 
             /* Write blank lines for the rest of the header block */
-            for (var i = this.HeaderCards.Count + 1; i % (FITS.BLOCKSIZE / FITS.HEADERCARDSIZE) != 0; i++) {
+            for (var i = writtenCards + 1; i % (FITS.BLOCKSIZE / FITS.HEADERCARDSIZE) != 0; i++) {
                 s.Write(Encoding.ASCII.GetBytes("".PadRight(FITS.HEADERCARDSIZE)), 0, FITS.HEADERCARDSIZE);
             }
         }
@@ -778,7 +788,7 @@ namespace NINA.Image.FileFormat.FITS {
             Add("EQUINOX", 2000.0d, "Equinox of celestial coordinate system");
             Add("SWCREATE", string.Format("N.I.N.A. {0} ({1})", CoreUtil.Version, DllLoader.IsX86() ? "x86" : "x64"), "Software that created this file");
 
-            foreach (var elem in metaData.GenericHeaders) {
+            foreach (var elem in metaData.GetValidGenericHeaders()) {
                 switch (elem) {
                     case StringMetaDataHeader s:
                         Add(s.Key, s.Value, s.Comment);

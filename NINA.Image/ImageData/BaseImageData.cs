@@ -416,11 +416,46 @@ namespace NINA.Image.ImageData {
                 && !string.IsNullOrWhiteSpace(Data.RAWType);
         }
 
+        /// <summary>
+        /// Removes the file again when writing fails, so that retries do not leave partial files behind.
+        /// CreateNew makes sure that this never is a file that existed before.
+        /// </summary>
+        private static void WriteNewFile(string path, Action<FileStream> write) {
+            var fs = new FileStream(path, FileMode.CreateNew);
+            try {
+                using (fs) {
+                    write(fs);
+                }
+            } catch {
+                try {
+                    File.Delete(path);
+                } catch (Exception ex) {
+                    Logger.Error($"Failed to delete partial file {path}", ex);
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The pixels must be saved whatever is wrong with the metadata, so errors are only logged
+        /// </summary>
+        private static void TryPopulateHeader(Action populate) {
+            try {
+                populate();
+            } catch (Exception ex) {
+                Logger.Error("The image is saved with an incomplete header", ex);
+            }
+        }
+
         private string SaveRAW(string path) {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             IImageArray data = Data;
             string uniquePath = CoreUtil.GetUniqueFilePath(path + "." + data.RAWType);
-            File.WriteAllBytes(uniquePath, data.RAWData);
+            WriteNewFile(uniquePath, fs => {
+                byte[] rawData = data.RAWData ?? throw new InvalidOperationException("The image has no RAW data");
+                fs.Write(rawData);
+            });
             return uniquePath;
         }
 
@@ -428,7 +463,7 @@ namespace NINA.Image.ImageData {
             Directory.CreateDirectory(Path.GetDirectoryName(fileSaveInfo.FilePath));
             string uniquePath = CoreUtil.GetUniqueFilePath(fileSaveInfo.FilePath + fileSaveInfo.GetExtension(".tif"));
 
-            using (FileStream fs = new FileStream(uniquePath, FileMode.Create)) {
+            WriteNewFile(uniquePath, fs => {
                 TiffBitmapEncoder encoder = new TiffBitmapEncoder();
 
                 switch (fileSaveInfo.TIFFCompressionType) {
@@ -465,7 +500,7 @@ namespace NINA.Image.ImageData {
                 var frame = BitmapFrame.Create(RenderBitmapSource(), null, metadata, null);
                 encoder.Frames.Add(frame);
                 encoder.Save(fs);
-            }
+            });
 
             return uniquePath;
         }
@@ -494,11 +529,9 @@ namespace NINA.Image.ImageData {
                     Properties.Height
                 );
 
-                f.PopulateHeaderCards(MetaData);
+                TryPopulateHeader(() => f.PopulateHeaderCards(MetaData));
 
-                using (FileStream fs = new FileStream(uniquePath, FileMode.Create)) {
-                    f.Write(fs);
-                }
+                WriteNewFile(uniquePath, f.Write);
                 return uniquePath;
             } else {
                 if (fileSaveInfo.FITSAddFzExtension && fileSaveInfo.FITSCompressionType != FITSCompressionTypeEnum.NONE) {
@@ -516,7 +549,7 @@ namespace NINA.Image.ImageData {
                     } else {
                         f = new CFitsioFITS(uniquePath, Data.FlatArray, Properties.Width, Properties.Height, compression);
                     }
-                    f.PopulateHeaderCards(MetaData);
+                    f.TryPopulateHeaderCards(MetaData, MetaData.GetValidGenericHeaders());
                 } finally {
                     f?.Close();
                 }
@@ -530,7 +563,7 @@ namespace NINA.Image.ImageData {
             var sampleFormat = Data.FlatArrayInt != null ? XISFSampleFormat.UInt32 : XISFSampleFormat.UInt16;
             header.AddImageMetaData(Properties, MetaData.Image.ImageType, sampleFormat);
 
-            header.Populate(MetaData);
+            TryPopulateHeader(() => header.Populate(MetaData));
 
             XISF img = new XISF(header);
 
@@ -543,9 +576,7 @@ namespace NINA.Image.ImageData {
             Directory.CreateDirectory(Path.GetDirectoryName(fileSaveInfo.FilePath));
             string uniquePath = CoreUtil.GetUniqueFilePath(fileSaveInfo.FilePath + fileSaveInfo.GetExtension(".xisf"));
 
-            using (FileStream fs = new FileStream(uniquePath, FileMode.Create)) {
-                img.Save(fs);
-            }
+            WriteNewFile(uniquePath, fs => img.Save(fs));
 
             return uniquePath;
         }

@@ -54,6 +54,8 @@ This allows you to safely return to a stable release if needed.
 - Fixed a freeze that could occur when a light exposure with new settings was added to the exposure list of a target.
 - FITS headers now write observer site latitude, longitude, and site name correctly when those values are present.
 - XISF metadata import now reads Bayer offsets, focal ratio, target coordinates, and wind speed/gust units correctly.
+- Images with invalid metadata entries, for example from a plugin or a driver, are now saved without the invalid entries.
+- A failed save no longer leaves partial files behind, except with the CFitsio FITS writer.
 - Manual rotator moves now clean up their moving state correctly when the rotation prompt is cancelled.
 - Fixed an issue where custom popout windows and message boxes could briefly render incorrectly when opened.
 - Firmware version is now correctly displayed for certain QHY camera models.

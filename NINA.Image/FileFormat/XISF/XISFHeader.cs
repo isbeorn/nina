@@ -685,7 +685,7 @@ namespace NINA.Image.FileFormat.XISF {
             AddImageProperty(XISFImageProperty.Observation.Equinox, 2000d, "Equinox of celestial coordinate system");
             AddImageFITSKeyword("SWCREATE", string.Format("N.I.N.A. {0} ({1})", CoreUtil.Version, DllLoader.IsX86() ? "x86" : "x64"), "Software that created this file");
 
-            foreach (var elem in metaData.GenericHeaders) {
+            foreach (var elem in metaData.GetValidGenericHeaders()) {
                 switch (elem) {
                     case StringMetaDataHeader s:
                         AddImageFITSKeyword(s.Key, s.Value, s.Comment);
@@ -773,12 +773,13 @@ namespace NINA.Image.FileFormat.XISF {
         private void AddImageFITSKeywordInternal(string name, string value, string comment = "") {
             if (Image == null) { throw new InvalidOperationException("No Image component available to add FITS Keyword!"); }
 
+            name = RemoveInvalidXMLChars(name);
             var exists = Image.Elements(xmlns + "FITSKeyword").Attributes("name").Any(x => x.Value == name);
             if (!exists) {
                 Image.Add(new XElement(xmlns + "FITSKeyword",
                             new XAttribute("name", name),
                             new XAttribute("value", RemoveInvalidXMLChars(value)),
-                            new XAttribute("comment", comment)));
+                            new XAttribute("comment", RemoveInvalidXMLChars(comment))));
             }
         }
 
@@ -889,7 +890,7 @@ namespace NINA.Image.FileFormat.XISF {
             XElement image = new XElement(xmlns + "Image",
                     new XAttribute("geometry", imageProperties.Width + ":" + imageProperties.Height + ":" + "1"),
                     new XAttribute("sampleFormat", format.ToString()),
-                    new XAttribute("imageType", imageType),
+                    new XAttribute("imageType", RemoveInvalidXMLChars(imageType)),
                     new XAttribute("colorSpace", "Gray")
                     );
 

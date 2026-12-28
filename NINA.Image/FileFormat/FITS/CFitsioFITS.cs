@@ -62,27 +62,27 @@ namespace NINA.Image.FileFormat.FITS {
 
         public void AddHeader(string keyword, string value, string comment) {
             CfitsioNative.fits_update_key_str(filePtr, keyword, value, comment, out var status);
-            LogErrorStatus("fits_update_key_str", status);
+            LogErrorStatus($"fits_update_key_str for {keyword}", status);
         }
 
         public void AddHeader(string keyword, uint value, string comment) {
             CfitsioNative.fits_update_key_lng(filePtr, keyword, value, comment, out var status);
-            LogErrorStatus("fits_update_key_lng", status);
+            LogErrorStatus($"fits_update_key_lng for {keyword}", status);
         }
 
         public void AddHeader(string keyword, int value, string comment) {
             CfitsioNative.fits_update_key_lng(filePtr, keyword, value, comment, out var status);
-            LogErrorStatus("fits_update_key_lng", status);
+            LogErrorStatus($"fits_update_key_lng for {keyword}", status);
         }
 
         public void AddHeader(string keyword, double value, string comment) {
             CfitsioNative.fits_update_key_dbl(filePtr, keyword, ref value, comment, out var status);
-            LogErrorStatus("fits_update_key_dbl", status);
+            LogErrorStatus($"fits_update_key_dbl for {keyword}", status);
         }
 
         public void AddHeader(string keyword, bool value, string comment) {
             CfitsioNative.fits_update_key_log(filePtr, keyword, value ? 1 : 0, comment, out var status);
-            LogErrorStatus("fits_update_key_log", status);
+            LogErrorStatus($"fits_update_key_log for {keyword}", status);
         }
 
         public void AddHeader(string keyword, DateTime value, string comment) {
@@ -100,6 +100,24 @@ namespace NINA.Image.FileFormat.FITS {
         }
 
         public void PopulateHeaderCards(ImageMetaData metaData) {
+            AddMetaDataCards(metaData);
+            AddGenericHeaders(metaData.GetValidGenericHeaders());
+        }
+
+        /// <summary>
+        /// Adds as many cards as possible. The pixels must be saved whatever is wrong with the metadata, so errors are only logged.
+        /// </summary>
+        internal void TryPopulateHeaderCards(ImageMetaData metaData, IGenericMetaDataHeader[] genericHeaders) {
+            try {
+                AddMetaDataCards(metaData);
+            } catch (Exception ex) {
+                Logger.Error("The image is saved with an incomplete FITS header", ex);
+            }
+
+            AddGenericHeaders(genericHeaders);
+        }
+
+        private void AddMetaDataCards(ImageMetaData metaData) {
             if (!string.IsNullOrWhiteSpace(metaData.Image.ImageType)) {
                 var imageType = metaData.Image.ImageType;
                 if (imageType == "SNAPSHOT") { imageType = "LIGHT"; }
@@ -370,9 +388,11 @@ namespace NINA.Image.FileFormat.FITS {
 
             AddHeader("EQUINOX", 2000.0d, "Equinox of celestial coordinate system");
             AddHeader("SWCREATE", string.Format("N.I.N.A. {0} ({1})", CoreUtil.Version, DllLoader.IsX86() ? "x86" : "x64"), "Software that created this file");
+        }
 
+        private void AddGenericHeaders(IGenericMetaDataHeader[] genericHeaders) {
             var reserved = new string[] { "SIMPLE", "BITPIX", "NAXIS", "NAXIS1", "NAXIS2", "BZERO", "EXTEND" };
-            foreach (var elem in metaData.GenericHeaders) {
+            foreach (var elem in genericHeaders) {
                 if (reserved.Any(elem.Key.Contains)) { continue; }
                 switch (elem) {
                     case StringMetaDataHeader s:

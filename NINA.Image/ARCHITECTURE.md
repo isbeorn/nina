@@ -45,7 +45,9 @@ The data flow is explicit in the code:
 - `ImageAnalysis/StarDetection.cs`
   The built-in star detection implementation used throughout imaging, focusing, and sequence workflows.
 - `FileFormat/FITS/FITS.cs`
-  FITS loader/writer built around the native CFITSIO wrapper.
+  FITS loader built around the native CFITSIO wrapper, and the managed "legacy" writer, which is the default for saving.
+- `FileFormat/FITS/CFitsioFITS.cs`
+  FITS writer built around the native CFITSIO wrapper. Users opt in to it by turning off `FITSUseLegacyWriter`, and only this writer compresses.
 - `FileFormat/XISF/XISF.cs`
   XISF loader/writer with checksum, compression, and attachment handling.
 - `RawConverter/RawConverterFactory.cs`
@@ -71,6 +73,11 @@ The boundary is:
 - parsing, conversion, and in-memory image handling live here
 - runtime deployment of supporting binaries is handled by `NINA`
 - callers should reuse this project's file-format support instead of inventing custom readers/writers elsewhere in the solution
+
+## Saving Contracts
+
+- Metadata never costs the pixels. Every writer skips generic headers without a keyword and logs an entry that it cannot store.
+- Writers only create new files. This lets a failed attempt delete its partial file without touching an existing one, before the save queue tries again. `CFitsioFITS` files are not deleted.
 
 ## Dependency Position
 

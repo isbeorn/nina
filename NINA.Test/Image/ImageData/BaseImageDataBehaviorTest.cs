@@ -3,14 +3,17 @@ using Moq;
 using NINA.Core.Enum;
 using NINA.Core.Model;
 using NINA.Image.FileFormat;
+using NINA.Image.FileFormat.FITS;
 using NINA.Image.ImageAnalysis;
 using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using NINA.Profile.Interfaces;
 using NUnit.Framework;
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Media.Imaging;
@@ -190,6 +193,109 @@ namespace NINA.Test.Image.ImageData {
         }
 
         /// <summary>
+        /// Verifies a failed save removes the partial file it created, so that retries do not pile up broken files, and keeps files that were there before.
+        /// </summary>
+        [TestCase(FileTypeEnum.FITS, true, ".fits")]
+        [TestCase(FileTypeEnum.TIFF, true, ".tif")]
+        [TestCase(FileTypeEnum.XISF, true, ".xisf")]
+        [TestCase(FileTypeEnum.RAW, true, ".cr2")]
+        public async Task SaveToDisk_FailedSaveRemovesOnlyItsOwnPartialFile(FileTypeEnum fileType, bool legacyFitsWriter, string extension) {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataSaveTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                string existingFile = Path.Combine(directory, "frame" + extension);
+                File.WriteAllText(existingFile, "existing");
+                // Missing pixels and an invalid width make every writer fail, all but XISF after they created their file
+                IImageArray pixels = new ImageArray(null);
+                if (fileType == FileTypeEnum.RAW) {
+                    var rawImage = new Mock<IImageArray>();
+                    rawImage.SetupGet(x => x.RAWType).Returns("cr2");
+                    // Available when the format is selected and missing when it is written
+                    rawImage.SetupSequence(x => x.RAWData).Returns([1, 2, 3]).Returns((byte[])null!);
+                    pixels = rawImage.Object;
+                }
+
+                BaseImageData imageData = CreateImageData(CreateMetadata(), hfr: double.NaN, detectedStars: -1, pixels, width: -1);
+                var saveInfo = new FileSaveInfo {
+                    FilePath = directory,
+                    FilePattern = "frame",
+                    FileType = fileType,
+                    FITSUseLegacyWriter = legacyFitsWriter,
+                    SaveNativeCameraRaw = fileType == FileTypeEnum.RAW
+                };
+
+                Func<Task> save = () => imageData.SaveToDisk(saveInfo, CancellationToken.None);
+
+                await save.Should().ThrowAsync<Exception>();
+                Directory.GetFiles(directory).Should().Equal(existingFile);
+                File.ReadAllText(existingFile).Should().Be("existing");
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        private static IEnumerable<TestCaseData> InvalidMetadata() {
+            var valid = new StringMetaDataHeader("GPS_STAT", "locked");
+
+            yield return Case("no list", metadata => metadata.GenericHeaders = null, isGenericHeaderExpected: false);
+            yield return Case("null entry", metadata => metadata.GenericHeaders = [null, valid]);
+            yield return Case("null keyword", metadata => metadata.GenericHeaders = [new IntMetaDataHeader(null, 5, "comment"), valid]);
+            yield return Case("null value and comment", metadata => metadata.GenericHeaders = [new StringMetaDataHeader("EMPTY", null, null), new IntMetaDataHeader("NUMBER", 5, null), valid]);
+            yield return Case("invalid characters", metadata => metadata.GenericHeaders = [new StringMetaDataHeader("BAD\0KEY\n", "\u0001\uD800", "\u0002\uD800"), valid]);
+            yield return Case("long keyword and value", metadata => metadata.GenericHeaders = [new StringMetaDataHeader(new string('K', 90), new string('V', 90), new string('C', 90)), valid]);
+            yield return Case("no observer", metadata => { metadata.Observer = null; metadata.GenericHeaders = [valid]; });
+            yield return Case("no image type", metadata => { metadata.Image.ImageType = null; metadata.GenericHeaders = [valid]; });
+
+            static TestCaseData Case(string name, Action<ImageMetaData> change, bool isGenericHeaderExpected = true) {
+                return new TestCaseData(change, isGenericHeaderExpected).SetArgDisplayNames(name);
+            }
+        }
+
+        /// <summary>
+        /// Verifies the pixels are always saved. A plugin that adds an invalid header must not cost the frames of a night.
+        /// </summary>
+        [TestCaseSource(nameof(InvalidMetadata))]
+        public async Task SaveToDisk_InvalidMetadataDoesNotCostThePixels(Action<ImageMetaData> change, bool isGenericHeaderExpected) {
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "BaseImageDataSaveTest", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+
+            try {
+                var formats = new[] {
+                    (Type: FileTypeEnum.FITS, UseLegacyWriter: false, Compression: FITSCompressionTypeEnum.NONE),
+                    (Type: FileTypeEnum.FITS, UseLegacyWriter: false, Compression: FITSCompressionTypeEnum.RICE),
+                    (Type: FileTypeEnum.FITS, UseLegacyWriter: true, Compression: FITSCompressionTypeEnum.NONE),
+                    (Type: FileTypeEnum.XISF, UseLegacyWriter: true, Compression: FITSCompressionTypeEnum.NONE)
+                };
+
+                foreach (var format in formats) {
+                    ImageMetaData metadata = CreateMetadata();
+                    change(metadata);
+                    var saveInfo = new FileSaveInfo {
+                        FilePath = directory,
+                        FilePattern = "frame",
+                        FileType = format.Type,
+                        FITSUseLegacyWriter = format.UseLegacyWriter,
+                        FITSCompressionType = format.Compression
+                    };
+
+                    string file = await CreateImageData(metadata, hfr: double.NaN, detectedStars: -1).SaveToDisk(saveInfo, CancellationToken.None);
+
+                    IImageData loaded = await BaseImageData.FromFile(file, 16, false, null, new ImageDataFactoryTestUtility().ImageDataFactory);
+                    loaded.Data.FlatArray.Should().Equal([1, 2, 3, 4], $"of {format}");
+                    if (metadata.Observer != null || !format.UseLegacyWriter) {
+                        // The managed headers end at the first missing part of the metadata
+                        loaded.MetaData.GenericHeaders.OfType<StringMetaDataHeader>().Any(x => x.Key == "GPS_STAT" && x.Value == "locked").Should().Be(isGenericHeaderExpected, $"of {format}");
+                    }
+                    Directory.GetFiles(directory).Should().Equal(file);
+                    File.Delete(file);
+                }
+            } finally {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Verifies FileSaveInfo carries the camera-scoped native RAW save preference into the image save layer.
         /// </summary>
         [Test]
@@ -275,7 +381,7 @@ namespace NINA.Test.Image.ImageData {
             starAnnotator.Verify(x => x.GetAnnotatedImage(capturedParams, detectionResult, rendered.OriginalImage, 200, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        private static BaseImageData CreateImageData(ImageMetaData metadata, double hfr, int detectedStars, IImageArray? imageArray = null) {
+        private static BaseImageData CreateImageData(ImageMetaData metadata, double hfr, int detectedStars, IImageArray? imageArray = null, int width = 2) {
             var analysis = new StarDetectionAnalysisStub {
                 HFR = hfr,
                 DetectedStars = detectedStars
@@ -286,7 +392,7 @@ namespace NINA.Test.Image.ImageData {
 
             return new BaseImageData(
                 imageArray ?? new ImageArray(new ushort[] { 1, 2, 3, 4 }),
-                width: 2,
+                width: width,
                 height: 2,
                 bitDepth: 16,
                 isBayered: false,
