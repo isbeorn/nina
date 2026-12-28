@@ -86,6 +86,7 @@ This allows you to safely return to a stable release if needed.
 - The simple sequencer's Active Sequence Details now shows the configured camera readout mode when multiple modes are available.
 - Mount Dither can now enforce a configurable minimum movement between exposures, preventing randomly selected offsets that are too small to be useful.
 - ASCOM, Alpaca, Atik, Moravian, PlayerOne, SBIG, SVBony and ASTPAN cameras notice the end of an exposure sooner, which speeds up flats, bias frames and other short exposures.
+- Images of ASCOM cameras are taken over faster and with less memory when the driver delivers whole numbers with 32 bits, as most drivers do.
 - PHD2 users can optionally show guide-star mass and SNR in the guide graphs, using PHD2-style independent scaling in the upper half of the chart.
 - **Autofocus after HFR Increase Trigger**
     - new Trend per Filter checkbox to consider HFR Trend per filter (default) or across all filters to earlier trigger autofocus runs when imaging with continues filter loops 

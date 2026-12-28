@@ -680,17 +680,18 @@ namespace NINA.Equipment.Equipment.MyCamera {
                             metaData.Image.ExposureTime = LastExposureDuration ?? double.NaN;
                         }
 
-                        var imageArray = (Array)ImageArray;
-                        if (imageArray == null) {
+                        // Only NINA's own factory takes an image that is already stored row by row. A derived factory can have its own way to create the frame
+                        var rowFactory = exposureDataFactory.GetType() == typeof(ExposureDataFactory) ? (ExposureDataFactory)exposureDataFactory : null;
+                        var image = rowFactory == null ? ImageArray : ReadImage();
+                        if (image == null) {
                             Logger.Error("The camera driver did not return an image");
                             return null;
                         }
 
-                        var exposureData = exposureDataFactory.CreateFlipped2DExposureData(
-                            flipped2DArray: imageArray,
-                            bitDepth: BitDepth,
-                            isBayered: SensorType != SensorType.Monochrome,
-                            metaData: metaData);
+                        var isBayered = SensorType != SensorType.Monochrome;
+                        var exposureData = image is RowOrderedImage rows
+                            ? rowFactory.CreateFlipped2DExposureData(rows.Pixels, rows.Width, rows.Height, BitDepth, isBayered, metaData)
+                            : exposureDataFactory.CreateFlipped2DExposureData((Array)image, BitDepth, isBayered, metaData);
                         ReleaseCachedImageArray();
                         return exposureData;
                     } catch (OperationCanceledException) {
@@ -701,6 +702,20 @@ namespace NINA.Equipment.Equipment.MyCamera {
                     return null;
                 });
             }
+        }
+
+        /// <summary>
+        /// Reads <see cref="ImageArray"/>, but returns a <see cref="RowOrderedImage"/> if the driver's array can be copied directly
+        /// </summary>
+        private object ReadImage() {
+            return GetProperty<object>(
+                nameof(Camera.ImageArray),
+                defaultValue: null,
+                reader: ComImageReader.TryRead,
+                cacheInterval: TimeSpan.Zero,
+                rethrow: false,
+                useLastKnownValueOnError: false,
+                errorValue: null);
         }
 
         /// <summary>

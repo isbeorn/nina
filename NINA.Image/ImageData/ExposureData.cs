@@ -85,6 +85,25 @@ namespace NINA.Image.ImageData {
             Create32BitData = create32BitData;
         }
 
+        /// <summary>
+        /// Takes over an image that the camera has already stored row by row
+        /// </summary>
+        internal Flipped2DExposureData(
+            ushort[] rows,
+            int width,
+            int height,
+            int bitDepth,
+            bool isBayered,
+            ImageMetaData metaData,
+            IImageDataFactory imageDataFactory,
+            bool create32BitData)
+            : base(bitDepth, metaData, imageDataFactory) {
+            Width = width;
+            Height = height;
+            flatArray = rows;
+            IsBayered = isBayered;
+            Create32BitData = create32BitData;
+        }
 
         public override async Task<IImageData> ToImageData(IProgress<ApplicationStatus> progress = default, CancellationToken cancelToken = default) {
             switch(flatArray) {
@@ -254,6 +273,10 @@ namespace NINA.Image.ImageData {
 
         public Flipped2DExposureData CreateFlipped2DExposureData(Array flipped2DArray, int bitDepth, bool isBayered, ImageMetaData metaData) {
             return new Flipped2DExposureData(flipped2DArray, bitDepth, isBayered, metaData, imageDataFactory, profileService.ActiveProfile.CameraSettings.ASCOMCreate32BitData);
+        }
+
+        internal Flipped2DExposureData CreateFlipped2DExposureData(ushort[] rows, int width, int height, int bitDepth, bool isBayered, ImageMetaData metaData) {
+            return new Flipped2DExposureData(rows, width, height, bitDepth, isBayered, metaData, imageDataFactory, profileService.ActiveProfile.CameraSettings.ASCOMCreate32BitData);
         }
 
         public RAWExposureData CreateRAWExposureData(byte[] rawBytes, string rawType, int bitDepth, ImageMetaData metaData) {

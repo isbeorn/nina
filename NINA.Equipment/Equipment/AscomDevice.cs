@@ -33,6 +33,11 @@ using System.Threading.Tasks;
 namespace NINA.Equipment.Equipment {
 
     /// <summary>
+    /// Returns false when it cannot read the value
+    /// </summary>
+    internal delegate bool PropertyReader<DeviceT>(DeviceT device, out object value);
+
+    /// <summary>
     /// The unified class that handles the shared properties of all ASCOM devices like Connection, Generic Info and Setup
     /// </summary>
     public abstract class AscomDevice<DeviceT> : BaseINPC, IDevice
@@ -432,6 +437,11 @@ namespace NINA.Equipment.Equipment {
         /// <param name="errorValue">The value to be returned when rethrow and useLastKnownValueOnError are both set to false and an error occurs during reading of the property</param>
         /// <returns></returns>
         protected PropT GetProperty<PropT>(string propertyName, PropT defaultValue, TimeSpan? cacheInterval = null, bool rethrow = false, bool useLastKnownValueOnError = true, PropT errorValue = default) {
+            return GetProperty(propertyName, defaultValue, null, cacheInterval, rethrow, useLastKnownValueOnError, errorValue);
+        }
+
+        /// <param name="reader">Reads the value in another way. When it cannot do that, the property of the device is read</param>
+        private protected PropT GetProperty<PropT>(string propertyName, PropT defaultValue, PropertyReader<DeviceT> reader, TimeSpan? cacheInterval, bool rethrow, bool useLastKnownValueOnError, PropT errorValue) {
             if (device == null) { return defaultValue; }
             if (!ShouldBeConnected) { return defaultValue; }
 
@@ -487,7 +497,7 @@ namespace NINA.Equipment.Equipment {
                     }
 
                     if (memory.IsImplemented) {
-                        PropT value = (PropT)memory.GetValue(device);
+                        PropT value = (PropT)memory.GetValue(device, reader);
 
                         Logger.Trace($"GET {type.Name}.{propertyName}: {value}");
                         memory.ConsecutiveErrors = 0;
@@ -665,12 +675,18 @@ namespace NINA.Equipment.Equipment {
             }
 
             public object GetValue(DeviceT device) {
+                return GetValue(device, null);
+            }
+
+            internal object GetValue(DeviceT device, PropertyReader<DeviceT> reader) {
                 lock (lockObj) {
                     if ((DateTimeOffset.UtcNow - LastValueUpdate) < cacheInterval) {
                         return LastValue;
                     }
 
-                    var value = info.GetValue(device);
+                    if (reader == null || !reader(device, out var value)) {
+                        value = info.GetValue(device);
+                    }
 
                     LastValue = value;
                     LastValueUpdate = DateTimeOffset.UtcNow;

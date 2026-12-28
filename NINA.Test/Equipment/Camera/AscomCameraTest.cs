@@ -21,7 +21,12 @@ using NINA.Equipment.Model;
 using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using NINA.Profile.Interfaces;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace NINA.Test.Equipment.Camera {
@@ -182,6 +187,79 @@ namespace NINA.Test.Equipment.Camera {
                 Times.Once);
         }
 
+        [TestCase(SensorType.Monochrome)]
+        [TestCase(SensorType.RGGB)]
+        public async Task DownloadExposure_ComDriver_EqualsTheFrameOfTheAscomLibrary(SensorType sensorType) {
+            var image = new int[,] { { 11, 12, 13 }, { 21, 22, 70000 } };
+            var factories = CreateFactories();
+            var (camera, driver) = CreateCamera(1, 1, false, factories.ExposureDataFactory);
+            driver.SetupGet(x => x.SensorType).Returns(sensorType);
+            driver.SetupGet(x => x.MaxADU).Returns(65535);
+            driver.SetupGet(x => x.BinX).Returns(1);
+            driver.SetupGet(x => x.BinY).Returns(1);
+            driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });
+            driver.SetupGet(x => x.ImageReady).Returns(true);
+            driver.SetupGet(x => x.ImageArray).Returns(image);
+            var comDriver = new ComTestDriver(_ => image) { SensorType = sensorType };
+
+            var expected = (Flipped2DExposureData)await Download(camera);
+            var frame = await Download(CreateComCamera(comDriver, factories.ExposureDataFactory));
+
+            var actual = frame.Should().BeOfType<Flipped2DExposureData>().Subject;
+            actual.Width.Should().Be(2).And.Be(expected.Width);
+            actual.Height.Should().Be(3).And.Be(expected.Height);
+            actual.BitDepth.Should().Be(expected.BitDepth);
+            actual.IsBayered.Should().Be(sensorType != SensorType.Monochrome).And.Be(expected.IsBayered);
+            actual.Create32BitData.Should().Be(expected.Create32BitData);
+            var expectedImage = await expected.ToImageData();
+            var actualImage = await actual.ToImageData();
+            actualImage.Properties.Should().BeEquivalentTo(expectedImage.Properties);
+            actualImage.Data.FlatArray.Should().Equal(11, 21, 12, 22, 13, 4464).And.Equal(expectedImage.Data.FlatArray);
+            comDriver.Reads.Should().Be(1);
+        }
+
+        [Test]
+        public async Task DownloadExposure_ReadsOfTheComDriverFail_LogsEveryErrorOfThreeAttempts() {
+            var driver = new ComTestDriver(read => throw new COMException($"Readout {read} failed", unchecked((int)0x80040500)));
+            var camera = CreateComCamera(driver, CreateFactories().ExposureDataFactory);
+            var log = new ExceptionMessages();
+            ILogger previousLogger = Log.Logger;
+            using Logger logger = new LoggerConfiguration().MinimumLevel.Error().WriteTo.Sink(log).CreateLogger();
+
+            Log.Logger = logger;
+            try {
+                (await Download(camera)).Should().BeNull();
+            } finally {
+                Log.Logger = previousLogger;
+            }
+
+            driver.Reads.Should().Be(3);
+            log.Messages.Where(x => x.StartsWith("Readout")).Should().Equal("Readout 1 failed", "Readout 2 failed", "Readout 3 failed");
+        }
+
+        [Test]
+        public async Task DownloadExposure_ComDriverAndDerivedFactory_LetsTheFactoryCreateTheFrame() {
+            var factory = new DerivedExposureDataFactory();
+            var driver = new ComTestDriver(_ => new int[,] { { 11, 12, 13 }, { 21, 22, 23 } });
+
+            var frame = await Download(CreateComCamera(driver, factory));
+
+            frame.Should().NotBeNull().And.BeSameAs(factory.Frame);
+        }
+
+        private static ImageDataFactoryTestUtility CreateFactories() {
+            var factories = new ImageDataFactoryTestUtility();
+            factories.ProfileServiceMock.SetupGet(x => x.ActiveProfile.CameraSettings.ASCOMCreate32BitData).Returns(true);
+
+            return factories;
+        }
+
+        private static async Task<IExposureData> Download(AscomCamera camera) {
+            (await camera.Connect(CancellationToken.None)).Should().BeTrue();
+
+            return await camera.DownloadExposure(CancellationToken.None);
+        }
+
         [Test]
         public async Task DownloadExposure_AfterConversion_DoesNotKeepTheDriverArrayAlive() {
             var factory = new Mock<IExposureDataFactory>();
@@ -310,10 +388,40 @@ namespace NINA.Test.Equipment.Camera {
             driver.SetupGet(x => x.CanAsymmetricBin).Returns(canAsymmetricBin);
             driver.SetupGet(x => x.Name).Returns("Test ASCOM Camera");
 
+            var camera = new TestAscomCamera(driver.Object, CreateProfileService(), exposureDataFactory ?? Mock.Of<IExposureDataFactory>());
+            return (camera, driver);
+        }
+
+        private static AscomCamera CreateComCamera(ComTestDriver driver, IExposureDataFactory exposureDataFactory) {
+            return new TestAscomCamera(ComImageReaderTest.CreateCamera(driver), CreateProfileService(), exposureDataFactory);
+        }
+
+        private static IProfileService CreateProfileService() {
             var profileService = new Mock<IProfileService>();
             profileService.SetupGet(x => x.ActiveProfile.CameraSettings.ASCOMAllowUnevenPixelDimension).Returns(false);
-            var camera = new TestAscomCamera(driver.Object, profileService.Object, exposureDataFactory ?? Mock.Of<IExposureDataFactory>());
-            return (camera, driver);
+
+            return profileService.Object;
+        }
+
+        private sealed class DerivedExposureDataFactory : ExposureDataFactory, IExposureDataFactory {
+            public Flipped2DExposureData? Frame { get; private set; }
+
+            public DerivedExposureDataFactory() : base(Mock.Of<IImageDataFactory>(), Mock.Of<IProfileService>(), null, null) {
+            }
+
+            public new Flipped2DExposureData CreateFlipped2DExposureData(Array flipped2DArray, int bitDepth, bool isBayered, ImageMetaData metaData) {
+                return Frame = new Flipped2DExposureData(flipped2DArray, bitDepth, isBayered, metaData, imageDataFactory);
+            }
+        }
+
+        private sealed class ExceptionMessages : ILogEventSink {
+            public ConcurrentQueue<string> Messages { get; } = new();
+
+            public void Emit(LogEvent logEvent) {
+                if (logEvent.Exception != null) {
+                    Messages.Enqueue(logEvent.Exception.Message);
+                }
+            }
         }
 
         private sealed class TestAscomCamera : AscomCamera {
