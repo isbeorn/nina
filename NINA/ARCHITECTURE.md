@@ -77,6 +77,10 @@ The manager publishes only the newest catalog release per identifier through the
 
 `PluginVersionVM` rows mark the installed release, pending target and actionable older or newer releases. Installed and pending releases remain visible when absent from the catalog, but only repository-supplied compatible releases can be downloaded. Installing an older or newer selected release uses the same serialized mutation path and restart state as an update. The original loaded manifest and settings remain active until restart. Both catalog and history fetching apply the loader's known plugin-version floor as well as application/API compatibility.
 
+## Saving Images
+
+- `ImageSaveController` saves images one after the other in the order of `Enqueue`, which waits while the queue is full. For each image it awaits the handlers of `BeforeImageSaved`, the preview, the handlers of `BeforeFinalizeImageSaved` and the write, so a slow handler delays all images after it. `ImageSaved` follows on its own task and can overlap with the next save. An image whose preview failed is saved with null as the preview. It is only skipped when the token passed to `Enqueue` cancelled the preview.
+
 ## Runtime Assets
 
 `NINA.csproj` is also the place where the application decides which non-code artifacts are copied into the build output:

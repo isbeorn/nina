@@ -72,6 +72,9 @@ namespace NINA.WPF.Base.Interfaces.Mediator {
             this.Image = image;
         }
 
+        /// <summary>
+        /// The preview of the image, or null when the preview failed. The raw image is saved in both cases.
+        /// </summary>
         public IRenderedImage Image { get; }
 
         public ReadOnlyCollection<ImagePattern> Patterns => new ReadOnlyCollection<ImagePattern>(patterns);
@@ -93,7 +96,12 @@ namespace NINA.WPF.Base.Interfaces.Mediator {
 
     public class ImageSavedEventArgs : EventArgs {
         public ImageMetaData MetaData { get; set; }
+
+        /// <summary>
+        /// The preview of the image, or null when the preview failed.
+        /// </summary>
         public BitmapSource Image { get; set; }
+
         public IImageStatistics Statistics { get; set; }
         public IStarDetectionAnalysis StarDetectionAnalysis { get; set; }
         public Uri PathToImage { get; set; }

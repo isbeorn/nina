@@ -54,6 +54,7 @@ This allows you to safely return to a stable release if needed.
 - Fixed an issue where custom popout windows and message boxes could briefly render incorrectly when opened.
 - Firmware version is now correctly displayed for certain QHY camera models.
 - Image save failures in the asynchronous save queue now raise a persistent notification and are forwarded into the active sequence failure event stream.
+- Images are now saved even when their preview fails, for example because of low memory.
 - QHY cameras now re-apply gain and offset after a read mode change. Previously a frame taken across a read mode switch was exposed with the new mode's power-on defaults while its metadata still recorded the requested values.
 - QHY cameras connected in a read mode that fixes the offset in hardware, such as Linearity HDR, no longer misreport their offset for the remainder of the session.
 - QHY cameras now really have their cooler turned off when they are disconnected. The cooler shutdown was skipped on every disconnect, so a camera that was cooling kept regulating to its old set point after being disconnected or after N.I.N.A. was closed, while the next session reported the cooler as off.
@@ -114,6 +115,7 @@ This allows you to safely return to a stable release if needed.
 - Unparking the mount no longer automatically starts sidereal tracking. Tracking will begin automatically during a slew to a target, as usual.
   - This change only affects mount drivers that previously started tracking immediately upon unparking; drivers that did not exhibit this behavior are unaffected.
   - Preventing automatic tracking on unpark avoids unexpected mount movement and reduces the risk of pier collisions or other unintended motion, while ensuring consistent and predictable behavior across drivers.
+- `ImageSavedEventArgs.Image` and `BeforeFinalizeImageSavedEventArgs.Image` are null when the preview of an image failed. The image is still saved, so `ImageSaveFailed` is not raised.
 - `Wait Until Safe` instruction no longer requires a safety monitor to be connected. A disconnected safety monitor is treated as unsafe, as it could be disconnected due to communication failures.
 - Plugins that register sequencer symbol functions must now use `ISymbolFunctionArguments`. Use `Count` to inspect the argument count and `Evaluate(index)` to lazily evaluate an argument. This NINA-owned contract prevents future NCalc upgrades from changing the plugin API directly.
 

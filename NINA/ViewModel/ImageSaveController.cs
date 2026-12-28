@@ -44,7 +44,7 @@ namespace NINA.ViewModel {
             // This queue size could be adjustable for systems with lots of memory available
             queue = new AsyncProducerConsumerQueue<PrepareSaveItem>(Properties.Settings.Default.SaveQueueSize);
             workerCTS = new CancellationTokenSource();
-            worker = Task.Run(DoWork);
+            worker = Task.Run(RunWorker);
         }
 
         private IApplicationStatusMediator applicationStatusMediator;
@@ -58,7 +58,18 @@ namespace NINA.ViewModel {
         public async Task Enqueue(IImageData imageData, Task<IRenderedImage> prepareTask, IProgress<ApplicationStatus> progress, CancellationToken token) {
             using var mergedCts = CancellationTokenSource.CreateLinkedTokenSource(token, workerCTS.Token);
             Logger.Debug($"Enqueuing image to be saved with id {imageData.MetaData.Image.Id}");
-            await queue.EnqueueAsync(new PrepareSaveItem(imageData, prepareTask), mergedCts.Token).ConfigureAwait(false);
+            await queue.EnqueueAsync(new PrepareSaveItem(imageData, prepareTask, token), mergedCts.Token).ConfigureAwait(false);
+        }
+
+        private async Task RunWorker() {
+            while (!workerCTS.IsCancellationRequested) {
+                try {
+                    await DoWork();
+                } catch (Exception ex) {
+                    // An error next to the save, for example while a message is shown, must not stop the images after this one
+                    Logger.Error("The image save worker ran into an error", ex);
+                }
+            }
         }
 
         private async Task DoWork() {
@@ -87,8 +98,7 @@ namespace NINA.ViewModel {
                     sw = Stopwatch.StartNew();
 
                     writeTimeoutCts.Token.ThrowIfCancellationRequested();
-                    failureStage = ImageSaveFailureStage.PrepareImage;
-                    var preparedData = await item.PrepareTask;
+                    var preparedData = await GetPreview(item);
                     var beforeFinalizeArgs = new BeforeFinalizeImageSavedEventArgs(preparedData);                    
                     failureStage = ImageSaveFailureStage.BeforeFinalizeImageSaved;
                     await (BeforeFinalizeImageSaved?.InvokeAsync(this, beforeFinalizeArgs) ?? Task.CompletedTask);
@@ -111,7 +121,7 @@ namespace NINA.ViewModel {
                     _ = Task.Run(async () => {
                         try {
                             var stats = await item.Data.Statistics;
-                            ImageSaved?.Invoke(this,
+                            RaiseImageSaved(
                                   new ImageSavedEventArgs() {
                                       MetaData = item.Data.MetaData,
                                       PathToImage = new Uri(path),
@@ -156,6 +166,31 @@ namespace NINA.ViewModel {
                     }
                     writeTimeoutCts?.Dispose();
                     applicationStatusMediator.StatusUpdate(new ApplicationStatus() { Source = Loc.Instance["LblSave"], Status = string.Empty });
+                }
+            }
+        }
+
+        private static async Task<IRenderedImage> GetPreview(PrepareSaveItem item) {
+            int id = item.Data.MetaData.Image.Id;
+
+            try {
+                return await item.PrepareTask;
+            } catch (OperationCanceledException) when (item.Token.IsCancellationRequested) {
+                Logger.Warning($"The preparation of image {id} was cancelled. The image is not saved");
+                throw;
+            } catch (Exception ex) {
+                Logger.Error($"The preview of image {id} failed. The image is saved without it", ex);
+                return null;
+            }
+        }
+
+        private void RaiseImageSaved(ImageSavedEventArgs args) {
+            foreach (var handler in Delegate.EnumerateInvocationList(ImageSaved)) {
+                try {
+                    handler(this, args);
+                } catch (OperationCanceledException) {
+                } catch (Exception ex) {
+                    Logger.Error("ImageSaved event ran into an error", ex);
                 }
             }
         }
@@ -208,13 +243,15 @@ namespace NINA.ViewModel {
 
         private class PrepareSaveItem {
 
-            public PrepareSaveItem(IImageData data, Task<IRenderedImage> prepareTask) {
+            public PrepareSaveItem(IImageData data, Task<IRenderedImage> prepareTask, CancellationToken token) {
                 Data = data;
                 PrepareTask = prepareTask;
+                Token = token;
             }
 
             public IImageData Data { get; }
             public Task<IRenderedImage> PrepareTask { get; }
+            public CancellationToken Token { get; }
         }
     }
 }
