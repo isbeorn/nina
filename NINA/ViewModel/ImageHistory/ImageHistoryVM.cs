@@ -319,8 +319,10 @@ namespace NINA.ViewModel.ImageHistory {
             AutoFocusPoints.Clear();
             ObservableImageHistoryView.Clear();
             AutoFocusPointsView.Clear();
-            ImageHistory.Clear();
-            index = 0;
+            lock (lockObj) {
+                ImageHistory.Clear();
+            }
+            index = 1;
             _exposureId = 0;
             Logger.Info("Image history has been cleared");
         }

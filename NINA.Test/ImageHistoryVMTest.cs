@@ -160,6 +160,27 @@ namespace NINA.Test {
         }
 
         [Test]
+        public void ImageHistory_AfterPlotClear_NumbersPointsLikeNewHistory() {
+            profileServiceMock.SetupGet(x => x.ActiveProfile).Returns(CreateProfile());
+            var sut = new ImageHistoryVM(profileServiceMock.Object, imageSaveMediatorMock.Object);
+
+            AppendLight(sut, 1);
+            var indexInNewHistory = sut.ObservableImageHistoryView.Single().Index;
+            sut.PlotClear();
+            AppendLight(sut, 1);
+            var indexAfterClear = sut.ObservableImageHistoryView.Single().Index;
+            sut.FilterImageHistoryList();
+
+            indexAfterClear.Should().Be(indexInNewHistory);
+            sut.ObservableImageHistoryView.Single().Index.Should().Be(indexAfterClear, "filtering must not move points on the chart");
+        }
+
+        private static void AppendLight(ImageHistoryVM sut, int id) {
+            sut.Add(id, "LIGHT");
+            sut.AppendImageProperties(new ImageSavedEventArgs { Filter = "L", MetaData = new ImageMetaData { Image = new ImageParameter { Id = id } } });
+        }
+
+        [Test]
         public void ImageHistory_UnitToggle_UpdatesHistoryKeys() {
             var profile = CreateProfile();
             profile.ImageHistorySettings.ImageHistoryLeftSelected = ImageHistoryEnum.HFR;

@@ -396,8 +396,9 @@ namespace NINA.ViewModel.Imaging {
                     prepareTask = imagingMediator.PrepareImage(imageData, new PrepareImageParameters(), _captureImageToken.Token);
                     if (SnapSave) {
                         progress.Report(new ApplicationStatus() { Status = Loc.Instance["LblSavingImage"] });
-                        await imageSaveMediator.Enqueue(imageData, prepareTask, progress, _captureImageToken.Token);
+                        // The save can finish before Enqueue returns and looks up the history point by its id
                         imageHistoryVM.Add(imageData.MetaData.Image.Id, await imageData.Statistics, ImageTypes.SNAPSHOT);
+                        await imageSaveMediator.Enqueue(imageData, prepareTask, progress, _captureImageToken.Token);
                     }
 
                     if (!SnapSubSample && !savedFullImageWhileLooping) {
