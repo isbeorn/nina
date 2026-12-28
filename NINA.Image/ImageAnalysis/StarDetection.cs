@@ -51,7 +51,7 @@ namespace NINA.Image.ImageAnalysis {
             public int _maxStarSize;
         }
 
-        private static State GetInitialState(IRenderedImage renderedImage, System.Windows.Media.PixelFormat pf, StarDetectionParams p) {
+        private static State GetInitialState(IRenderedImage renderedImage, StarDetectionParams p) {
             var state = new State();
             var imageData = renderedImage.RawImageData;
             state.imageProperties = imageData.Properties;
@@ -109,14 +109,6 @@ namespace NINA.Image.ImageAnalysis {
             }
 
             state._maxStarSize = (int)Math.Ceiling(150 * state._resizefactor);
-            if (pf == PixelFormats.Rgb48) {
-                using (var source = ImageUtility.BitmapFromSource(state._originalBitmapSource, System.Drawing.Imaging.PixelFormat.Format48bppRgb)) {
-                    using (var img = new Grayscale(0.2125, 0.7154, 0.0721).Apply(source)) {
-                        state._originalBitmapSource = ImageUtility.ConvertBitmap(img, System.Windows.Media.PixelFormats.Gray16);
-                        state._originalBitmapSource.Freeze();
-                    }
-                }
-            }
 
             Logger.Trace($"Star Detection initialized using resizeFactor: {state._resizefactor}, minimum star size: {state._minStarSize}");
 
@@ -595,8 +587,8 @@ namespace NINA.Image.ImageAnalysis {
                 using (MyStopWatch.Measure()) {
                     progress?.Report(new ApplicationStatus() { Status = "Preparing image for star detection" });
 
-                    var state = GetInitialState(image, pf, p);
-                    bitmapToAnalyze = ImageUtility.Convert16BppTo8Bpp(state._originalBitmapSource);
+                    var state = GetInitialState(image, p);
+                    bitmapToAnalyze = GrayConversion.ToGray8(state._originalBitmapSource);
 
                     token.ThrowIfCancellationRequested();
 

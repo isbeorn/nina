@@ -201,7 +201,11 @@ namespace NINA.Image.ImageAnalysis {
         }
 
         public static Bitmap Convert16BppTo8Bpp(BitmapSource source) {
-            using(MyStopWatch.Measure()) { 
+            if (source.Format == PixelFormats.Gray16) {
+                return GrayConversion.ToGray8(source);
+            }
+
+            using (MyStopWatch.Measure()) {
                 using (var bmp = BitmapFromSource(source)) {
                     return Accord.Imaging.Image.Convert16bppTo8bpp(bmp);
                 }

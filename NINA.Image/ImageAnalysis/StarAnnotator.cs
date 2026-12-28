@@ -12,7 +12,6 @@
 
 #endregion "copyright"
 
-using Accord.Imaging.Filters;
 using NINA.Core.Utility;
 using System;
 using System.Collections.Generic;
@@ -41,19 +40,8 @@ namespace NINA.Image.ImageAnalysis {
         public Task<BitmapSource> GetAnnotatedImage(StarDetectionParams p, StarDetectionResult result, BitmapSource imageToAnnotate, int maxStars = 200, CancellationToken token = default) {
             return Task.Run(() => {
                 using (MyStopWatch.Measure()) {
-                    if (imageToAnnotate.Format == System.Windows.Media.PixelFormats.Rgb48) {
-                        using (var source = ImageUtility.BitmapFromSource(imageToAnnotate, System.Drawing.Imaging.PixelFormat.Format48bppRgb)) {
-                            using (var img = new Grayscale(0.2125, 0.7154, 0.0721).Apply(source)) {
-                                imageToAnnotate = ImageUtility.ConvertBitmap(img, System.Windows.Media.PixelFormats.Gray16);
-                                imageToAnnotate.Freeze();
-                            }
-                        }
-                    }
-
-                    using (var bmp = ImageUtility.Convert16BppTo8Bpp(imageToAnnotate)) {
-                        using (var newBitmap = new Bitmap(bmp.Width, bmp.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb)) {
-                            using (Graphics graphics = Graphics.FromImage(newBitmap)) {
-                            graphics.DrawImage(bmp, 0, 0);
+                    using (var newBitmap = GrayConversion.ToGray24(imageToAnnotate)) {
+                        using (Graphics graphics = Graphics.FromImage(newBitmap)) {
                             // Set smoothing mode for sub pixel rendering
                             graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
                             var starList = result.StarList;
@@ -94,11 +82,10 @@ namespace NINA.Image.ImageAnalysis {
                                 }
                             }
 
-                                var img = ImageUtility.ConvertBitmap(newBitmap, System.Windows.Media.PixelFormats.Bgr24);
+                            var img = ImageUtility.ConvertBitmap(newBitmap, System.Windows.Media.PixelFormats.Bgr24);
 
-                                img.Freeze();
-                                return img;
-                            }
+                            img.Freeze();
+                            return img;
                         }
                     }
                 }
