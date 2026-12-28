@@ -15,52 +15,62 @@ namespace NINA.Image.FileFormat.FITS {
         private string tempFile;
 
         public CFitsioFITSReader(string filePath) {
-            CfitsioNative.fits_open_diskfile(out filePtr, filePath, CfitsioNative.IOMODE.READONLY, out var status);
-            CfitsioNative.CheckStatus("fits_open_diskfile", status);
-
             try {
-                CfitsioNative.fits_read_key_long(filePtr, "NAXIS1");
-            } catch {
-                // When NAXIS1 does not exist, try at the last HDU - e.g. when the image is tile compressed
-                CfitsioNative.fits_get_num_hdus(filePtr, out int hdunum, out status);
-                CfitsioNative.CheckStatus("fits_get_num_hdus", status);
-                if (hdunum > 1) {
-                    CfitsioNative.fits_movabs_hdu(filePtr, hdunum, out var hdutypenow, out status);
-                    CfitsioNative.CheckStatus("fits_movabs_hdu", status);
-                }
-            }
-
-            var compressionFlag = CfitsioNative.fits_is_compressed_image(filePtr, out status);
-            CfitsioNative.CheckStatus("fits_is_compressed_image", status);
-            if (compressionFlag > 0) {
-                // When the image is compresse, we decompress it into a temporary file
-                tempFile = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".fits");
-                CfitsioNative.fits_create_diskfile(out var ptr, tempFile, out status);
-                CfitsioNative.CheckStatus("fits_create_diskfile", status);
-
-                CfitsioNative.fits_img_decompress(filePtr, ptr, out status);
-                CfitsioNative.CheckStatus("fits_img_decompress", status);
-
-                // Free resources for current file
-                if (filePtr != IntPtr.Zero) {
-                    CfitsioNative.fits_close_file(filePtr, out status);
-                    CfitsioNative.CheckStatus("fits_close_file", status);
-                    CfitsioNative.fits_close_file(ptr, out status);
-                    CfitsioNative.CheckStatus("fits_close_file", status);
-                }
-
-                CfitsioNative.fits_open_diskfile(out filePtr, tempFile, CfitsioNative.IOMODE.READONLY, out status);
+                CfitsioNative.fits_open_diskfile(out filePtr, filePath, CfitsioNative.IOMODE.READONLY, out var status);
                 CfitsioNative.CheckStatus("fits_open_diskfile", status);
-            }
 
-            var dimensions = CfitsioNative.fits_read_key_long(filePtr, "NAXIS");
-            if (dimensions > 2) {
-                throw new InvalidOperationException("Reading debayered FITS images not supported.");
-            }
+                try {
+                    CfitsioNative.fits_read_key_long(filePtr, "NAXIS1");
+                } catch {
+                    // When NAXIS1 does not exist, try at the last HDU - e.g. when the image is tile compressed
+                    CfitsioNative.fits_get_num_hdus(filePtr, out int hdunum, out status);
+                    CfitsioNative.CheckStatus("fits_get_num_hdus", status);
+                    if (hdunum > 1) {
+                        CfitsioNative.fits_movabs_hdu(filePtr, hdunum, out var hdutypenow, out status);
+                        CfitsioNative.CheckStatus("fits_movabs_hdu", status);
+                    }
+                }
 
-            Width = (int)CfitsioNative.fits_read_key_long(filePtr, "NAXIS1");
-            Height = (int)CfitsioNative.fits_read_key_long(filePtr, "NAXIS2");
-            BitPix = (CfitsioNative.BITPIX)(int)CfitsioNative.fits_read_key_long(filePtr, "BITPIX");
+                var compressionFlag = CfitsioNative.fits_is_compressed_image(filePtr, out status);
+                CfitsioNative.CheckStatus("fits_is_compressed_image", status);
+                if (compressionFlag > 0) {
+                    // When the image is compresse, we decompress it into a temporary file
+                    tempFile = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".fits");
+                    CfitsioNative.fits_create_diskfile(out var ptr, tempFile, out status);
+                    CfitsioNative.CheckStatus("fits_create_diskfile", status);
+
+                    try {
+                        CfitsioNative.fits_img_decompress(filePtr, ptr, out status);
+                        CfitsioNative.CheckStatus("fits_img_decompress", status);
+                    } catch {
+                        CfitsioNative.fits_close_file(ptr, out status);
+                        throw;
+                    }
+
+                    // Free resources for current file. cfitsio releases the handle even when closing fails
+                    CfitsioNative.fits_close_file(filePtr, out status);
+                    filePtr = IntPtr.Zero;
+                    var outputStatus = 0;
+                    CfitsioNative.fits_close_file(ptr, out outputStatus);
+                    CfitsioNative.CheckStatus("fits_close_file", status);
+                    CfitsioNative.CheckStatus("fits_close_file", outputStatus);
+
+                    CfitsioNative.fits_open_diskfile(out filePtr, tempFile, CfitsioNative.IOMODE.READONLY, out status);
+                    CfitsioNative.CheckStatus("fits_open_diskfile", status);
+                }
+
+                var dimensions = CfitsioNative.fits_read_key_long(filePtr, "NAXIS");
+                if (dimensions > 2) {
+                    throw new InvalidOperationException("Reading debayered FITS images not supported.");
+                }
+
+                Width = (int)CfitsioNative.fits_read_key_long(filePtr, "NAXIS1");
+                Height = (int)CfitsioNative.fits_read_key_long(filePtr, "NAXIS2");
+                BitPix = (CfitsioNative.BITPIX)(int)CfitsioNative.fits_read_key_long(filePtr, "BITPIX");
+            } catch {
+                Dispose();
+                throw;
+            }
         }
 
         public int Width { get; }
