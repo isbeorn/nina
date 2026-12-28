@@ -43,6 +43,8 @@ Examples:
   Extends `CancellableButton` with pause/resume commands and icon properties.
 - `AutoCompleteBox`
   Extends `HintTextBox` and coordinates popup/list behavior around `IAutoCompleteItem` collections from `NINA.Core.Interfaces`.
+- `LoadingControl`
+  Turns the `RotateTransform` named `PART_Rotation` of its template with one timer for all visible spinners of a thread. Do not replace it with a storyboard: any running WPF animation renders the window about 60 times per second, whatever frame rate it asks for. Templates without this part bring their own animation.
 - `ImageGallery`
   Extends `ListBox` to show a selected `ImageSource` with wrapping arrow/keyboard navigation and selectable bottom indicators. It accepts arbitrary image collections through `ItemsSource`; image loading belongs to the caller.
 
