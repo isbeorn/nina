@@ -53,6 +53,7 @@ This allows you to safely return to a stable release if needed.
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata
 - Fixed excessive debug logging after disconnecting the OpenMeteo weather client
 - The native star detector now rejects stars whose refined centroid falls on any edge of the detection rectangle, preventing truncated stars from biasing autofocus measurements
+- Star annotation no longer fails when two images are annotated at the same time.
 - Fixed "Slew To Alt/Az" sequence instruction incorrectly using SlewToCoordinatesAsync instead of SlewToAltAzAsync
 - Trained flat exposure settings now update the exact matching filter, binning, gain, and offset entry instead of accidentally reusing a nearby fallback match.
 - Fixed a freeze that could occur when a light exposure with new settings was added to the exposure list of a target.

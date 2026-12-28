@@ -240,7 +240,7 @@ namespace Accord.Imaging.Filters
                     int oy1 = (int)oy;
                     double dy = oy - (double)oy1;
 
-                    for (int x = 0; x < newWidth; x++, dst += 3)
+                    for (int x = 0; x < newWidth; x++, dst += 4)
                     {
                         // X coordinates
                         double ox = (double)x * xFactor - 0.5f;
@@ -276,7 +276,7 @@ namespace Accord.Imaging.Filters
                                     ox2 = xmax;
 
                                 // get pixel of original image
-                                byte* p = src + oy2 * srcStride + ox2 * 3;
+                                byte* p = src + oy2 * srcStride + ox2 * 4;
 
                                 a += k2 * p[RGB.A];
                                 r += k2 * p[RGB.R];

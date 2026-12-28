@@ -259,9 +259,6 @@ namespace NINA.Image.ImageAnalysis {
             // (this needs to be done for those cases, when filter is applied "in place" -
             //  source image is modified instead of creating new copy)
             Drawing.Rectangle(destination, rect, Color.Black);
-
-            // release blurred image
-            source.Dispose();
         }
     }
 }

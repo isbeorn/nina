@@ -25,14 +25,6 @@ using System.Windows.Media.Imaging;
 namespace NINA.Image.ImageAnalysis {
 
     public class StarAnnotator : IStarAnnotator {
-        private static Pen ELLIPSEPEN = new Pen(Brushes.LightYellow, 1);
-        private static Pen STARBOXPEN = new Pen(Brushes.DarkRed, 1);
-        private static Pen RECTPEN = new Pen(Brushes.LightYellow, 2);
-        private static Pen CENTROIDPEN = new Pen(Brushes.DarkBlue, 0.5f);
-        private static SolidBrush TEXTBRUSH = new SolidBrush(Color.Yellow);
-        private static FontFamily FONTFAMILY = new FontFamily("Arial");
-        private static Font FONT = new Font(FONTFAMILY, 24, FontStyle.Regular, GraphicsUnit.Pixel);
-
         public string Name => "NINA";
 
         public string ContentId => this.GetType().FullName;
@@ -42,6 +34,14 @@ namespace NINA.Image.ImageAnalysis {
                 using (MyStopWatch.Measure()) {
                     using (var newBitmap = GrayConversion.ToGray24(imageToAnnotate)) {
                         using (Graphics graphics = Graphics.FromImage(newBitmap)) {
+                            // GDI+ objects must not be shared, because several images can be annotated at the same time
+                            using var starBoxPen = new Pen(Brushes.DarkRed, 1);
+                            using var regionPen = new Pen(Brushes.LightYellow, 2);
+                            using var centroidPen = new Pen(Brushes.DarkBlue, 0.5f);
+                            using var textBrush = new SolidBrush(Color.Yellow);
+                            using var fontFamily = new FontFamily("Arial");
+                            using var font = new Font(fontFamily, 24, FontStyle.Regular, GraphicsUnit.Pixel);
+
                             // Set smoothing mode for sub pixel rendering
                             graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
                             var starList = result.StarList;
@@ -61,24 +61,24 @@ namespace NINA.Image.ImageAnalysis {
                                     token.ThrowIfCancellationRequested();
                                     textposx = star.Position.X - offset;
                                     textposy = star.Position.Y - offset;
-                                    graphics.DrawRectangle(STARBOXPEN, new Rectangle(star.BoundingBox.X, star.BoundingBox.Y, star.BoundingBox.Width, star.BoundingBox.Height));
-                                    graphics.DrawString(star.HFR.ToString("##.##"), FONT, TEXTBRUSH, new PointF(Convert.ToSingle(textposx - 1.5 * offset), Convert.ToSingle(textposy + 2.5 * offset)));
+                                    graphics.DrawRectangle(starBoxPen, new Rectangle(star.BoundingBox.X, star.BoundingBox.Y, star.BoundingBox.Width, star.BoundingBox.Height));
+                                    graphics.DrawString(star.HFR.ToString("##.##"), font, textBrush, new PointF(Convert.ToSingle(textposx - 1.5 * offset), Convert.ToSingle(textposy + 2.5 * offset)));
 
                                     var starX = star.Position.X;
                                     var starY = star.Position.Y;
                                     var length = (float)star.HFR;
                                     
                                     graphics.DrawLine(
-                                        CENTROIDPEN, starX - length, starY, starX + length, starY);
+                                        centroidPen, starX - length, starY, starX + length, starY);
                                     graphics.DrawLine(
-                                        CENTROIDPEN, starX, starY - length, starX, starY + length);
+                                        centroidPen, starX, starY - length, starX, starY + length);
                                 }
                             }
 
                             if (p.UseROI) {
-                                graphics.DrawRectangle(RECTPEN, (float)(1 - p.InnerCropRatio) * imageToAnnotate.PixelWidth / 2, (float)(1 - p.InnerCropRatio) * imageToAnnotate.PixelHeight / 2, (float)p.InnerCropRatio * imageToAnnotate.PixelWidth, (float)p.InnerCropRatio * imageToAnnotate.PixelHeight);
+                                graphics.DrawRectangle(regionPen, (float)(1 - p.InnerCropRatio) * imageToAnnotate.PixelWidth / 2, (float)(1 - p.InnerCropRatio) * imageToAnnotate.PixelHeight / 2, (float)p.InnerCropRatio * imageToAnnotate.PixelWidth, (float)p.InnerCropRatio * imageToAnnotate.PixelHeight);
                                 if (p.OuterCropRatio < 1) {
-                                    graphics.DrawRectangle(RECTPEN, (float)(1 - p.OuterCropRatio) * imageToAnnotate.PixelWidth / 2, (float)(1 - p.OuterCropRatio) * imageToAnnotate.PixelHeight / 2, (float)p.OuterCropRatio * imageToAnnotate.PixelWidth, (float)p.OuterCropRatio * imageToAnnotate.PixelHeight);
+                                    graphics.DrawRectangle(regionPen, (float)(1 - p.OuterCropRatio) * imageToAnnotate.PixelWidth / 2, (float)(1 - p.OuterCropRatio) * imageToAnnotate.PixelHeight / 2, (float)p.OuterCropRatio * imageToAnnotate.PixelWidth, (float)p.OuterCropRatio * imageToAnnotate.PixelHeight);
                                 }
                             }
 

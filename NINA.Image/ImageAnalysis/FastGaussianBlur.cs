@@ -56,7 +56,8 @@ namespace NINA.Image.ImageAnalysis {
         public Bitmap Process(int radial) {
             var dest = new byte[_width * _height];
 
-            gaussBlur_4(gray, dest, radial);
+            // the blur also writes to its source
+            gaussBlur_4((byte[])gray.Clone(), dest, radial);
 
             var image = new Bitmap(_width, _height, PixelFormat.Format8bppIndexed);
             image.Palette = palette;
