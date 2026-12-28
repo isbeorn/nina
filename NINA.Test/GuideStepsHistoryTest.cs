@@ -19,6 +19,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using NINA.Core.Interfaces;
+using NINA.Core.Model;
 using NINA.Equipment.Equipment;
 using NINA.Equipment.Equipment.MyGuider.PHD2.PhdEvents;
 using FluentAssertions;
@@ -447,6 +448,53 @@ namespace NINA.Test {
 
             Assert.That(gsh.MaxDurationY, Is.EqualTo(100));
             Assert.That(gsh.MinDurationY, Is.EqualTo(-100));
+        }
+
+        [TestCase(1)]
+        [TestCase(7)]
+        [TestCase(100)]
+        public void GuideStepsHistory_RMS_IsExactlyBuiltFromTheLatestSteps(int historySize) {
+            var random = new Random(1);
+            var gsh = new GuideStepsHistory(historySize, GuiderScaleEnum.PIXELS, 4);
+            var steps = new List<PhdEventGuideStep>();
+            var expected = new RMS();
+
+            for (int i = 0; i < 450; i++) {
+                if (i == 230) {
+                    historySize += 3;
+                    gsh.HistorySize = historySize;
+                    Rebuild();
+                }
+
+                var step = new PhdEventGuideStep { RADistanceRaw = random.NextDouble() * 4 - 2, DECDistanceRaw = random.NextDouble() - 0.5 };
+                if (steps.Count >= historySize) {
+                    expected.RemoveDataPoint(steps[^historySize].RADistanceRaw, steps[^historySize].DECDistanceRaw);
+                }
+
+                steps.Add(step);
+                expected.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
+
+                ulong changeId = gsh.ChangeId;
+                gsh.AddGuideStep(step);
+                if (gsh.ChangeId > changeId + 1) {
+                    Rebuild();
+                }
+
+                gsh.GuideSteps.Select(x => x.RADistanceRaw).Should().Equal(steps.TakeLast(historySize).Select(x => x.RADistanceRaw));
+                gsh.RMS.DataPoints.Should().Be(expected.DataPoints);
+                gsh.RMS.RA.Should().Be(expected.RA);
+                gsh.RMS.Dec.Should().Be(expected.Dec);
+                gsh.RMS.Total.Should().Be(expected.Total);
+                gsh.RMS.PeakRA.Should().Be(expected.PeakRA);
+                gsh.RMS.PeakDec.Should().Be(expected.PeakDec);
+            }
+
+            void Rebuild() {
+                expected.Clear();
+                foreach (var step in steps.TakeLast(historySize)) {
+                    expected.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
+                }
+            }
         }
     }
 }

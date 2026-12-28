@@ -120,15 +120,9 @@ namespace NINA.Equipment.Equipment {
                     var startIndex = overallGuideSteps.Count - historySize;
                     if (startIndex < 0) startIndex = 0;
                     RMS.Clear();
-                    for (int i = startIndex; i < overallGuideSteps.Count; i++) {
-                        var p = overallGuideSteps.ElementAt(i);
-                        RMS.AddDataPoint(p.RADistanceRaw, p.DECDistanceRaw);
-                        if (Scale == GuiderScaleEnum.ARCSECONDS) {
-                            p = p.AdjustPixelScale(PixelScale);
-                        } else {
-                            p = p.AdjustPixelScale(1);
-                        }
-                        collection.AddLast(p);
+                    foreach (var step in overallGuideSteps.Skip(startIndex)) {
+                        RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
+                        collection.AddLast(step.AdjustPixelScale(Scale == GuiderScaleEnum.ARCSECONDS ? PixelScale : 1));
                     }
 
                     selectedGuideSteps = new LinkedList<HistoryStep>(collection);
@@ -182,11 +176,8 @@ namespace NINA.Equipment.Equipment {
                 overallGuideSteps.AddLast(historyStep);
 
                 if (selectedGuideSteps.Count == HistorySize) {
-                    var elementIdx = overallGuideSteps.Count - HistorySize - 1;
-                    if (elementIdx >= 0) {
-                        var stepToRemove = overallGuideSteps.ElementAt(elementIdx);
-                        RMS.RemoveDataPoint(stepToRemove.RADistanceRaw, stepToRemove.DECDistanceRaw);
-                    }
+                    var stepToRemove = selectedGuideSteps.First.Value;
+                    RMS.RemoveDataPoint(stepToRemove.RADistanceRaw, stepToRemove.DECDistanceRaw);
                 }
 
                 RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
