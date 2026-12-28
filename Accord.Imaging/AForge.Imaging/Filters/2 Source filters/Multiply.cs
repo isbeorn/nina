@@ -2,11 +2,11 @@
 // The Accord.NET Framework
 // http://accord-framework.net
 //
-// Copyright © Hashem Zawary, 2016
+// Copyright Â© Hashem Zawary, 2016
 // hashemzawary@gmail.com
 // https://www.linkedin.com/in/hashem-zavvari-53b01457
 //
-// Copyright © César Souza, 2009-2017
+// Copyright Â© CÃ©sar Souza, 2009-2017
 // cesarsouza at gmail.com
 //
 //    This library is free software; you can redistribute it and/or

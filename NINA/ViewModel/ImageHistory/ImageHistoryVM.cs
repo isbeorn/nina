@@ -20,6 +20,7 @@ using NINA.ViewModel.Interfaces;
 using System;
 using System.ComponentModel;
 using System.Windows.Data;
+using System.Windows.Threading;
 using System.IO;
 using CsvHelper;
 using System.Globalization;
@@ -240,6 +241,11 @@ namespace NINA.ViewModel.ImageHistory {
 
         private object lockObj = new object();
 
+        private readonly SynchronizationContext dispatcherContext =
+            System.Windows.Application.Current?.Dispatcher != null
+            ? new DispatcherSynchronizationContext(System.Windows.Application.Current.Dispatcher)
+            : null;
+
         private static int _exposureId = 0;
         private int ExposureId => Interlocked.Increment(ref _exposureId);
         public int GetNextImageId() {
@@ -281,17 +287,28 @@ namespace NINA.ViewModel.ImageHistory {
                 if (imageHistoryItem != null) {
                     imageHistoryItem.PopulateProperties(imageSavedEventArgs);
                     imageHistoryItem.SetArcsecPerPixel(GetArcsecPerPixel());
-                    ObservableImageHistory.Add(imageHistoryItem);
-                    // Check if the filter needs to be added to the list
-                    if (!FilterList.Contains(imageSavedEventArgs.Filter))
-                        FilterList.Add(imageSavedEventArgs.Filter);
-                    // Add to view if it's not filtered
-                    if ((string.Equals(SelectedFilter, AllFilters) || string.Equals(imageHistoryItem.Filter, SelectedFilter))
-                        && (ShowSnapshots || imageHistoryItem.Type == CaptureSequence.ImageTypes.LIGHT)) {
-                        imageHistoryItem.Index = index++;
-                        ObservableImageHistoryView.Add(imageHistoryItem);
-                    }
+                    // Every collection change waits for the dispatcher on its own, unless it already runs there
+                    RunOnDispatcher(() => {
+                        ObservableImageHistory.Add(imageHistoryItem);
+                        // Check if the filter needs to be added to the list
+                        if (!FilterList.Contains(imageSavedEventArgs.Filter))
+                            FilterList.Add(imageSavedEventArgs.Filter);
+                        // Add to view if it's not filtered
+                        if ((string.Equals(SelectedFilter, AllFilters) || string.Equals(imageHistoryItem.Filter, SelectedFilter))
+                            && (ShowSnapshots || imageHistoryItem.Type == CaptureSequence.ImageTypes.LIGHT)) {
+                            imageHistoryItem.Index = index++;
+                            ObservableImageHistoryView.Add(imageHistoryItem);
+                        }
+                    });
                 }
+            }
+        }
+
+        private void RunOnDispatcher(Action action) {
+            if (dispatcherContext == null) {
+                action();
+            } else {
+                dispatcherContext.Send(_ => action(), null);
             }
         }
 
@@ -319,8 +336,10 @@ namespace NINA.ViewModel.ImageHistory {
             AutoFocusPoints.Clear();
             ObservableImageHistoryView.Clear();
             AutoFocusPointsView.Clear();
-            ImageHistory.Clear();
-            index = 0;
+            lock (lockObj) {
+                ImageHistory.Clear();
+            }
+            index = 1;
             _exposureId = 0;
             Logger.Info("Image history has been cleared");
         }

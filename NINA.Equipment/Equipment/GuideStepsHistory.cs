@@ -1,7 +1,7 @@
 #region "copyright"
 
 /*
-    Copyright © 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
+    Copyright Â© 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
 
     This file is part of N.I.N.A. - Nighttime Imaging 'N' Astronomy.
 
@@ -120,15 +120,12 @@ namespace NINA.Equipment.Equipment {
                     var startIndex = overallGuideSteps.Count - historySize;
                     if (startIndex < 0) startIndex = 0;
                     RMS.Clear();
-                    for (int i = startIndex; i < overallGuideSteps.Count; i++) {
-                        var p = overallGuideSteps.ElementAt(i);
-                        RMS.AddDataPoint(p.RADistanceRaw, p.DECDistanceRaw);
-                        if (Scale == GuiderScaleEnum.ARCSECONDS) {
-                            p = p.AdjustPixelScale(PixelScale);
-                        } else {
-                            p = p.AdjustPixelScale(1);
+                    foreach (var step in overallGuideSteps.Skip(startIndex)) {
+                        if (!step.IsDither) {
+                            RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
                         }
-                        collection.AddLast(p);
+
+                        collection.AddLast(step.AdjustPixelScale(Scale == GuiderScaleEnum.ARCSECONDS ? PixelScale : 1));
                     }
 
                     selectedGuideSteps = new LinkedList<HistoryStep>(collection);
@@ -178,23 +175,7 @@ namespace NINA.Equipment.Equipment {
 
         public void AddGuideStep(IGuideStep step) {
             lock (lockObj) {
-                var historyStep = HistoryStep.FromGuideStep(step, Scale == GuiderScaleEnum.PIXELS ? 1 : PixelScale);
-                overallGuideSteps.AddLast(historyStep);
-
-                if (selectedGuideSteps.Count == HistorySize) {
-                    var elementIdx = overallGuideSteps.Count - HistorySize - 1;
-                    if (elementIdx >= 0) {
-                        var stepToRemove = overallGuideSteps.ElementAt(elementIdx);
-                        RMS.RemoveDataPoint(stepToRemove.RADistanceRaw, stepToRemove.DECDistanceRaw);
-                    }
-                }
-
-                RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
-
-                selectedGuideSteps.AddLast(historyStep);
-                if (selectedGuideSteps.Count > HistorySize) {
-                    selectedGuideSteps.RemoveFirst();
-                }
+                AddHistoryStep(HistoryStep.FromGuideStep(step, Scale == GuiderScaleEnum.PIXELS ? 1 : PixelScale));
                 CalculateMaximumDurationY();
                 ChangeId++;
 
@@ -207,11 +188,28 @@ namespace NINA.Equipment.Equipment {
 
         public void AddDitherIndicator() {
             lock (lockObj) {
-                var dither = HistoryStep.GenerateDitherStep();
-                overallGuideSteps.AddLast(dither);
-
-                selectedGuideSteps.AddLast(dither);
+                AddHistoryStep(HistoryStep.GenerateDitherStep());
                 ChangeId++;
+            }
+        }
+
+        // Dither marks take a place in the list like guide steps, but they are no measurement and never part of the RMS.
+        private void AddHistoryStep(HistoryStep step) {
+            overallGuideSteps.AddLast(step);
+
+            if (selectedGuideSteps.Count == HistorySize) {
+                var oldest = selectedGuideSteps.First.Value;
+                selectedGuideSteps.RemoveFirst();
+
+                if (!oldest.IsDither) {
+                    RMS.RemoveDataPoint(oldest.RADistanceRaw, oldest.DECDistanceRaw);
+                }
+            }
+
+            selectedGuideSteps.AddLast(step);
+
+            if (!step.IsDither) {
+                RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
             }
         }
 
@@ -229,6 +227,7 @@ namespace NINA.Equipment.Equipment {
             public double StarMass { get; private set; } = double.NaN;
             public double SNR { get; private set; } = double.NaN;
             public double Dither { get; private set; } = double.NaN;
+            internal bool IsDither => !double.IsNaN(Dither);
 
             public static HistoryStep FromGuideStep(IGuideStep guideStep, double pixelScale) {
                 var id = idProvider++;

@@ -38,6 +38,8 @@ Build shape from `NINA.Core.csproj`:
   Base observable types used across the solution.
 - `Utility/DeviceUpdateTimer.cs`
   Standard polling loop abstraction used by device-facing code to gather and publish state updates.
+- `Utility/AsyncObservableCollection.cs`
+  Collection that hands every change to the UI thread and waits for it. Never change it while holding a lock that the UI thread can request, both would wait forever. `ExposureInfoLookup` in `NINA.Sequencer` shows how to synchronize without such a lock.
 - `Utility/ApplicationResourceDictionary.cs`
   Minimal adapter over `Application.Current.Resources`.
 

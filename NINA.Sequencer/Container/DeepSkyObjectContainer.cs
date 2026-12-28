@@ -64,6 +64,7 @@ namespace NINA.Sequencer.Container {
         private INighttimeCalculator nighttimeCalculator;
         private bool exposureInfoListExpanded;
         private AsyncObservableCollection<ExposureInfo> exposureInfoList;
+        private volatile ExposureInfoLookup exposureInfoLookup;
         private readonly ISymbolBroker symbolBroker;
         private readonly EventHandler targetCoordinatesChangedHandler;
 
@@ -202,7 +203,7 @@ namespace NINA.Sequencer.Container {
                 Conditions = new ObservableCollection<ISequenceCondition>(Conditions.Select(t => t.Clone() as ISequenceCondition)),
                 Target = new InputTarget(Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Latitude), Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Longitude), profileService.ActiveProfile.AstrometrySettings.Horizon),
                 ExposureInfoListExpanded = ExposureInfoListExpanded,
-                ExposureInfoList = new AsyncObservableCollection<ExposureInfo>(ExposureInfoList)
+                ExposureInfoList = new AsyncObservableCollection<ExposureInfo>(exposureInfoLookup.Entries)
             };
 
             clone.Target.TargetName = this.Target.TargetName;
@@ -282,17 +283,15 @@ namespace NINA.Sequencer.Container {
 
         public string ExposureInfoSummary {
             get {
-                lock (ExposureInfoList) {
-                    var exposureByFilter = ExposureInfoList
-                        .GroupBy(x => x.Filter)
-                        .Select(y => {
-                            var filterName = y.Key;
-                            var total = TimeSpan.FromSeconds(y.Sum(s => s.ExposureTime * s.Count));
-                            return $"{filterName} - {Math.Truncate(total.TotalHours)}:{total.Minutes:D2}:{total.Seconds:D2}";
-                        });
+                var exposureByFilter = exposureInfoLookup.Entries
+                    .GroupBy(x => x.Filter)
+                    .Select(y => {
+                        var filterName = y.Key;
+                        var total = TimeSpan.FromSeconds(y.Sum(s => s.ExposureTime * s.Count));
+                        return $"{filterName} - {Math.Truncate(total.TotalHours)}:{total.Minutes:D2}:{total.Seconds:D2}";
+                    });
 
-                    return string.Join(" | ", exposureByFilter);
-                }
+                return string.Join(" | ", exposureByFilter);
             }
         }
 
@@ -301,66 +300,57 @@ namespace NINA.Sequencer.Container {
             get => exposureInfoList;
             set {
                 exposureInfoList = value;
+                exposureInfoLookup = new ExposureInfoLookup(value);
                 RaisePropertyChanged();
                 RaisePropertyChanged(nameof(ExposureInfoSummary));
             }
         }
 
         public ExposureInfo GetOrCreateExposureCountForItemAndCurrentFilter(IExposureItem exposureItem, double roi) {
-            lock (ExposureInfoList) {
-                if (exposureItem.ImageType != Equipment.Model.CaptureSequence.ImageTypes.LIGHT) {
-                    return null;
-                }
-
-                // Check for Gain and Offset when they are below zero if there is a default value available
-                var gain = exposureItem.Gain;
-                if (gain < 0) {
-                    var cameraInfo = cameraMediator.GetInfo();
-                    if (cameraInfo.Connected && cameraInfo.CanSetGain) {
-                        gain = cameraInfo.DefaultGain;
-                    }
-                }
-
-                var offset = exposureItem.Offset;
-                if (offset < 0) {
-                    var cameraInfo = cameraMediator.GetInfo();
-                    if (cameraInfo.Connected && cameraInfo.CanSetOffset) {
-                        offset = cameraInfo.DefaultOffset;
-                    }
-                }
-
-                var binning = exposureItem.Binning;
-                if (binning == null) {
-                    binning = new BinningMode(1, 1);
-                }
-
-                var filterInfo = filterWheelMediator.GetInfo();
-                var filterName = filterInfo.Connected ? filterInfo.SelectedFilter?.Name ?? Loc.Instance["LblNoFilter"] : Loc.Instance["LblNoFilter"];
-
-                var count = ExposureInfoList.FirstOrDefault(
-                    x => x.Filter == filterName
-                         && x.ExposureTime == exposureItem.ExposureTime
-                         && x.Gain == gain
-                         && x.Offset == offset
-                         && x.ImageType == exposureItem.ImageType
-                         && x.BinningX == binning.X
-                         && x.BinningY == binning.Y
-                         && x.ROI == roi
-                );
-
-                if (count == null) {
-                    count = new ExposureInfo(filterName, exposureItem.ExposureTime, gain, offset, exposureItem.ImageType, binning.X, binning.Y, roi);
-                    ExposureInfoList.Add(count);
-                }
-
-                return count;
+            if (exposureItem.ImageType != Equipment.Model.CaptureSequence.ImageTypes.LIGHT) {
+                return null;
             }
+
+            // Check for Gain and Offset when they are below zero if there is a default value available
+            var gain = exposureItem.Gain;
+            if (gain < 0) {
+                var cameraInfo = cameraMediator.GetInfo();
+                if (cameraInfo.Connected && cameraInfo.CanSetGain) {
+                    gain = cameraInfo.DefaultGain;
+                }
+            }
+
+            var offset = exposureItem.Offset;
+            if (offset < 0) {
+                var cameraInfo = cameraMediator.GetInfo();
+                if (cameraInfo.Connected && cameraInfo.CanSetOffset) {
+                    offset = cameraInfo.DefaultOffset;
+                }
+            }
+
+            var binning = exposureItem.Binning;
+            if (binning == null) {
+                binning = new BinningMode(1, 1);
+            }
+
+            var filterInfo = filterWheelMediator.GetInfo();
+            var filterName = filterInfo.Connected ? filterInfo.SelectedFilter?.Name ?? Loc.Instance["LblNoFilter"] : Loc.Instance["LblNoFilter"];
+
+            return exposureInfoLookup.GetOrAdd(
+                x => x.Filter == filterName
+                     && x.ExposureTime == exposureItem.ExposureTime
+                     && x.Gain == gain
+                     && x.Offset == offset
+                     && x.ImageType == exposureItem.ImageType
+                     && x.BinningX == binning.X
+                     && x.BinningY == binning.Y
+                     && x.ROI == roi,
+                () => new ExposureInfo(filterName, exposureItem.ExposureTime, gain, offset, exposureItem.ImageType, binning.X, binning.Y, roi)
+            );
         }
 
         private void DeleteExposureInfo(ExposureInfo obj) {
-            lock (ExposureInfoList) {
-                ExposureInfoList.Remove(obj);
-            }
+            ExposureInfoList.Remove(obj);
             RaisePropertyChanged(nameof(ExposureInfoSummary));
         }
 

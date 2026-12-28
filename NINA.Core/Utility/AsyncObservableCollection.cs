@@ -1,7 +1,7 @@
 #region "copyright"
 
 /*
-    Copyright © 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
+    Copyright Â© 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
 
     This file is part of N.I.N.A. - Nighttime Imaging 'N' Astronomy.
 
@@ -46,7 +46,12 @@ namespace NINA.Core.Utility {
         }
 
         protected override void InsertItem(int index, T item) {
-            RunOnSynchronizationContext(() => base.InsertItem(index, item));
+            int callingThread = Environment.CurrentManagedThreadId;
+            RunOnSynchronizationContext(() => {
+                // A call from another thread waits for this one. The collection can be shorter by now than when the index was taken.
+                bool hasWaited = Environment.CurrentManagedThreadId != callingThread;
+                base.InsertItem(hasWaited ? Math.Min(index, Count) : index, item);
+            });
         }
 
         protected override void RemoveItem(int index) {

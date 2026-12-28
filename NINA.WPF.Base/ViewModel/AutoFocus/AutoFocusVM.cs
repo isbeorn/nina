@@ -1,7 +1,7 @@
 #region "copyright"
 
 /*
-    Copyright © 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
+    Copyright Â© 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
 
     This file is part of N.I.N.A. - Nighttime Imaging 'N' Astronomy.
 
@@ -150,6 +150,8 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
             bool tempComp = false;
             bool guidingStopped = false;
             bool completed = false;
+            using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+            token = runCancellation.Token;
             using (var stopWatch = MyStopWatch.Measure()) {
                 try {
                     focuserMediator.BroadcastAutoFocusRunStarting();
@@ -283,6 +285,13 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                     Logger.Error("Failure during AutoFocus", ex);
                 } finally {
                     if (!completed) {
+                        try {
+                            // Exposures still being evaluated must not show their image after the run
+                            runCancellation.Cancel();
+                        } catch (Exception e) {
+                            Logger.Error("Failed to cancel the evaluation of exposures after AutoFocus failure", e);
+                        }
+
                         Logger.Warning($"AutoFocus did not complete successfully, so restoring the focuser position to {initialFocusPosition}");
                         try {
                             await focuserMediator.MoveFocuser(initialFocusPosition, default);
@@ -437,12 +446,15 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                     token.ThrowIfCancellationRequested();
                     var starAnnotator = starAnnotatorSelector.GetBehavior();
                     var annotatedImage = await starAnnotator.GetAnnotatedImage(analysisParams, analysisResult, image.Image, token: token);
+                    token.ThrowIfCancellationRequested();
                     imagingMediator.SetImage(annotatedImage);
                 }
 
                 Logger.Debug($"Current Focus: Position: {_focusPosition}, HFR: {analysisResult.AverageHFR}");
                 var stdev = double.IsNaN(analysisResult.HFRStdDev) ? 0 : analysisResult.HFRStdDev;
-                return new MeasureAndError() { Measure = analysisResult.AverageHFR, Stdev = stdev };
+                // The detector reports NaN without stars. 0 marks a point without stars for the evaluation of the run.
+                var hfr = double.IsNaN(analysisResult.AverageHFR) ? 0 : analysisResult.AverageHFR;
+                return new MeasureAndError() { Measure = hfr, Stdev = stdev };
             } else {
                 var analysis = new ContrastDetection();
                 var analysisParams = new ContrastDetectionParams() {
@@ -512,11 +524,19 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                 token.ThrowIfCancellationRequested();
             }
 
-            return EvaluateAllExposures(measurements, exposuresPerFocusPoint, token);
+            return EvaluateAllExposures(measurements);
         }
 
-        private async Task<MeasureAndError> EvaluateAllExposures(List<Task<MeasureAndError>> measureTasks, int exposuresPerFocusPoint, CancellationToken token) {
+        private async Task<MeasureAndError> EvaluateAllExposures(List<Task<MeasureAndError>> measureTasks) {
             var measures = await Task.WhenAll(measureTasks);
+
+            if (profileService.ActiveProfile.FocuserSettings.AutoFocusMethod == AFMethodEnum.STARHFR) {
+                // An HFR of 0 marks an exposure without stars. It must not lower the average of the other exposures at this position.
+                measures = measures.Where(x => x.Measure > 0).ToArray();
+                if (measures.Length == 0) {
+                    return new MeasureAndError() { Measure = 0, Stdev = 0 };
+                }
+            }
 
             //Average HFR  of multiple exposures (if configured this way)
             double sumMeasure = 0;
@@ -525,7 +545,7 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                 sumMeasure += partialMeasurement.Measure;
                 sumVariances += partialMeasurement.Stdev * partialMeasurement.Stdev;
             }
-            return new MeasureAndError() { Measure = sumMeasure / exposuresPerFocusPoint, Stdev = Math.Sqrt(sumVariances / exposuresPerFocusPoint) };
+            return new MeasureAndError() { Measure = sumMeasure / measures.Length, Stdev = Math.Sqrt(sumVariances / measures.Length) };
         }
 
 
@@ -602,7 +622,7 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
             var cameraInfo = cameraMediator.GetInfo();
             var innerCropRatio = profileService.ActiveProfile.FocuserSettings.AutoFocusInnerCropRatio;
             var outerCropRatio = profileService.ActiveProfile.FocuserSettings.AutoFocusOuterCropRatio;
-            if (innerCropRatio < 1 || outerCropRatio < 1 && cameraInfo.CanSubSample) {
+            if ((innerCropRatio < 1 || outerCropRatio < 1) && cameraInfo.CanSubSample) {
                 // if only inner crop is set, then it is the outer boundary. Otherwise we use the outer crop
                 var outsideCropRatio = outerCropRatio >= 1.0 ? innerCropRatio : outerCropRatio;
 
@@ -676,7 +696,7 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
         private async Task<bool> ValidateCalculatedFocusPosition(DataPoint focusPoint, FilterInfo filter, CancellationToken token, IProgress<ApplicationStatus> progress, double initialHFR) {
             var rSquaredThreshold = profileService.ActiveProfile.FocuserSettings.RSquaredThreshold;
             if (profileService.ActiveProfile.FocuserSettings.AutoFocusMethod == AFMethodEnum.STARHFR) {
-                // Evaluate R² for Fittings to be above threshold
+                // Evaluate RÂ² for Fittings to be above threshold
 
                 if (rSquaredThreshold > 0) {
                     var hyperbolicBad = HyperbolicFitting.RSquared < rSquaredThreshold;
@@ -686,19 +706,19 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                     var fitting = profileService.ActiveProfile.FocuserSettings.AutoFocusCurveFitting;
 
                     if ((fitting == AFCurveFittingEnum.HYPERBOLIC || fitting == AFCurveFittingEnum.TRENDHYPERBOLIC) && hyperbolicBad) {
-                        Logger.Error($"Auto Focus Failed! R² (Coefficient of determination) for Hyperbolic Fitting is below threshold. {Math.Round(HyperbolicFitting.RSquared, 2)} / {rSquaredThreshold}");
+                        Logger.Error($"Auto Focus Failed! RÂ² (Coefficient of determination) for Hyperbolic Fitting is below threshold. {Math.Round(HyperbolicFitting.RSquared, 2)} / {rSquaredThreshold}");
                         Notification.ShowError(string.Format(Loc.Instance["LblAutoFocusCurveCorrelationCoefficientLow"], Math.Round(HyperbolicFitting.RSquared, 2), rSquaredThreshold));
                         return false;
                     }
 
                     if ((fitting == AFCurveFittingEnum.PARABOLIC || fitting == AFCurveFittingEnum.TRENDPARABOLIC) && quadraticBad) {
-                        Logger.Error($"Auto Focus Failed! R² (Coefficient of determination) for Parabolic Fitting is below threshold. {Math.Round(QuadraticFitting.RSquared, 2)} / {rSquaredThreshold}");
+                        Logger.Error($"Auto Focus Failed! RÂ² (Coefficient of determination) for Parabolic Fitting is below threshold. {Math.Round(QuadraticFitting.RSquared, 2)} / {rSquaredThreshold}");
                         Notification.ShowError(string.Format(Loc.Instance["LblAutoFocusCurveCorrelationCoefficientLow"], Math.Round(QuadraticFitting.RSquared, 2), rSquaredThreshold));
                         return false;
                     }
 
                     if ((fitting == AFCurveFittingEnum.TRENDLINES || fitting == AFCurveFittingEnum.TRENDHYPERBOLIC || fitting == AFCurveFittingEnum.TRENDPARABOLIC) && trendlineBad) {
-                        Logger.Error($"Auto Focus Failed! R² (Coefficient of determination) for Trendline Fitting is below threshold. Left: {Math.Round(TrendlineFitting.LeftTrend.RSquared, 2)} / {rSquaredThreshold}; Right: {Math.Round(TrendlineFitting.RightTrend.RSquared, 2)} / {rSquaredThreshold}");
+                        Logger.Error($"Auto Focus Failed! RÂ² (Coefficient of determination) for Trendline Fitting is below threshold. Left: {Math.Round(TrendlineFitting.LeftTrend.RSquared, 2)} / {rSquaredThreshold}; Right: {Math.Round(TrendlineFitting.RightTrend.RSquared, 2)} / {rSquaredThreshold}");
                         Notification.ShowError(string.Format(Loc.Instance["LblAutoFocusCurveCorrelationCoefficientLow"], Math.Round(TrendlineFitting.LeftTrend.RSquared, 2), Math.Round(TrendlineFitting.RightTrend.RSquared, 2), rSquaredThreshold));
                         return false;
                     }

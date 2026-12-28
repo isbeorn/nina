@@ -2,7 +2,7 @@
 // AForge.NET framework
 // http://www.aforgenet.com/framework/
 //
-// Copyright © AForge.NET, 2005-2010
+// Copyright Â© AForge.NET, 2005-2010
 // contacts@aforgenet.com
 //
 

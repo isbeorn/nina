@@ -20,6 +20,7 @@ using NINA.Astrometry.RiseAndSet;
 using NINA.Core.Enum;
 using NINA.Core.Model;
 using NINA.Core.Model.Equipment;
+using NINA.Core.Utility;
 using NINA.Equipment.Equipment.MyCamera;
 using NINA.Equipment.Equipment.MyFilterWheel;
 using NINA.Equipment.Equipment.MyTelescope;
@@ -47,11 +48,15 @@ using System;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
 
 namespace NINA.Test.Sequencer.Container {
 
     [TestFixture]
     public class DeepSkyObjectContainerTest {
+        private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(10);
+
         private NINA.Profile.Profile profile;
         private Mock<IProfileService> profileServiceMock;
         private Mock<INighttimeCalculator> nighttimeCalculatorMock;
@@ -230,6 +235,145 @@ namespace NINA.Test.Sequencer.Container {
             sut.DeleteExposureInfoCommand.Execute(first);
 
             sut.ExposureInfoList.Should().BeEmpty();
+            sut.ExposureInfoSummary.Should().BeEmpty();
+        }
+
+        [Test]
+        public void ExposureInfo_SummaryReadInLayoutWhileNewEntryWaitsForUiThread_DoesNotDeadlock() {
+            DeepSkyObjectContainer sut = CreateSut();
+            Mock<IExposureItem> exposure = CreateExposureItem(CaptureSequence.ImageTypes.LIGHT);
+            using var ui = new UiThread();
+            sut.ExposureInfoList = ui.CreateCollection();
+            var layoutStarted = new ManualResetEventSlim();
+            var addPosted = new ManualResetEventSlim();
+
+            // A lock wait on the UI thread does not run the pending collection change
+            Task<string> summary = ui.ReadInLayout(() => {
+                layoutStarted.Set();
+                addPosted.Wait(TestTimeout);
+                return sut.ExposureInfoSummary;
+            });
+            layoutStarted.Wait(TestTimeout).Should().BeTrue();
+            ui.Dispatcher.Hooks.OperationPosted += (_, _) => addPosted.Set();
+            Task<ExposureInfo> entry = StartExposure(sut, exposure);
+
+            summary.Wait(TestTimeout).Should().BeTrue("the UI thread must not wait for the exposure that waits for the UI thread");
+            addPosted.IsSet.Should().BeTrue();
+            entry.Wait(TestTimeout).Should().BeTrue();
+            summary.Result.Should().BeEmpty();
+            sut.ExposureInfoList.Should().ContainSingle().Which.Should().BeSameAs(entry.Result);
+            sut.ExposureInfoSummary.Should().Be("L - 0:00:00");
+        }
+
+        [Test]
+        public void ExposureInfo_EntryDeletedWhileNewEntryWaitsForUiThread_StillAddsNewEntry() {
+            DeepSkyObjectContainer sut = CreateSut();
+            Mock<IExposureItem> exposure = CreateExposureItem(CaptureSequence.ImageTypes.LIGHT);
+            using var ui = new UiThread();
+            sut.ExposureInfoList = ui.CreateCollection();
+            ExposureInfo kept = CreateExposureInfo("Ha", 0);
+            ExposureInfo deleted = CreateExposureInfo("OIII", 0);
+            sut.ExposureInfoList.Add(kept);
+            sut.ExposureInfoList.Add(deleted);
+            var unhandled = new List<Exception>();
+            ui.Dispatcher.UnhandledException += (_, e) => {
+                unhandled.Add(e.Exception);
+                e.Handled = true;
+            };
+            var deleteStarted = new ManualResetEventSlim();
+            var addPosted = new ManualResetEventSlim();
+
+            // The new entry takes its index while the list still has both entries and is inserted after the delete
+            Task delete = ui.Dispatcher.InvokeAsync(() => {
+                deleteStarted.Set();
+                addPosted.Wait(TestTimeout);
+                sut.DeleteExposureInfoCommand.Execute(deleted);
+            }).Task;
+            deleteStarted.Wait(TestTimeout).Should().BeTrue();
+            ui.Dispatcher.Hooks.OperationPosted += (_, _) => addPosted.Set();
+            Task<ExposureInfo> entry = StartExposure(sut, exposure);
+
+            Task.WaitAll([delete, entry], TestTimeout).Should().BeTrue();
+            addPosted.IsSet.Should().BeTrue();
+            unhandled.Should().BeEmpty();
+            sut.ExposureInfoList.Should().Equal(kept, entry.Result);
+            sut.ExposureInfoSummary.Should().Be("Ha - 0:01:00 | L - 0:00:00");
+        }
+
+        [Test]
+        public void ExposureInfo_ExposuresStartTogether_ShareOneEntry() {
+            DeepSkyObjectContainer sut = CreateSut();
+            Mock<IExposureItem> exposure = CreateExposureItem(CaptureSequence.ImageTypes.LIGHT);
+            using var ui = new UiThread();
+            sut.ExposureInfoList = ui.CreateCollection();
+            var uiBusy = new ManualResetEventSlim();
+            var release = new ManualResetEventSlim();
+            var addPosted = new ManualResetEventSlim();
+            _ = ui.Dispatcher.BeginInvoke(() => {
+                uiBusy.Set();
+                release.Wait(TestTimeout);
+            });
+            uiBusy.Wait(TestTimeout).Should().BeTrue();
+            ui.Dispatcher.Hooks.OperationPosted += (_, _) => addPosted.Set();
+
+            Task<ExposureInfo> first = StartExposure(sut, exposure);
+            addPosted.Wait(TestTimeout).Should().BeTrue();
+            Task<ExposureInfo> second = StartExposure(sut, exposure);
+            // Gives the second exposure the chance to search while the entry of the first one is not in the list yet
+            second.Wait(TimeSpan.FromMilliseconds(200));
+            release.Set();
+
+            Task.WaitAll([first, second], TestTimeout).Should().BeTrue();
+            second.Result.Should().BeSameAs(first.Result);
+            sut.ExposureInfoList.Should().ContainSingle().Which.Should().BeSameAs(first.Result);
+        }
+
+        [Test]
+        public void ExposureInfoSummary_ReadWhileUiThreadChangesList_StaysConsistent() {
+            DeepSkyObjectContainer sut = CreateSut();
+            using var ui = new UiThread();
+            sut.ExposureInfoList = ui.CreateCollection();
+            ui.Dispatcher.Invoke(() => {
+                for (int gain = 0; gain < 50; gain++) {
+                    sut.ExposureInfoList.Add(CreateExposureInfo("L", gain));
+                }
+            });
+
+            Task changes = ui.Dispatcher.InvokeAsync(() => {
+                for (int i = 0; i < 5000; i++) {
+                    sut.ExposureInfoList.Add(CreateExposureInfo("Ha", i));
+                    sut.ExposureInfoList.RemoveAt(50);
+                }
+            }).Task;
+            var summaries = new HashSet<string>();
+            while (!changes.IsCompleted) {
+                summaries.Add(sut.ExposureInfoSummary);
+            }
+
+            changes.Wait(TestTimeout).Should().BeTrue();
+            summaries.Should().BeSubsetOf(["L - 0:50:00", "L - 0:50:00 | Ha - 0:01:00"]);
+            sut.ExposureInfoSummary.Should().Be("L - 0:50:00");
+        }
+
+        [Test]
+        public void ExposureInfoSummary_FollowsEveryWayToChangeTheList() {
+            DeepSkyObjectContainer sut = CreateSut();
+            AsyncObservableCollection<ExposureInfo> replaced = sut.ExposureInfoList;
+            var changes = new List<string?>();
+            sut.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+
+            sut.ExposureInfoList = new AsyncObservableCollection<ExposureInfo>([CreateExposureInfo("L", 0)]);
+
+            changes.Should().Equal(nameof(sut.ExposureInfoList), nameof(sut.ExposureInfoSummary));
+            sut.ExposureInfoSummary.Should().Be("L - 0:01:00");
+            replaced.Add(CreateExposureInfo("Ha", 0));
+            sut.ExposureInfoSummary.Should().Be("L - 0:01:00", "a replaced list no longer belongs to the target");
+
+            Newtonsoft.Json.JsonConvert.PopulateObject(
+                """{"ExposureInfoList":[{"Count":3,"Filter":"OIII","ExposureTime":60.0,"Gain":1,"Offset":1,"ImageType":"LIGHT","BinningX":1,"BinningY":1,"ROI":1.0}]}""", sut);
+            sut.ExposureInfoSummary.Should().Be("L - 0:01:00 | OIII - 0:03:00");
+
+            sut.ExposureInfoList.Clear();
             sut.ExposureInfoSummary.Should().BeEmpty();
         }
 
@@ -525,6 +669,66 @@ namespace NINA.Test.Sequencer.Container {
             sut.Parent.Should().BeNull();
             clone.Should().BeSameAs(cloneMock.Object);
             clone.IsExpanded.Should().BeFalse();
+        }
+
+        private static ExposureInfo CreateExposureInfo(string filter, int gain) {
+            return new ExposureInfo(filter, 60, gain, 1, CaptureSequence.ImageTypes.LIGHT, 1, 1, 1) { Count = 1 };
+        }
+
+        private static Task<ExposureInfo> StartExposure(DeepSkyObjectContainer container, Mock<IExposureItem> exposure) {
+            return Task.Factory.StartNew(
+                () => container.GetOrCreateExposureCountForItemAndCurrentFilter(exposure.Object, roi: 1),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+
+        /// <summary>
+        /// A separate UI thread. If it blocks for ever, the test fails after its timeout and the test host still ends.
+        /// </summary>
+        private sealed class UiThread : IDisposable {
+
+            public UiThread() {
+                using var started = new ManualResetEventSlim();
+                var thread = new Thread(() => {
+                    Dispatcher = Dispatcher.CurrentDispatcher;
+                    started.Set();
+                    Dispatcher.Run();
+                }) { IsBackground = true };
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+                started.Wait();
+            }
+
+            public Dispatcher Dispatcher { get; private set; } = null!;
+
+            public AsyncObservableCollection<ExposureInfo> CreateCollection() {
+                var collection = new AsyncObservableCollection<ExposureInfo>();
+                // The collection always takes the dispatcher of the application, which belongs to another test
+                typeof(AsyncObservableCollection<ExposureInfo>)
+                    .GetField("_synchronizationContext", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(collection, new DispatcherSynchronizationContext(Dispatcher));
+                return collection;
+            }
+
+            public Task<string> ReadInLayout(Func<string> read) {
+                return Dispatcher.InvokeAsync(() => {
+                    var element = new LayoutReader(read);
+                    element.Measure(new Size(1, 1));
+                    return element.Value;
+                }).Task;
+            }
+
+            public void Dispose() {
+                Dispatcher.BeginInvokeShutdown(DispatcherPriority.Send);
+            }
+
+            private sealed class LayoutReader(Func<string> read) : FrameworkElement {
+                public string Value { get; private set; } = string.Empty;
+
+                protected override Size MeasureOverride(Size availableSize) {
+                    Value = read();
+                    return default;
+                }
+            }
         }
 
         private DeepSkyObjectContainer CreateSut() {

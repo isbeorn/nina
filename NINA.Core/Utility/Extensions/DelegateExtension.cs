@@ -37,7 +37,8 @@ namespace NINA.Core.Utility.Extensions {
 
                 if (stopwatch.ElapsedMilliseconds > 1000) {
                     MethodInfo methodInfo = f.GetMethodInfo();
-                    string fullMethodName = $"{methodInfo.DeclaringType.FullName}.{methodInfo.Name}";
+                    // Compiled expressions and dynamic methods belong to no type
+                    string fullMethodName = $"{methodInfo.DeclaringType?.FullName}.{methodInfo.Name}";
                     Logger.Warning($"Eventhandler {fullMethodName} took {stopwatch.ElapsedMilliseconds} ms to execute.");
                 }
             });

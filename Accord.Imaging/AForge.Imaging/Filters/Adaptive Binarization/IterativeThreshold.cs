@@ -1,10 +1,10 @@
 // AForge Image Processing Library
 // AForge.NET framework
 //
-// Copyright © Markus Falkensteiner, 2007
+// Copyright Â© Markus Falkensteiner, 2007
 // mfalkensteiner@gmx.at
 //
-// Copyright © Andrew Kirillov, 2007-2009
+// Copyright Â© Andrew Kirillov, 2007-2009
 // andrew.kirillov@aforgenet.com
 //
 
@@ -22,11 +22,11 @@ namespace Accord.Imaging.Filters
     /// <para>The algorithm works in the following way:
     /// <list type="bullet">
     /// <item>select any start threshold;</item>
-    /// <item>compute average value of Background (µB) and Object (µO) values:
+    /// <item>compute average value of Background (ÂµB) and Object (ÂµO) values:
     /// 1) all pixels with a value that is below threshold, belong to the Background values;
     ///	2) all pixels greater or equal threshold, belong to the Object values.
     /// </item>
-    ///	<item>calculate new thresghold: (µB + µO) / 2;</item>
+    ///	<item>calculate new thresghold: (ÂµB + ÂµO) / 2;</item>
     /// <item>if |oldThreshold - newThreshold| is less than a given manimum allowed error, then stop iteration process
     /// and create the binary image with the new threshold.</item>
     /// </list>

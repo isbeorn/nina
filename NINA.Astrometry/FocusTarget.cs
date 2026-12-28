@@ -1,7 +1,7 @@
 #region "copyright"
 
 /*
-    Copyright © 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
+    Copyright Â© 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
 
     This file is part of N.I.N.A. - Nighttime Imaging 'N' Astronomy.
 
@@ -95,7 +95,7 @@ namespace NINA.Astrometry {
 
         public string AltitudeString => AstroUtil.DegreesToDMS(Altitude);
 
-        public string Information => $"{Name} ({SkyDirection}, Alt: {Altitude:0.00}°, Az: {Azimuth:0.00}°)";
+        public string Information => $"{Name} ({SkyDirection}, Alt: {Altitude:0.00}Â°, Az: {Azimuth:0.00}Â°)";
 
         public override string ToString() {
             return Information;

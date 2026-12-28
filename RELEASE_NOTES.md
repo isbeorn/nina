@@ -26,6 +26,8 @@ This allows you to safely return to a stable release if needed.
 - Copying a sequence now preserves relative or absolute mode in Move Focuser by Temp.
 - Copied Sequential, Parallel, Deep Sky Object and Linked Template instruction sets now retain their retry count and error behavior.
 - Fixed successful autofocus runs being reported as failures when HFR History was cleared with a specific filter selected.
+- Saved snapshots reliably appear in the HFR history.
+- Autofocus with several exposures per point now ignores exposures without stars.
 - Dropping a saved target onto a DSO container now reliably updates its coordinates and target details, including after the container has been open for some time.
 - Removed symbol containers and replaced sequences now release cached scopes and background condition checks. Symbols also register correctly when restored after deletion.
 - Validation issues for Loop, Loop While and Moon Illumination conditions now start with an empty list and notify the UI when validation results change.
@@ -41,6 +43,7 @@ This allows you to safely return to a stable release if needed.
 - Sun and Moon altitude calculations no longer return transient incorrect values when plugins calculate solar-system body positions concurrently.
 - Installer upgrades and repairs now restore missing, locally changed and higher-version application files instead of potentially leaving skipped files absent.
 - Autofocus after HFR Increase HFRTrendPercentage is now calculated correctly and will no longer underestimate the change on large HFR drift
+- The guiding RMS no longer counts dither marks or, after a dither, guide steps that have already left the graph. This also changes `RMSTotal`, `RMSRA` and `RMSDec` in sequencer expressions, so check conditions and triggers that use them. The RMS stored with images was not affected.
 - ToupTek based filter wheels and focusers will no longer be listed in the camera connector.
 - When updating the application, the color schema upgrades now properly apply updated or added colors
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata
@@ -48,12 +51,15 @@ This allows you to safely return to a stable release if needed.
 - The native star detector now rejects stars whose refined centroid falls on any edge of the detection rectangle, preventing truncated stars from biasing autofocus measurements
 - Fixed "Slew To Alt/Az" sequence instruction incorrectly using SlewToCoordinatesAsync instead of SlewToAltAzAsync
 - Trained flat exposure settings now update the exact matching filter, binning, gain, and offset entry instead of accidentally reusing a nearby fallback match.
+- Fixed a freeze that could occur when a light exposure with new settings was added to the exposure list of a target.
 - FITS headers now write observer site latitude, longitude, and site name correctly when those values are present.
 - XISF metadata import now reads Bayer offsets, focal ratio, target coordinates, and wind speed/gust units correctly.
 - Manual rotator moves now clean up their moving state correctly when the rotation prompt is cancelled.
 - Fixed an issue where custom popout windows and message boxes could briefly render incorrectly when opened.
 - Firmware version is now correctly displayed for certain QHY camera models.
 - Image save failures in the asynchronous save queue now raise a persistent notification and are forwarded into the active sequence failure event stream.
+- Images are now saved even when their preview fails, for example because of low memory.
+- Stopping a sequence or skipping an instruction no longer discards images that Take Exposure, Take Subframe Exposure and instruction sets like Smart Exposure have already downloaded.
 - QHY cameras now re-apply gain and offset after a read mode change. Previously a frame taken across a read mode switch was exposed with the new mode's power-on defaults while its metadata still recorded the requested values.
 - QHY cameras connected in a read mode that fixes the offset in hardware, such as Linearity HDR, no longer misreport their offset for the remainder of the session.
 - QHY cameras now really have their cooler turned off when they are disconnected. The cooler shutdown was skipped on every disconnect, so a camera that was cooling kept regulating to its old set point after being disconnected or after N.I.N.A. was closed, while the next session reported the cooler as off.
@@ -114,8 +120,10 @@ This allows you to safely return to a stable release if needed.
 - Unparking the mount no longer automatically starts sidereal tracking. Tracking will begin automatically during a slew to a target, as usual.
   - This change only affects mount drivers that previously started tracking immediately upon unparking; drivers that did not exhibit this behavior are unaffected.
   - Preventing automatic tracking on unpark avoids unexpected mount movement and reduces the risk of pier collisions or other unintended motion, while ensuring consistent and predictable behavior across drivers.
+- `ImageSavedEventArgs.Image` and `BeforeFinalizeImageSavedEventArgs.Image` are null when the preview of an image failed. The image is still saved, so `ImageSaveFailed` is not raised.
 - `Wait Until Safe` instruction no longer requires a safety monitor to be connected. A disconnected safety monitor is treated as unsafe, as it could be disconnected due to communication failures.
 - Plugins that register sequencer symbol functions must now use `ISymbolFunctionArguments`. Use `Count` to inspect the argument count and `Evaluate(index)` to lazily evaluate an argument. This NINA-owned contract prevents future NCalc upgrades from changing the plugin API directly.
+- `StarDetectionAnalysis.HFR` is `NaN` again when no star detection ran, as in 3.2, instead of 0. After a detection without stars it is 0.
 
 ## Features
 

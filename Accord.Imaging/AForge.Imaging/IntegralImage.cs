@@ -6,10 +6,10 @@
 // AForge.NET framework
 // http://www.aforgenet.com/framework/
 //
-// Copyright © AForge.NET, 2005-2010
+// Copyright Â© AForge.NET, 2005-2010
 // contacts@aforgenet.com
 //
-// Copyright © César Souza, 2009-2017
+// Copyright Â© CÃ©sar Souza, 2009-2017
 // cesarsouza at gmail.com
 //
 //    This library is free software; you can redistribute it and/or
@@ -42,7 +42,7 @@ namespace Accord.Imaging
     /// <para>
     ///   This class implements integral image concept, which is described by
     ///   Viola and Jones in: <b>P. Viola and M. J. Jones, "Robust real-time face detection",
-    ///   Int. Journal of Computer Vision 57(2), pp. 137–154, 2004</b>.</para>
+    ///   Int. Journal of Computer Vision 57(2), pp. 137â€“154, 2004</b>.</para>
     ///   
     /// <para>
     ///   <i>"An integral image <b>I</b> of an input image <b>G</b> is defined as the image in which the

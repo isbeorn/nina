@@ -2,7 +2,7 @@
 // AForge.NET framework
 // http://www.aforgenet.com/framework/
 //
-// Copyright ©
+// Copyright Â©
 //   Mladen Prajdic  (spirit1_fe@yahoo.com),
 //   Andrew Kirillov (andrew.kirillov@aforgenet.com)
 // 2005-2009

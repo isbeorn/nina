@@ -44,6 +44,8 @@ The root node is `Container/SequenceRootContainer.cs`, which adds sequence-wide 
 - reset/clear behavior
 - change tracking through `HasChanges`
 
+`ExposureInfoLookup` finds and creates the entries of `DeepSkyObjectContainer.ExposureInfoList`. It holds no lock while the list changes, because the list waits for the UI thread and the UI thread reads the entries in layout passes.
+
 ## Entity Discovery Model
 
 The sequence entity palette is not hard-coded in one place. Instead:
@@ -83,6 +85,10 @@ Dirty-tracking property metadata is shared by runtime type and property name. Ro
 ## Hub Switch Targets
 
 `SetSwitchValue` retains legacy `SwitchIndex` data and optional `HubDeviceId` and `HubChannelId` fields. An index-only item captures device and native channel identity when it first resolves against a real composite or ordinary driver channel. Existing serialized field names remain unchanged. Once either identity field is present, validation and execution require one writable matching channel. Internal selection refresh, cloning and disconnect preserve identity. Writes prefer `ISwitchMediator.SetSwitchValueByIdentity`. The obsolete index API is used only when identity metadata is absent or the implementation reports unavailable identity support through `NotSupportedException`. Before that fallback, execution checks cancellation and resolves the saved identity again against current connected equipment, updating its numeric position. Missing, ambiguous or read-only targets and operational failures do not trigger a positional write.
+
+## Exposures And Saving
+
+`TakeExposure` and `TakeSubframeExposure` hand finished exposures to an `ImageProcessingQueue`, one per instruction. It processes them in the order of capture, and one image at a time may wait for its turn before the instruction continues. Processing and saving do not use the token of the instruction, so a finished exposure is also saved when the user stops the sequence. Do not pass that token to `ToImageData`, `PrepareImage` or `Enqueue` there. The callback must handle its own exceptions, the queue does not report them.
 
 ## Target And Template Storage
 

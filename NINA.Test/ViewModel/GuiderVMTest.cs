@@ -2,6 +2,7 @@ using FluentAssertions;
 using Moq;
 using NINA.Astrometry;
 using NINA.Core.Enum;
+using NINA.Core.Interfaces;
 using NINA.Core.Model;
 using NINA.Equipment.Equipment.MyGuider;
 using NINA.Equipment.Interfaces;
@@ -249,6 +250,35 @@ namespace NINA.Test.ViewModel {
             await setShiftRate.Should().NotThrowAsync();
             await stopShifting.Should().NotThrowAsync();
             getLockPosition.Should().NotThrow();
+        }
+
+        [Test]
+        public async Task GuideEvent_WhileOtherRecordingsStartAndStop_ReachesEveryOpenRecording() {
+            const int Steps = 5000;
+            GuiderVM vm = CreateVm();
+            Mock<IGuider> guider = CreateGuider(connects: true);
+            deviceChooser.SetupGet(x => x.SelectedDevice).Returns(guider.Object);
+            await vm.Connect();
+            Guid recording = vm.StartRMSRecording();
+            IGuideStep step = Mock.Of<IGuideStep>(x => x.RADistanceRaw == 1 && x.DECDistanceRaw == 1);
+            using var stop = new CancellationTokenSource();
+            Task exposures = Task.Run(() => {
+                while (!stop.IsCancellationRequested) {
+                    Guid[] handles = [vm.StartRMSRecording(), vm.StartRMSRecording(), vm.StartRMSRecording()];
+                    foreach (Guid handle in handles) {
+                        vm.StopRMSRecording(handle).Should().NotBeNull();
+                    }
+                }
+            });
+
+            for (int i = 0; i < Steps; i++) {
+                guider.Raise(x => x.GuideEvent += null, guider.Object, step);
+            }
+            stop.Cancel();
+            await exposures.WaitAsync(TimeSpan.FromSeconds(10));
+
+            vm.StopRMSRecording(recording).DataPoints.Should().Be(Steps);
+            vm.GetRMSRecording(recording).Should().BeNull();
         }
 
         private GuiderVM CreateVm() {

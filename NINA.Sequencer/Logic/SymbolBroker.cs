@@ -891,17 +891,11 @@ namespace NINA.Sequencer.Logic {
         }
 
         public void SetImageSymbols(object sender, ImagePreparedEventArgs e) {
-            TimeSpan time = DateTime.UtcNow - Process.GetCurrentProcess().StartTime.ToUniversalTime();
-
             var imageData = e.RenderedImage.RawImageData;
             var imageSymbolVersion = Interlocked.Increment(ref _imageSymbolVersion);
             UninitializeAllSymbols("Image");
 
             IStarDetectionAnalysis analysis = imageData.StarDetectionAnalysis;
-            if (double.IsNaN(analysis.HFR)) {
-                analysis.HFR = 0;
-            }
-
             var imageMetaData = imageData.MetaData;
 
             double rms = 0;
@@ -911,7 +905,8 @@ namespace NINA.Sequencer.Logic {
             }
 
             var arcsecPerPixel = GetArcsecPerPixel();
-            AddOrUpdateStarMeasurementSymbols("HFR", analysis, "HFR", "HFRUnit", StarMeasurementUnit.Pixels, arcsecPerPixel);
+            // Expressions see an unmeasured HFR as 0. The analysis itself has to stay NaN, because file patterns, history and other consumers share it.
+            AddOrUpdateStarMeasurementSymbols("HFR", analysis, "HFR", "HFRUnit", StarMeasurementUnit.Pixels, arcsecPerPixel, unmeasuredValue: 0);
             AddOrUpdateStarMeasurementSymbols("HFRStDev", analysis, "HFRStDev", "HFRStDevUnit", StarMeasurementUnit.Pixels, arcsecPerPixel);
             AddOrUpdateStarMeasurementSymbols("FWHM", analysis, "FWHM", "FWHMUnit", StarMeasurementUnit.Arcseconds, arcsecPerPixel);
             AddOrUpdateStarDetectionAnalysisSymbol("Eccentricity", analysis, "Eccentricity");
@@ -934,9 +929,14 @@ namespace NINA.Sequencer.Logic {
             string propertyName,
             string unitPropertyName,
             StarMeasurementUnit fallbackUnit,
-            double arcsecPerPixel) {
+            double arcsecPerPixel,
+            double unmeasuredValue = double.NaN) {
             if (!TryGetStarDetectionAnalysisDouble(analysis, propertyName, out var value)) {
                 return;
+            }
+
+            if (double.IsNaN(value)) {
+                value = unmeasuredValue;
             }
 
             var unit = GetStarDetectionAnalysisUnit(analysis, unitPropertyName, fallbackUnit);

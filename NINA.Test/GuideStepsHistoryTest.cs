@@ -19,6 +19,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using NINA.Core.Interfaces;
+using NINA.Core.Model;
 using NINA.Equipment.Equipment;
 using NINA.Equipment.Equipment.MyGuider.PHD2.PhdEvents;
 using FluentAssertions;
@@ -447,6 +448,111 @@ namespace NINA.Test {
 
             Assert.That(gsh.MaxDurationY, Is.EqualTo(100));
             Assert.That(gsh.MinDurationY, Is.EqualTo(-100));
+        }
+
+        [TestCase(1)]
+        [TestCase(7)]
+        [TestCase(100)]
+        public void GuideStepsHistory_RMS_IsExactlyBuiltFromTheLatestSteps(int historySize) {
+            var random = new Random(1);
+            var gsh = new GuideStepsHistory(historySize, GuiderScaleEnum.PIXELS, 4);
+            var steps = new List<PhdEventGuideStep>();
+            var expected = new RMS();
+
+            for (int i = 0; i < 450; i++) {
+                if (i == 230) {
+                    historySize += 3;
+                    gsh.HistorySize = historySize;
+                    Rebuild();
+                }
+
+                var step = new PhdEventGuideStep { RADistanceRaw = random.NextDouble() * 4 - 2, DECDistanceRaw = random.NextDouble() - 0.5 };
+                if (steps.Count >= historySize) {
+                    expected.RemoveDataPoint(steps[^historySize].RADistanceRaw, steps[^historySize].DECDistanceRaw);
+                }
+
+                steps.Add(step);
+                expected.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
+
+                ulong changeId = gsh.ChangeId;
+                gsh.AddGuideStep(step);
+                if (gsh.ChangeId > changeId + 1) {
+                    Rebuild();
+                }
+
+                gsh.GuideSteps.Select(x => x.RADistanceRaw).Should().Equal(steps.TakeLast(historySize).Select(x => x.RADistanceRaw));
+                gsh.RMS.DataPoints.Should().Be(expected.DataPoints);
+                gsh.RMS.RA.Should().Be(expected.RA);
+                gsh.RMS.Dec.Should().Be(expected.Dec);
+                gsh.RMS.Total.Should().Be(expected.Total);
+                gsh.RMS.PeakRA.Should().Be(expected.PeakRA);
+                gsh.RMS.PeakDec.Should().Be(expected.PeakDec);
+            }
+
+            void Rebuild() {
+                expected.Clear();
+                foreach (var step in steps.TakeLast(historySize)) {
+                    expected.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
+                }
+            }
+        }
+
+        [Test]
+        public void GuideStepsHistory_RMS_AfterDitherBelongsToTheShownSteps() {
+            var gsh = new GuideStepsHistory(100, GuiderScaleEnum.PIXELS, 4);
+
+            for (int i = 0; i < 150; i++) {
+                gsh.AddGuideStep(new PhdEventGuideStep { RADistanceRaw = i % 2 == 0 ? 5 : -5 });
+            }
+
+            gsh.AddDitherIndicator();
+
+            for (int i = 0; i < 40; i++) {
+                gsh.AddGuideStep(new PhdEventGuideStep());
+            }
+
+            var shown = gsh.GuideSteps.ToList();
+            var distances = shown.Where(step => double.IsNaN(step.Dither)).Select(step => step.RADistanceRaw).ToList();
+            double mean = distances.Average();
+
+            shown.Count.Should().Be(100);
+            distances.Count.Should().Be(99);
+            gsh.RMS.DataPoints.Should().Be(99);
+            gsh.RMS.RA.Should().BeApproximately(Math.Sqrt(distances.Average(x => (x - mean) * (x - mean))), 1e-10);
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void GuideStepsHistory_RMS_IsAlwaysTheOneOfAFullRebuild(int seed) {
+            var random = new Random(seed);
+            var gsh = new GuideStepsHistory(20, GuiderScaleEnum.PIXELS, 4);
+            var rebuilt = new GuideStepsHistory(20, GuiderScaleEnum.PIXELS, 4);
+
+            for (int i = 0; i < 3000; i++) {
+                double ra = random.NextDouble() * 4 - 2;
+                double dec = random.NextDouble() - 0.5;
+                int size = random.Next(1, 40);
+                Action<GuideStepsHistory> change = random.Next(100) switch {
+                    < 80 => history => history.AddGuideStep(new PhdEventGuideStep { RADistanceRaw = ra, DECDistanceRaw = dec }),
+                    < 96 => history => history.AddDitherIndicator(),
+                    96 => history => history.Clear(),
+                    97 => history => history.HistorySize = size,
+                    98 => history => history.PixelScale = 1 + dec,
+                    _ => history => history.Scale = history.Scale == GuiderScaleEnum.PIXELS ? GuiderScaleEnum.ARCSECONDS : GuiderScaleEnum.PIXELS
+                };
+
+                change(gsh);
+                change(rebuilt);
+                rebuilt.HistorySize = rebuilt.HistorySize;
+
+                gsh.GuideSteps.Select(step => (step.RADistanceRaw, step.Dither)).Should().Equal(rebuilt.GuideSteps.Select(step => (step.RADistanceRaw, step.Dither)));
+                gsh.RMS.DataPoints.Should().Be(rebuilt.RMS.DataPoints);
+                gsh.RMS.RA.Should().BeApproximately(rebuilt.RMS.RA, 1e-6);
+                gsh.RMS.Dec.Should().BeApproximately(rebuilt.RMS.Dec, 1e-6);
+                gsh.RMS.Total.Should().BeApproximately(rebuilt.RMS.Total, 1e-6);
+                gsh.RMS.Scale.Should().Be(rebuilt.RMS.Scale);
+            }
         }
     }
 }

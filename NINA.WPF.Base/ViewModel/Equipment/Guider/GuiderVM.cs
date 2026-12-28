@@ -1,7 +1,7 @@
 #region "copyright"
 
 /*
-    Copyright © 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
+    Copyright Â© 2016 - 2026 Stefan Berg <isbeorn86+NINA@googlemail.com> and the N.I.N.A. contributors
 
     This file is part of N.I.N.A. - Nighttime Imaging 'N' Astronomy.
 
@@ -148,7 +148,11 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
             var handle = Guid.NewGuid();
             var rms = new RMS();
             rms.SetScale(GuideStepsHistory.PixelScale);
-            recordedRMS.Add(handle, rms);
+
+            lock (recordedRMSLock) {
+                recordedRMS.Add(handle, rms);
+            }
+
             return handle;
         }
 
@@ -158,11 +162,8 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
         /// <param name="handle"></param>
         /// <returns></returns>
         public RMS GetRMSRecording(Guid handle) {
-            if (recordedRMS.ContainsKey(handle)) {
-                var rms = recordedRMS[handle];
-                return rms;
-            } else {
-                return null;
+            lock (recordedRMSLock) {
+                return recordedRMS.GetValueOrDefault(handle);
             }
         }
 
@@ -172,12 +173,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
         /// <param name="handle"></param>
         /// <returns>recorded RMS</returns>
         public RMS StopRMSRecording(Guid handle) {
-            if (recordedRMS.ContainsKey(handle)) {
-                var rms = recordedRMS[handle];
-                recordedRMS.Remove(handle);
+            lock (recordedRMSLock) {
+                recordedRMS.Remove(handle, out var rms);
                 return rms;
-            } else {
-                return null;
             }
         }
 
@@ -300,7 +298,11 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
                                                  GuideStepsHistory.RMS.Total,
                                                  GuideStepsHistory.RMS.Scale);
                 
-                var rmsRecords = recordedRMS.Values.ToList();
+                List<RMS> rmsRecords;
+                lock (recordedRMSLock) {
+                    rmsRecords = recordedRMS.Values.ToList();
+                }
+
                 foreach (RMS rms in rmsRecords) {
                     rms.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
                 }
@@ -442,7 +444,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
             }
         }
 
-        private Dictionary<Guid, RMS> recordedRMS = new Dictionary<Guid, RMS>();
+        // Exposures start and stop recordings while guide steps arrive on the thread of the guider
+        private readonly object recordedRMSLock = new object();
+        private readonly Dictionary<Guid, RMS> recordedRMS = new Dictionary<Guid, RMS>();
 
         private IGuider guider;
 

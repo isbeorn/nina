@@ -2,10 +2,10 @@
 // AForge/Accord.NET Framework
 // http://accord-framework.net
 //
-// Copyright © AForge.NET, 2005-2015
+// Copyright Â© AForge.NET, 2005-2015
 // contacts@aforgenet.com
 //
-// Copyright © César Souza, 2009-2017
+// Copyright Â© CÃ©sar Souza, 2009-2017
 // cesarsouza at gmail.com
 //
 //    This library is free software; you can redistribute it and/or
