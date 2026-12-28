@@ -225,12 +225,16 @@ namespace NINA.ViewModel {
                         var rmsHandle = this.guiderMediator.StartRMSRecording();
 
                         /*Capture*/
+                        RMS rms;
+                        DateTime midpointDateTime;
                         var exposureStart = DateTime.UtcNow;
-                        await cameraMediator.Capture(sequence, token, progress);
-                        DateTime midpointDateTime = exposureStart + TimeSpan.FromTicks((DateTime.UtcNow - exposureStart).Ticks / 2);
-
-                        /* Stop RMS Recording */
-                        var rms = this.guiderMediator.StopRMSRecording(rmsHandle);
+                        try {
+                            await cameraMediator.Capture(sequence, token, progress);
+                            midpointDateTime = exposureStart + TimeSpan.FromTicks((DateTime.UtcNow - exposureStart).Ticks / 2);
+                        } finally {
+                            /* Stop RMS Recording, also when the exposure fails or is cancelled */
+                            rms = this.guiderMediator.StopRMSRecording(rmsHandle);
+                        }
 
                         /*Download Image */
                         data = await Download(token, progress);
