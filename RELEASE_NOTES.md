@@ -47,6 +47,7 @@ This allows you to safely return to a stable release if needed.
 - ToupTek based filter wheels and focusers will no longer be listed in the camera connector.
 - When updating the application, the color schema upgrades now properly apply updated or added colors
 - Notifications no longer take the keyboard focus from the text field you are typing in.
+- Fixed an error of the cooling chart that could occur while the camera was polled.
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata
 - Fixed excessive debug logging after disconnecting the OpenMeteo weather client
 - The native star detector now rejects stars whose refined centroid falls on any edge of the detection rectangle, preventing truncated stars from biasing autofocus measurements

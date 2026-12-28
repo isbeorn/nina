@@ -39,7 +39,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace NINA.WPF.Base.ViewModel.Equipment.Camera {
 
@@ -357,10 +359,12 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Camera {
                         var connected = await cam.Connect(_cancelConnectCameraSource.Token);
 
                         if (connected) {
-                            CoolerHistory.Clear();
-                            CoolerHistoryMax = 20;
-                            CoolerHistoryMin = -20;
-                            CoolerHistoryChangeId++;
+                            ChangeCoolerHistory(() => {
+                                CoolerHistory.Clear();
+                                CoolerHistoryMax = 20;
+                                CoolerHistoryMin = -20;
+                                CoolerHistoryChangeId++;
+                            });
                             this.Cam = cam;
                             token.ThrowIfCancellationRequested();
 
@@ -581,15 +585,31 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Camera {
             cameraValues.TryGetValue(nameof(CameraInfo.PixelSize), out o);
             CameraInfo.PixelSize = (double)(o ?? 0.0d);
 
-            CoolerHistory.AddLast(new CameraCoolingStep(OxyPlot.Axes.DateTimeAxis.ToDouble(DateTime.Now), CameraInfo.Temperature, CameraInfo.CoolerPower));
-            if (CoolerHistory.Count > 100) {
-                CoolerHistory.RemoveFirst();
-            }
-            CoolerHistoryChangeId++;
-            CoolerHistoryMax = Math.Max(CameraInfo.Temperature, CoolerHistoryMax);
-            CoolerHistoryMin = Math.Min(CameraInfo.Temperature, CoolerHistoryMin);
+            var coolingStep = new CameraCoolingStep(OxyPlot.Axes.DateTimeAxis.ToDouble(DateTime.Now), CameraInfo.Temperature, CameraInfo.CoolerPower);
+            ChangeCoolerHistory(() => {
+                CoolerHistory.AddLast(coolingStep);
+                if (CoolerHistory.Count > 100) {
+                    CoolerHistory.RemoveFirst();
+                }
+                CoolerHistoryChangeId++;
+                CoolerHistoryMax = Math.Max(coolingStep.Temperature, CoolerHistoryMax);
+                CoolerHistoryMin = Math.Min(coolingStep.Temperature, CoolerHistoryMin);
+            });
 
             BroadcastCameraInfo();
+        }
+
+        /// <summary>
+        /// The cooling chart reads the history on the UI thread, so it must not change on the polling thread.
+        /// </summary>
+        private static void ChangeCoolerHistory(Action change) {
+            var dispatcher = Application.Current?.Dispatcher;
+
+            if (dispatcher == null) {
+                change();
+            } else {
+                dispatcher.BeginInvoke(DispatcherPriority.Normal, change);
+            }
         }
 
         private Dictionary<string, object> GetCameraValues() {
