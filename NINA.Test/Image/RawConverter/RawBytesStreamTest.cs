@@ -49,6 +49,24 @@ namespace NINA.Test.Image.RawConverter {
             }
         }
 
+        [Test]
+        public async Task RawFile_LoadsWhenItIsReadOnlyAndOpenElsewhere() {
+            var path = Path.Combine(Path.GetTempPath(), "nina-raw-" + Guid.NewGuid().ToString("N") + ".cr2");
+            File.WriteAllBytes(path, [1, 2, 3]);
+            File.SetAttributes(path, FileAttributes.ReadOnly);
+            var converter = new CapturingConverter();
+
+            try {
+                using var otherReader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                await BaseImageData.FromFile(path, 14, false, converter, new ImageDataFactoryTestUtility().ImageDataFactory);
+
+                converter.Content.Should().Equal(1, 2, 3);
+            } finally {
+                File.SetAttributes(path, FileAttributes.Normal);
+                File.Delete(path);
+            }
+        }
+
         private sealed class CapturingConverter : IRawConverter {
             public byte[] Content { get; private set; } = [];
             public long Length { get; private set; }

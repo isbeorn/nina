@@ -600,7 +600,7 @@ namespace NINA.Image.ImageData {
         }
 
         private static async Task<IImageData> RawToImageArray(string path, int bitDepth, IRawConverter rawConverter, CancellationToken ct) {
-            using (var fs = new FileStream(path, FileMode.Open)) {
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
                 var bytes = new byte[fs.Length];
                 await fs.ReadExactlyAsync(bytes, ct);
                 using (var ms = new RawBytesStream(bytes)) {

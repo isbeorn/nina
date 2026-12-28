@@ -61,6 +61,7 @@ This allows you to safely return to a stable release if needed.
 - Images with upper case extensions such as `.FITS` can now be loaded with Turkish regional settings, and the camera simulator also recognizes `.fts`, `.rw2` and `.fz` files.
 - Manual rotator moves now clean up their moving state correctly when the rotation prompt is cancelled.
 - Fixed an issue where custom popout windows and message boxes could briefly render incorrectly when opened.
+- Fixed loading of read-only camera RAW files.
 - File names of DSLR images with the sensor temperature now also show temperatures below zero, and they no longer keep the placeholder when a file with the same name exists.
 - Firmware version is now correctly displayed for certain QHY camera models.
 - Image save failures in the asynchronous save queue now raise a persistent notification and are forwarded into the active sequence failure event stream.
