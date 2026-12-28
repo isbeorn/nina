@@ -156,7 +156,7 @@ The local check also loaded and initialized a synthetic external MEF plugin in a
 
 ## Image Pipeline
 
-The BenchmarkDotNet classes measure the speed and the managed allocations of the image pipeline from an exposure to the saved file.
+Two tools share one catalogue of stages. The BenchmarkDotNet classes measure speed and managed allocations. The probe proves identical results with fingerprints and reports native memory peaks, which BenchmarkDotNet cannot do. Take published timings from BenchmarkDotNet only: the timings of the probe are meant for a quick look while developing.
 
 ### Speed
 
@@ -174,7 +174,7 @@ dotnet publish NINA.Benchmark/NINA.Benchmark.csproj -c Release --no-restore `
 
 Every build and processor setup is a job of its own, and both builds of a setup share one table with the older one as baseline. For each build, BenchmarkDotNet compiles the image pipeline code of this project against the assemblies in the published directory (`NinaBuildDirectory` in the project file). Before a process measures anything, it compares its NINA and Accord assemblies with that directory and checks its processors and AVX. A mismatch stops the job. The `Build` column shows the first digits of the SHA-256 value of `NINA.Image.dll`.
 
-`LowPower` uses two physical cores and `DOTNET_EnableAVX=0`, `Normal` uses eight logical processors with all instruction sets. Turning AVX off only affects managed code, and clock speed, caches and memory bandwidth of a slow processor are not emulated, so compare ratios and not absolute times.
+`LowPower` uses two physical cores and `DOTNET_EnableAVX=0`, `Normal` uses eight logical processors with all instruction sets. The [limits of the low power mode](#identical-results-and-native-memory) apply here as well.
 
 How the measurement avoids common errors:
 
@@ -211,3 +211,30 @@ Reference results from 2026-12-28, develop 217bd4c91 compared with the state aft
 | `load/xisf` | Mono | 9.9 to 6.9 ms | 0.69 | 9.7 to 6.5 ms | 0.67 |
 
 These numbers do not cover the first frames after a start, the display in the image panel, the download from a camera, files that are not in the file cache and the speed of a real low power processor.
+
+### Identical Results And Native Memory
+
+The image pipeline probe drives the public imaging APIs from file loading and exposure conversion through rendering, star detection and annotation to every save format. It measures each stage and fingerprints its output, so two builds of the production code can be compared for speed, memory and identical results. Publish each build with the repository's [.NET environment setup](../.agents/skills/nina-repository/references/testing-map.md#command-setup), then run from the solution root:
+
+```powershell
+dotnet publish NINA.Benchmark/NINA.Benchmark.csproj -c Release --no-restore `
+    -p:UseSharedCompilation=false -p:GeneratePackageOnBuild=false -p:RunPostBuildEvent=Never `
+    -o TestResults/image-pipeline/bin/current
+./NINA.Benchmark/Measure-ImagePipeline.ps1 -Corpus $corpus `
+    -A TestResults/image-pipeline/bin/baseline -B TestResults/image-pipeline/bin/current `
+    -Images 'mono.fits;color.xisf' -Stages 'end-to-end;detect;save-fits,save-tiff' `
+    -OutputDirectory TestResults/image-pipeline/timing
+./NINA.Benchmark/Measure-ImagePipeline.ps1 -Corpus $corpus -Fingerprint `
+    -A TestResults/image-pipeline/bin/baseline -B TestResults/image-pipeline/bin/current `
+    -OutputDirectory TestResults/image-pipeline/fingerprints
+```
+
+`$corpus` is a directory with FITS, XISF, TIFF or CR2 camera frames. Frames are not checked in, and the default image list of the script names the files of the reference corpus. `NINA.Benchmark.exe --image-pipeline` without further arguments prints the image modifiers, stage groups and options of a single process. Modifiers derive 61 MP, odd-sized, GRBG/GBRG and synthetic color frames in memory.
+
+A full fingerprint run takes about an hour per build. `-Reference` compares a build with the results of an earlier run instead of repeating it, and `-Images` and `-Stages` restrict the comparison to what a change can affect.
+
+Exit code 0 means identical output and 1 means that star measurements deviate within the tolerance while count, order and bounding boxes match. Any other difference in pixels, statistics or file bytes returns 2. Fingerprints exclude the XISF creation time and the dates and checksum value that cfitsio writes, but a wrong checksum is reported.
+
+The default `LowPower` mode approximates an Intel J4005 with two physical cores and `DOTNET_EnableAVX=0`. This setting only affects managed code: GDI+, WIC, cfitsio and the C runtime keep using AVX. Clock speed, caches and memory bandwidth are not emulated either, so compare ratios and not absolute times. Builds alternate within every round and each process handles one image and stage group. `spread %` is the range of the round medians. Wall time varies by up to 50% between processes on a busy desktop, so use at least three rounds and repeat a comparison before trusting a difference below 10%.
+
+`first ms` is the first call in a fresh process and includes JIT compilation. `+private MB` is the peak growth during one call and includes native bitmap memory that the managed counters miss. `end-to-end/frame` follows the application including the garbage collection after every frame; `-ProbeArguments '--no-frame-gc'` leaves that out.

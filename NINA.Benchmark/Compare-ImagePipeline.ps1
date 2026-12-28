@@ -15,7 +15,7 @@ param(
     [string]$Current,
     # '*FrameBenchmark*' only measures complete frames and '*StageBenchmark*' only single stages.
     [string]$Filter = '*ImagePipeline*Benchmark*',
-    # File names in the corpus and stage names of ImagePipelineStages. They replace the default combinations.
+    # Image specs and stage names, see "NINA.Benchmark --image-pipeline". They replace the default combinations.
     [string[]]$Frames,
     [string[]]$Stages,
     [ValidateSet('LowPower', 'Normal')][string[]]$Setups,

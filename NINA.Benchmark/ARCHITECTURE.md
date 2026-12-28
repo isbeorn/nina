@@ -41,14 +41,27 @@ See [README.md](README.md#target-crossing-prediction) for commands, measurement 
 
 ## Image Pipeline
 
-`ImagePipelineFrameBenchmark` and `ImagePipelineStageBenchmark` in `ImagePipeline/` measure time and managed allocations with BenchmarkDotNet.
+`ImagePipeline/` contains two tools on top of one stage catalogue:
+
+- `ImagePipelineFrameBenchmark` and `ImagePipelineStageBenchmark` measure time and managed allocations with BenchmarkDotNet. All published timings come from them.
+- The probe, a separate mode of the executable selected by `--image-pipeline`, returns a fingerprint of every output and reports native memory peaks. BenchmarkDotNet offers neither.
+
+Shared parts and the probe:
 
 - `ImagePipelineStages` is the catalogue of measured operations. Stages call public production APIs only, so the same source compiles against older and newer production code.
 - `ProbeImage` loads a corpus file, completes its metadata with fixed values and derives synthetic frames.
+- `ProbeMeasurement` samples one call. `Fingerprint` reduces its output to exact, comparable values.
+- `ProbeComparison` merges the JSON files of several processes, prints reports and compares two builds.
+- `Measure-ImagePipeline.ps1` selects processor affinity and runtime settings, alternates the builds and checks the environment each process reports.
+
+The benchmarks:
+
 - `ImagePipelineConfig` creates one job for each build and processor setup. A job compiles `ImagePipeline/` against the assemblies of a published build through the MSBuild property `NinaBuildDirectory`. The code in this folder may therefore only use types that both builds have and must not depend on the rest of the project.
 - `ImagePipelineWorkload` defines the frames, stages, builds and processor setups. `BenchmarkProcess` stops a measured process that has other assemblies, processors or instruction sets than its job.
 - `ImagePipelineBenchmark` gives every call a new image. Keep it that way: images cache values that they create on first use.
 - `Compare-ImagePipeline.ps1` passes its parameters on as `NINA_BENCHMARK_*` variables, because BenchmarkDotNet creates configurations without arguments.
+
+A recorded fingerprint captures existing behavior including its defects, for example exceptions on unsupported input. An intended output change needs a new reference recording.
 
 ## Contribution Notes
 
