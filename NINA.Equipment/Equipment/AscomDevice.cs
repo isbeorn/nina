@@ -439,7 +439,8 @@ namespace NINA.Equipment.Equipment {
             var interval = TimeSpan.FromMilliseconds(200);
             var type = device.GetType();
 
-            if (HasDeviceStates && deviceStateKeys.Contains(propertyName.ToLower())) {
+            // An uncached property is polled at a high rate. The state reads every operational value from the driver, so ask for the single property instead
+            if (cacheInterval > TimeSpan.Zero && HasDeviceStates && deviceStateKeys.Contains(propertyName.ToLower())) {
                 var state = lastDeviceState;
                 if ((DateTimeOffset.UtcNow - lastDeviceStatePoll) > cacheInterval) {
                     for (int i = 0; i < 3; i++) {

@@ -69,7 +69,19 @@
                             Visibility="{Binding Cam.CanGetGain, Converter={StaticResource VisibilityConverter}, FallbackValue=Collapsed}">
                             <UniformGrid VerticalAlignment="Center" Columns="2">
                                 <TextBlock Text="{ns:Loc LblGain}" />
-                                <TextBlock Margin="5,0,0,0" Text="{Binding Cam.Gain}" />
+                                <!-- CameraInfo.Gain is only updated when the gain can be set -->
+                                <TextBlock Margin="5,0,0,0">
+                                    <TextBlock.Style>
+                                        <Style BasedOn="{StaticResource StandardTextBlock}" TargetType="TextBlock">
+                                            <Setter Property="Text" Value="{Binding CameraInfo.Gain}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CameraInfo.CanSetGain}" Value="False">
+                                                    <Setter Property="Text" Value="{Binding Cam.Gain}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </UniformGrid>
                         </Border>
                         <Border
@@ -79,7 +91,7 @@
                             Visibility="{Binding Cam.CanSetOffset, Converter={StaticResource VisibilityConverter}, FallbackValue=Collapsed}">
                             <UniformGrid VerticalAlignment="Center" Columns="2">
                                 <TextBlock Text="{ns:Loc LblOffset}" />
-                                <TextBlock Margin="5,0,0,0" Text="{Binding Cam.Offset}" />
+                                <TextBlock Margin="5,0,0,0" Text="{Binding CameraInfo.Offset}" />
                             </UniformGrid>
                         </Border>
 

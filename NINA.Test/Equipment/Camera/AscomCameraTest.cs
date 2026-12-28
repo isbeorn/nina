@@ -224,6 +224,25 @@ namespace NINA.Test.Equipment.Camera {
             frame.Should().NotBeNull();
         }
 
+        [Test]
+        public async Task ImageReady_DriverReportsItsWholeState_AsksOnlyForTheProperty() {
+            var (camera, driver) = CreateCamera(1, 1, false);
+            driver.SetupGet(x => x.ReadoutModes).Returns(new List<string> { "Default" });
+            driver.SetupGet(x => x.ImageReady).Returns(true);
+            driver.SetupGet(x => x.CCDTemperature).Returns(20);
+            driver.SetupGet(x => x.DeviceState).Returns(new List<StateValue> {
+                new StateValue(nameof(ICameraV4.ImageReady), false),
+                new StateValue(nameof(ICameraV4.CCDTemperature), -10d)
+            });
+            await camera.Connect(CancellationToken.None);
+            driver.Invocations.Clear();
+
+            camera.ImageReady.Should().BeTrue();
+
+            driver.VerifyGet(x => x.DeviceState, Times.Never);
+            camera.Temperature.Should().Be(-10);
+        }
+
         private static (AscomCamera Camera, Mock<ICameraV4> Driver) CreateCamera(
             short maxBinX, short maxBinY, bool canAsymmetricBin, IExposureDataFactory? exposureDataFactory = null) {
             var driver = new Mock<ICameraV4>();
