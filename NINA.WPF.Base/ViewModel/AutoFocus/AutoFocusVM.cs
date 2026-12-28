@@ -150,6 +150,8 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
             bool tempComp = false;
             bool guidingStopped = false;
             bool completed = false;
+            using var runCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+            token = runCancellation.Token;
             using (var stopWatch = MyStopWatch.Measure()) {
                 try {
                     focuserMediator.BroadcastAutoFocusRunStarting();
@@ -283,6 +285,13 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                     Logger.Error("Failure during AutoFocus", ex);
                 } finally {
                     if (!completed) {
+                        try {
+                            // Exposures still being evaluated must not show their image after the run
+                            runCancellation.Cancel();
+                        } catch (Exception e) {
+                            Logger.Error("Failed to cancel the evaluation of exposures after AutoFocus failure", e);
+                        }
+
                         Logger.Warning($"AutoFocus did not complete successfully, so restoring the focuser position to {initialFocusPosition}");
                         try {
                             await focuserMediator.MoveFocuser(initialFocusPosition, default);
@@ -437,6 +446,7 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
                     token.ThrowIfCancellationRequested();
                     var starAnnotator = starAnnotatorSelector.GetBehavior();
                     var annotatedImage = await starAnnotator.GetAnnotatedImage(analysisParams, analysisResult, image.Image, token: token);
+                    token.ThrowIfCancellationRequested();
                     imagingMediator.SetImage(annotatedImage);
                 }
 
@@ -612,7 +622,7 @@ namespace NINA.WPF.Base.ViewModel.AutoFocus {
             var cameraInfo = cameraMediator.GetInfo();
             var innerCropRatio = profileService.ActiveProfile.FocuserSettings.AutoFocusInnerCropRatio;
             var outerCropRatio = profileService.ActiveProfile.FocuserSettings.AutoFocusOuterCropRatio;
-            if (innerCropRatio < 1 || outerCropRatio < 1 && cameraInfo.CanSubSample) {
+            if ((innerCropRatio < 1 || outerCropRatio < 1) && cameraInfo.CanSubSample) {
                 // if only inner crop is set, then it is the outer boundary. Otherwise we use the outer crop
                 var outsideCropRatio = outerCropRatio >= 1.0 ? innerCropRatio : outerCropRatio;
 

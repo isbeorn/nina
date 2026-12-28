@@ -15,6 +15,7 @@ using NINA.Core.Enum;
 using NINA.Core.Model;
 using NINA.Core.Model.Equipment;
 using NINA.Core.Utility;
+using NINA.Equipment.Equipment.MyCamera;
 using NINA.Equipment.Equipment.MyFocuser;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Equipment.Model;
@@ -264,6 +265,30 @@ namespace NINA.Test.Autofocus {
         }
 
         [Test]
+        public async Task StartAutofocus_CropRatio_RequestsSubSampleOnlyFromCameraThatSupportsIt([Values(1.0, 0.5)] double innerCropRatio, [Values(1.0, 0.5)] double outerCropRatio, [Values] bool canSubSample) {
+            AutoFocusVM sut = CreateFivePointRun(AFMethodEnum.STARHFR, framesPerPoint: 1,
+                focusedExposure,
+                twoStepExposure,
+                oneStepExposure,
+                focusedExposure,
+                oneStepExposure,
+                twoStepExposure,
+                focusedExposure);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusInnerCropRatio).Returns(innerCropRatio);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusOuterCropRatio).Returns(outerCropRatio);
+            cameraMediatorMock.Setup(x => x.GetInfo()).Returns(new CameraInfo() { Connected = true, CanSubSample = canSubSample, XSize = 1000, YSize = 800 });
+            bool isSubSample = canSubSample && (innerCropRatio < 1 || outerCropRatio < 1);
+
+            await sut.StartAutoFocus(new FilterInfo(), CancellationToken.None, new Progress<ApplicationStatus>());
+
+            imagingMediatorMock.Verify(x => x.CaptureImage(
+                It.Is<CaptureSequence>(sequence => sequence.EnableSubSample == isSubSample && (sequence.SubSambleRectangle != null) == isSubSample),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<IProgress<ApplicationStatus>>(),
+                It.IsAny<string>()), Times.Exactly(7));
+        }
+
+        [Test]
         public async Task StartAutofocus_SeveralFramesPerPoint_AveragesOnlyFramesWithStars() {
             AutoFocusVM sut = CreateFivePointRun(AFMethodEnum.STARHFR, framesPerPoint: 3,
                 focusedExposure, starlessExposure, focusedExposure,
@@ -283,6 +308,76 @@ namespace NINA.Test.Autofocus {
             sut.FocusPoints.Select(x => Math.Round(x.Y, 9)).Should().Equal(0, Math.Round(Math.Sqrt(2), 9), 1, Math.Round(Math.Sqrt(2), 9), Math.Round(Math.Sqrt(5), 9));
             sut.FocusPoints.Select(x => Math.Round(x.ErrorY, 9)).Should().Equal(1000, 0.1, 0.1, 0.1, 0.1);
             VerifyAutofocusMeasurements(21);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task StartAutofocus_RunFailsDuringAnEvaluation_ShowsNoImageAfterTheRun(bool failingCapture) {
+            AutoFocusVM sut = CreateFivePointRun(AFMethodEnum.STARHFR, framesPerPoint: failingCapture ? 2 : 1, focusedExposure, focusedExposure);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.RSquaredThreshold).Returns(0.7);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.ImageSettings.AnnotateImage).Returns(true);
+            var detection = new TaskCompletionSource<StarDetectionResult>();
+            SetupDetection((_, _) => detection.Task);
+            if (failingCapture) {
+                imagingMediatorMock
+                    .SetupSequence(x => x.CaptureImage(It.IsAny<CaptureSequence>(), It.IsAny<CancellationToken>(), It.IsAny<IProgress<ApplicationStatus>>(), It.IsAny<string>()))
+                    .ReturnsAsync(focusedExposure)
+                    .ThrowsAsync(new InvalidOperationException("Camera failed"));
+            } else {
+                focuserMediatorMock
+                    .SetupSequence(x => x.MoveFocuserRelative(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(5200)
+                    .ThrowsAsync(new InvalidOperationException("Focuser failed"));
+            }
+
+            var report = await sut.StartAutoFocus(new FilterInfo(), CancellationToken.None, new Progress<ApplicationStatus>()).WaitAsync(TimeSpan.FromSeconds(30));
+            VerifyAutofocusMeasurements(1);
+
+            // Runs the rest of the evaluation before it returns
+            detection.SetResult(new StarDetectionResult { AverageHFR = 1, HFRStdDev = 0.1 });
+
+            report.Should().BeNull();
+            imagingMediatorMock.Verify(x => x.SetImage(It.IsAny<System.Windows.Media.Imaging.BitmapSource>()), Times.Never);
+        }
+
+        [Test]
+        public async Task StartAutofocus_RunFailsDuringTheAnnotation_ShowsNoImageAfterTheRun() {
+            AutoFocusVM sut = CreateFivePointRun(AFMethodEnum.STARHFR, framesPerPoint: 2, focusedExposure, focusedExposure);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.RSquaredThreshold).Returns(0.7);
+            profileServiceMock.SetupGet(x => x.ActiveProfile.ImageSettings.AnnotateImage).Returns(true);
+            var annotating = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var annotation = new TaskCompletionSource<System.Windows.Media.Imaging.BitmapSource>();
+            dataFactoryUtility.StarAnnotatorMock
+                .Setup(x => x.GetAnnotatedImage(
+                    It.IsAny<StarDetectionParams>(),
+                    It.IsAny<StarDetectionResult>(),
+                    It.IsAny<System.Windows.Media.Imaging.BitmapSource>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns(() => {
+                    annotating.TrySetResult();
+                    return annotation.Task;
+                });
+            int captures = 0;
+            imagingMediatorMock
+                .Setup(x => x.CaptureImage(It.IsAny<CaptureSequence>(), It.IsAny<CancellationToken>(), It.IsAny<IProgress<ApplicationStatus>>(), It.IsAny<string>()))
+                .Returns(async () => {
+                    if (++captures == 1) {
+                        return focusedExposure;
+                    }
+
+                    await annotating.Task;
+                    throw new InvalidOperationException("Camera failed");
+                });
+
+            var report = await sut.StartAutoFocus(new FilterInfo(), CancellationToken.None, new Progress<ApplicationStatus>()).WaitAsync(TimeSpan.FromSeconds(30));
+            annotation.SetResult(null!);
+            // The evaluation can still be on its way to the annotation
+            await Task.Delay(100);
+
+            report.Should().BeNull();
+            annotating.Task.IsCompleted.Should().BeTrue();
+            imagingMediatorMock.Verify(x => x.SetImage(It.IsAny<System.Windows.Media.Imaging.BitmapSource>()), Times.Never);
         }
 
         [Test]
@@ -398,6 +493,17 @@ namespace NINA.Test.Autofocus {
         /// <summary>
         /// Measures at 5200, 5100, 5000, 4900 and 4800 with a hyperbolic fit for the star HFR method
         /// </summary>
+        private void SetupDetection(Func<IRenderedImage, CancellationToken, Task<StarDetectionResult>> detect) {
+            dataFactoryUtility.StarDetectionMock
+                .Setup(x => x.Detect(
+                    It.IsAny<IRenderedImage>(),
+                    It.IsAny<PixelFormat>(),
+                    It.IsAny<StarDetectionParams>(),
+                    It.IsAny<IProgress<ApplicationStatus>>(),
+                    It.IsAny<CancellationToken>()))
+                .Returns((IRenderedImage image, PixelFormat _, StarDetectionParams _, IProgress<ApplicationStatus> _, CancellationToken token) => detect(image, token));
+        }
+
         private AutoFocusVM CreateFivePointRun(AFMethodEnum method, int framesPerPoint, params IExposureData[] exposures) {
             profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.AutoFocusMethod).Returns(method);
             profileServiceMock.SetupGet(x => x.ActiveProfile.FocuserSettings.ContrastDetectionMethod).Returns(ContrastDetectionMethodEnum.Statistics);
