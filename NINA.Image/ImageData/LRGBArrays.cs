@@ -53,6 +53,11 @@ namespace NINA.Image.ImageData {
             set => blue = new Lazy<ushort[]>(value);
         }
 
+        /// <summary>
+        /// The same array as <see cref="Lum"/> for code that neither changes it nor hands it out
+        /// </summary>
+        internal ushort[] ReadOnlyLum => lum.Value;
+
         internal bool IsLumCreated => lum.IsValueCreated;
 
         internal bool AreColorsCreated => red.IsValueCreated || green.IsValueCreated || blue.IsValueCreated;
@@ -88,6 +93,17 @@ namespace NINA.Image.ImageData {
             lock (lumLock) {
                 if (recreateLum != null && !lum.IsValueCreated) {
                     lum = new Lazy<ushort[]>(newLum);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Frees the memory of a luminance that only NINA itself has used. It is created again when it is read later.
+        /// </summary>
+        internal void ReleaseLum() {
+            lock (lumLock) {
+                if (recreateLum != null) {
+                    lum = new Lazy<ushort[]>(recreateLum);
                 }
             }
         }

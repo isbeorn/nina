@@ -655,6 +655,7 @@ namespace NINA.ViewModel {
                 this.Image = processedImage.Image;
             }            
 
+            (renderedImage as IDebayeredImage)?.DebayeredData?.ReleaseLum();
             GC.Collect();
 
             if (ShowBahtinovAnalyzer) {

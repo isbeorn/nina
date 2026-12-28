@@ -60,9 +60,9 @@ namespace NINA.Image.ImageAnalysis {
             //If image was debayered, use debayered array for star HFR and local maximum identification
             if (state.imageProperties.IsBayered && (renderedImage is IDebayeredImage)) {
                 var debayeredImage = (IDebayeredImage)renderedImage;
-                var debayeredData = debayeredImage.DebayeredData;
-                if (debayeredData != null && debayeredData.Lum != null && debayeredData.Lum.Length > 0) {
-                    state._iarr = new ImageArray(debayeredData.Lum);
+                var lum = debayeredImage.DebayeredData?.ReadOnlyLum;
+                if (lum != null && lum.Length > 0) {
+                    state._iarr = new ImageArray(lum);
                 }
             }
 

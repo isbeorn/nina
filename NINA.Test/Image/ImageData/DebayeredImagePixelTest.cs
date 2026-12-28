@@ -169,6 +169,45 @@ namespace NINA.Test.Image.ImageData {
         }
 
         [Test]
+        public async Task ReleaseLum_OnlyUsedInternally_IsCreatedAgainWithSameValues() {
+            var imageData = CreateImageData(64, 48);
+            var debayered = imageData.RenderImage().Debayer(saveColorChannels: true, saveLumChannel: true, bayerPattern: SensorType.RGGB);
+            var stretched = await debayered.Stretch(Factor, BlackClipping, unlinked: true);
+            var data = ((IDebayeredImage)stretched).DebayeredData;
+            ushort[] first = data.ReadOnlyLum;
+
+            data.ReleaseLum();
+
+            data.IsLumCreated.Should().BeFalse();
+            data.Lum.Should().NotBeSameAs(first).And.Equal(first);
+        }
+
+        [Test]
+        public void ReleaseLum_ReadOrReplacedOutside_KeepsThatArray([Values] bool replaceArray) {
+            var sut = new LRGBArrays(createLum: () => [1], createColors: null);
+            ushort[] expected = [2];
+            if (replaceArray) {
+                sut.Lum = expected;
+            } else {
+                expected = sut.Lum;
+            }
+
+            sut.ReleaseLum();
+
+            sut.Lum.Should().BeSameAs(expected);
+        }
+
+        [Test]
+        public void ReleaseLum_WithoutFactory_KeepsArray() {
+            ushort[] expected = [1];
+            var sut = new LRGBArrays(expected, [], [], []);
+
+            sut.ReleaseLum();
+
+            sut.ReadOnlyLum.Should().BeSameAs(expected);
+        }
+
+        [Test]
         public async Task DebayeredData_KeepsPixelsFromDebayering([Values] bool stretchFirst) {
             var imageData = CreateImageData(64, 48);
             var expected = DebayerDirectly(imageData, SensorType.RGGB).Data;

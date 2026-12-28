@@ -58,7 +58,7 @@ The data flow is explicit in the code:
 
 - Statistics, preview, star detection and the save read the same `IImageArray` at the same time and without a copy. Nobody may write to the array after it was handed over.
 - The stretch takes over the pixels of a `DebayeredImage`. Its `OriginalImage` is created on the first read and then debayers the frame again, so do not read it for every frame.
-- `LRGBArrays` creates the channels of a debayered image when they are read for the first time.
+- `LRGBArrays` creates the channels of a debayered image when they are read for the first time. Code that neither changes the luminance nor hands it out uses `ReadOnlyLum`. `ReleaseLum` can then free it once the frame is processed. A luminance that was read through the public `Lum` stays with the frame, because the reader may have changed it.
 
 ## File Formats And Native Dependencies
 
