@@ -362,7 +362,9 @@ namespace NINA.Equipment.Equipment.MyFilterWheel {
                     return Task.FromResult(false);
                 }
 
-                CoreUtil.Wait(TimeSpan.FromMilliseconds(100), ct);
+                if (status.filterStatus != AOStatus.STATUS_IDLE) {
+                    ct.WaitHandle.WaitOne(100);
+                }
             } while (status.filterStatus != AOStatus.STATUS_IDLE && !ct.IsCancellationRequested);
             State = (int)status.filterStatus;
 
