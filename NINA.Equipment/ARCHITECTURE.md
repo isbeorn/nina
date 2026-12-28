@@ -88,6 +88,10 @@ This project also contains the SBIG-specific camera service bridge:
 
 That code uses the protobuf/gRPC camera contract generated in `NINA.Core` plus `GrpcDotNetNamedPipes`. This is an exception to the otherwise simple adapter model and is worth preserving as equipment-layer code rather than moving into UI projects.
 
+## Guider History
+
+`GuideStepsHistory` updates its RMS with each step, and the result must equal a complete rebuild of the shown steps. Dither marks take a place in the shown list but are never part of the RMS. `GuiderInfo.RMSError` and the guider symbols of the sequencer use this value. The RMS of an image is recorded separately in `GuiderVM`.
+
 ## Dependency Position
 
 Project references:

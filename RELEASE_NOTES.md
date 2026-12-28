@@ -41,6 +41,7 @@ This allows you to safely return to a stable release if needed.
 - Sun and Moon altitude calculations no longer return transient incorrect values when plugins calculate solar-system body positions concurrently.
 - Installer upgrades and repairs now restore missing, locally changed and higher-version application files instead of potentially leaving skipped files absent.
 - Autofocus after HFR Increase HFRTrendPercentage is now calculated correctly and will no longer underestimate the change on large HFR drift
+- The guiding RMS no longer counts dither marks or, after a dither, guide steps that have already left the graph. This also changes `RMSTotal`, `RMSRA` and `RMSDec` in sequencer expressions, so check conditions and triggers that use them. The RMS stored with images was not affected.
 - ToupTek based filter wheels and focusers will no longer be listed in the camera connector.
 - When updating the application, the color schema upgrades now properly apply updated or added colors
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata

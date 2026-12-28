@@ -121,7 +121,10 @@ namespace NINA.Equipment.Equipment {
                     if (startIndex < 0) startIndex = 0;
                     RMS.Clear();
                     foreach (var step in overallGuideSteps.Skip(startIndex)) {
-                        RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
+                        if (!step.IsDither) {
+                            RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
+                        }
+
                         collection.AddLast(step.AdjustPixelScale(Scale == GuiderScaleEnum.ARCSECONDS ? PixelScale : 1));
                     }
 
@@ -172,20 +175,7 @@ namespace NINA.Equipment.Equipment {
 
         public void AddGuideStep(IGuideStep step) {
             lock (lockObj) {
-                var historyStep = HistoryStep.FromGuideStep(step, Scale == GuiderScaleEnum.PIXELS ? 1 : PixelScale);
-                overallGuideSteps.AddLast(historyStep);
-
-                if (selectedGuideSteps.Count == HistorySize) {
-                    var stepToRemove = selectedGuideSteps.First.Value;
-                    RMS.RemoveDataPoint(stepToRemove.RADistanceRaw, stepToRemove.DECDistanceRaw);
-                }
-
-                RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
-
-                selectedGuideSteps.AddLast(historyStep);
-                if (selectedGuideSteps.Count > HistorySize) {
-                    selectedGuideSteps.RemoveFirst();
-                }
+                AddHistoryStep(HistoryStep.FromGuideStep(step, Scale == GuiderScaleEnum.PIXELS ? 1 : PixelScale));
                 CalculateMaximumDurationY();
                 ChangeId++;
 
@@ -198,11 +188,28 @@ namespace NINA.Equipment.Equipment {
 
         public void AddDitherIndicator() {
             lock (lockObj) {
-                var dither = HistoryStep.GenerateDitherStep();
-                overallGuideSteps.AddLast(dither);
-
-                selectedGuideSteps.AddLast(dither);
+                AddHistoryStep(HistoryStep.GenerateDitherStep());
                 ChangeId++;
+            }
+        }
+
+        // Dither marks take a place in the list like guide steps, but they are no measurement and never part of the RMS.
+        private void AddHistoryStep(HistoryStep step) {
+            overallGuideSteps.AddLast(step);
+
+            if (selectedGuideSteps.Count == HistorySize) {
+                var oldest = selectedGuideSteps.First.Value;
+                selectedGuideSteps.RemoveFirst();
+
+                if (!oldest.IsDither) {
+                    RMS.RemoveDataPoint(oldest.RADistanceRaw, oldest.DECDistanceRaw);
+                }
+            }
+
+            selectedGuideSteps.AddLast(step);
+
+            if (!step.IsDither) {
+                RMS.AddDataPoint(step.RADistanceRaw, step.DECDistanceRaw);
             }
         }
 
@@ -220,6 +227,7 @@ namespace NINA.Equipment.Equipment {
             public double StarMass { get; private set; } = double.NaN;
             public double SNR { get; private set; } = double.NaN;
             public double Dither { get; private set; } = double.NaN;
+            internal bool IsDither => !double.IsNaN(Dither);
 
             public static HistoryStep FromGuideStep(IGuideStep guideStep, double pixelScale) {
                 var id = idProvider++;
