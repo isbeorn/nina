@@ -18,6 +18,9 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Windows.Threading;
 
 namespace NINA.Test.Utility {
 
@@ -54,6 +57,32 @@ namespace NINA.Test.Utility {
         }
 
         /// <summary>
+        /// Verifies that only calls from another thread get their index corrected. A wrong index on the owning thread is an error of the caller.
+        /// </summary>
+        [Test]
+        public void InsertItem_WrongIndexOnOwningThread_Throws() {
+            Exception? exception = null;
+            var owner = new Thread(() => {
+                var collection = new WrongIndexCollection();
+                typeof(AsyncObservableCollection<int>)
+                    .GetField("_synchronizationContext", BindingFlags.Instance | BindingFlags.NonPublic)!
+                    .SetValue(collection, new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+                collection.Add(1);
+                collection.IndexOffset = 1;
+
+                exception = Assert.Catch(() => collection.Add(2));
+
+                Dispatcher.CurrentDispatcher.InvokeShutdown();
+            }) { IsBackground = true };
+            owner.SetApartmentState(ApartmentState.STA);
+
+            owner.Start();
+
+            Assert.That(owner.Join(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(exception, Is.InstanceOf<ArgumentOutOfRangeException>());
+        }
+
+        /// <summary>
         /// Verifies ObserveAllCollection raises a reset notification when an item already in the collection changes.
         /// </summary>
         [Test]
@@ -84,6 +113,14 @@ namespace NINA.Test.Utility {
             item.Value = 7;
 
             Assert.That(actions, Is.EqualTo(new[] { NotifyCollectionChangedAction.Remove }));
+        }
+
+        private sealed class WrongIndexCollection : AsyncObservableCollection<int> {
+            public int IndexOffset { get; set; }
+
+            protected override void InsertItem(int index, int item) {
+                base.InsertItem(index + IndexOffset, item);
+            }
         }
 
         private sealed class ObservableItem : INotifyPropertyChanged {
