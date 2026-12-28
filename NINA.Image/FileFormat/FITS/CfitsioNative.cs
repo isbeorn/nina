@@ -122,6 +122,10 @@ namespace NINA.Image.FileFormat.FITS {
         [DllImport(DLLNAME, EntryPoint = "ffghsp", CallingConvention = CallingConvention.Cdecl)]
         public static extern int fits_get_hdrspace(IntPtr fptr, out int nexist, out int nmore, out int status);
 
+        // int CFITS_API ffhdef(fitsfile *fptr, int morekeys, int *status);
+        [DllImport(DLLNAME, EntryPoint = "ffhdef", CallingConvention = CallingConvention.Cdecl)]
+        internal static extern int fits_set_hdrsize(IntPtr fptr, int morekeys, out int status);
+
         // int CFITS_API ffgrec(fitsfile *fptr, int nrec,      char *card, int *status);
         [DllImport(DLLNAME, CharSet = CharSet.Ansi, EntryPoint = "ffgrec", CallingConvention = CallingConvention.Cdecl)]
         public static extern int fits_read_record(

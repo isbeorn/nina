@@ -288,7 +288,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
 
         private void Camera_ImageReady(NikonDevice sender, NikonImage image) {
             Logger.Debug("Image ready");
-            _memoryStream = new MemoryStream(image.Buffer);
+            _rawImage = image.Buffer;
             Logger.Debug("Setting Download Exposure Task to complete");
             _downloadExposure.TrySetResult(null);
         }
@@ -697,19 +697,20 @@ namespace NINA.Equipment.Equipment.MyCamera {
             Logger.Debug("Downloading of exposure complete. Converting image to internal array");
 
             try {
-                var rawImageData = _memoryStream.ToArray();
+                // NikonImage allocates a new buffer for every image, so it can be handed on without a copy
+                var rawImageData = _rawImage ?? throw new InvalidOperationException("No Nikon image has been received");
                 var metaData = new ImageMetaData();
                 metaData.FromCamera(this);
-                return exposureDataFactory.CreateRAWExposureData(
+                var exposureData = exposureDataFactory.CreateRAWExposureData(
                     rawBytes: rawImageData,
                     rawType: "nef",
                     bitDepth: this.BitDepth,
                     metaData: metaData);
+                exposureData?.OwnsRawBytes = true;
+
+                return exposureData;
             } finally {
-                if (_memoryStream != null) {
-                    _memoryStream.Dispose();
-                    _memoryStream = null;
-                }
+                _rawImage = null;
             }
         }
 
@@ -926,7 +927,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
         }
 
         private int _prevShutterSpeed;
-        private MemoryStream _memoryStream;
+        private byte[] _rawImage;
 
         private void SetCameraShutterSpeed(int index) {
             if (Capabilities.ContainsKey(eNkMAIDCapability.kNkMAIDCapability_ShutterSpeed) && Capabilities[eNkMAIDCapability.kNkMAIDCapability_ShutterSpeed].CanSet()) {

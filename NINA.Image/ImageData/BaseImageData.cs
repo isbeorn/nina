@@ -136,8 +136,7 @@ namespace NINA.Image.ImageData {
         public string FinalizeSave(string file, string pattern, IList<ImagePattern> customPatterns) {
             try {
                 if (pattern.Contains(ImagePatternKeys.SensorTemp) && double.IsNaN(MetaData.Camera.Temperature) && !string.IsNullOrEmpty(Data.RAWType)) {
-                    string sensorTemp = GetSensorTempFromExifTool(file);
-                    pattern = pattern.Replace(ImagePatternKeys.SensorTemp, sensorTemp);
+                    pattern = pattern.Replace(ImagePatternKeys.SensorTemp, GetSensorTempOfRawData());
                 }
 
                 var imagePatterns = GetImagePatterns();
@@ -171,54 +170,17 @@ namespace NINA.Image.ImageData {
         [GeneratedRegex(@"(?:(?:\.\w+)?\.\w+$)")]
         private static partial Regex GetFileExtensionsRegex();
 
-        private string GetSensorTempFromExifTool(string file) {
-            string tempString = string.Empty;
+        /// <summary>
+        /// DSLRs do not report their temperature, but they write it into their RAW files
+        /// </summary>
+        private string GetSensorTempOfRawData() {
             try {
-                string EXIFTOOLLOCATION = Path.Combine(CoreUtil.APPLICATIONDIRECTORY, "Utility", "ExifTool", "exiftool.exe");
-                var sb = new StringBuilder();
-
-                System.Diagnostics.Process process = new System.Diagnostics.Process();
-                System.Diagnostics.ProcessStartInfo startInfo = new System.Diagnostics.ProcessStartInfo();
-                startInfo.WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden;
-                startInfo.FileName = EXIFTOOLLOCATION;
-                startInfo.UseShellExecute = false;
-                startInfo.RedirectStandardOutput = true;
-                startInfo.RedirectStandardError = true;
-                startInfo.RedirectStandardInput = true;
-                startInfo.CreateNoWindow = true;
-                startInfo.Arguments = $"-CameraTemperature \"{file}\"";
-                process.StartInfo = startInfo;
-                process.EnableRaisingEvents = true;
-
-                process.OutputDataReceived += (sender, e) => {
-                    sb.AppendLine(e.Data);
-                };
-
-                process.ErrorDataReceived += (sender, e) => {
-                    sb.AppendLine(e.Data);
-                };
-
-                process.Start();
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
-
-                process.WaitForExit();
-
-                Logger.Trace(sb.ToString());
-
-                // remove whitespace and format
-                tempString = sb.ToString().Replace(" ", "");
-                tempString = tempString.Substring(tempString.IndexOf(':') + 1).ToLower().Trim();
-
-                if (!Regex.IsMatch(tempString, "^[0-9]{1,4}[cCfFkK]$")) {
-                    Logger.Error($"Value returned by EXIF Tool is no valid temperature: {tempString}");
-                    tempString = string.Empty;
-                }
+                float temperature = LibRawConverter.ReadCameraTemperature(Data.RAWData);
+                return float.IsNaN(temperature) ? string.Empty : ((int)MathF.Round(temperature)).ToString(CultureInfo.InvariantCulture) + "c";
             } catch (Exception ex) {
-                Logger.Error(ex);
+                Logger.Error("Failed to read the temperature of the RAW file", ex);
+                return string.Empty;
             }
-
-            return tempString;
         }
 
         public ImagePatterns GetImagePatterns() {
@@ -326,23 +288,18 @@ namespace NINA.Image.ImageData {
             var pattern = fileSaveInfo.FilePattern;
             string actualPath = string.Empty;
             try {
-                if (pattern.Contains(ImagePatternKeys.SensorTemp) && double.IsNaN(MetaData.Camera.Temperature) && ShouldSaveNativeRaw(fileSaveInfo, forceFileType)) {
-                    // For DSLRs we need to retrieve the temperature after the file is written. Hence we replace the pattern with this special placeholder
-                    pattern = pattern.Replace(ImagePatternKeys.SensorTemp, "$$DSLR_SENSORTEMP$$");
-                }
-
                 var imagePatterns = GetImagePatterns();
                 foreach (var cp in customPatterns) {
                     imagePatterns.Add(cp);
                 }
+
+                if (pattern.Contains(ImagePatternKeys.SensorTemp) && double.IsNaN(MetaData.Camera.Temperature) && ShouldSaveNativeRaw(fileSaveInfo, forceFileType)) {
+                    imagePatterns.Set(ImagePatternKeys.SensorTemp, GetSensorTempOfRawData());
+                }
+
                 var fileName = imagePatterns.GetImageFileString(pattern);
 
                 actualPath = await SaveToDiskAsync(fileSaveInfo, fileName, token, forceFileType);
-
-                if (pattern.Contains("$$DSLR_SENSORTEMP$$") && double.IsNaN(MetaData.Camera.Temperature) && !string.IsNullOrEmpty(Data.RAWType)) {
-                    // Extract the temperature from the EXIF info for DSLRs
-                    actualPath = ExtractDSLRTemperatureAndMoveFile(actualPath);
-                }
                 Logger.Info($"Saved image to {actualPath}");
             } catch (OperationCanceledException) {
                 throw;
@@ -352,30 +309,7 @@ namespace NINA.Image.ImageData {
             } 
             return actualPath;
         }
-        
-        private string ExtractDSLRTemperatureAndMoveFile(string actualPath) {
-            var oldPath = actualPath;
-            try {
-                string sensorTemp = GetSensorTempFromExifTool(actualPath);
-                actualPath = actualPath.Replace("$$DSLR_SENSORTEMP$$", sensorTemp.ToString(CultureInfo.InvariantCulture));
 
-                // Create a folder in case this pattern was set up to be a folder
-                var fi = new FileInfo(actualPath);
-                if (!fi.Directory.Exists) {
-                    fi.Directory.Create();
-                }
-
-                File.Move(oldPath, actualPath);
-            } catch (Exception ex) {
-                // In case of any error point to the original file
-                actualPath = oldPath;
-                Logger.Error(ex);
-
-            }
-            return actualPath;
-        }
-        
-        
         public Task<string> SaveToDisk(FileSaveInfo fileSaveInfo, CancellationToken token, bool forceFileType = false) {
             return SaveToDisk(fileSaveInfo, token, forceFileType, new List<ImagePattern>());
         }
@@ -416,11 +350,46 @@ namespace NINA.Image.ImageData {
                 && !string.IsNullOrWhiteSpace(Data.RAWType);
         }
 
+        /// <summary>
+        /// Removes the file again when writing fails, so that retries do not leave partial files behind.
+        /// CreateNew makes sure that this never is a file that existed before.
+        /// </summary>
+        private static void WriteNewFile(string path, Action<FileStream> write) {
+            var fs = new FileStream(path, FileMode.CreateNew);
+            try {
+                using (fs) {
+                    write(fs);
+                }
+            } catch {
+                try {
+                    File.Delete(path);
+                } catch (Exception ex) {
+                    Logger.Error($"Failed to delete partial file {path}", ex);
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The pixels must be saved whatever is wrong with the metadata, so errors are only logged
+        /// </summary>
+        private static void TryPopulateHeader(Action populate) {
+            try {
+                populate();
+            } catch (Exception ex) {
+                Logger.Error("The image is saved with an incomplete header", ex);
+            }
+        }
+
         private string SaveRAW(string path) {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             IImageArray data = Data;
             string uniquePath = CoreUtil.GetUniqueFilePath(path + "." + data.RAWType);
-            File.WriteAllBytes(uniquePath, data.RAWData);
+            WriteNewFile(uniquePath, fs => {
+                byte[] rawData = data.RAWData ?? throw new InvalidOperationException("The image has no RAW data");
+                fs.WriteInParts(rawData);
+            });
             return uniquePath;
         }
 
@@ -428,7 +397,7 @@ namespace NINA.Image.ImageData {
             Directory.CreateDirectory(Path.GetDirectoryName(fileSaveInfo.FilePath));
             string uniquePath = CoreUtil.GetUniqueFilePath(fileSaveInfo.FilePath + fileSaveInfo.GetExtension(".tif"));
 
-            using (FileStream fs = new FileStream(uniquePath, FileMode.Create)) {
+            WriteNewFile(uniquePath, fs => {
                 TiffBitmapEncoder encoder = new TiffBitmapEncoder();
 
                 switch (fileSaveInfo.TIFFCompressionType) {
@@ -465,7 +434,7 @@ namespace NINA.Image.ImageData {
                 var frame = BitmapFrame.Create(RenderBitmapSource(), null, metadata, null);
                 encoder.Frames.Add(frame);
                 encoder.Save(fs);
-            }
+            });
 
             return uniquePath;
         }
@@ -494,11 +463,9 @@ namespace NINA.Image.ImageData {
                     Properties.Height
                 );
 
-                f.PopulateHeaderCards(MetaData);
+                TryPopulateHeader(() => f.PopulateHeaderCards(MetaData));
 
-                using (FileStream fs = new FileStream(uniquePath, FileMode.Create)) {
-                    f.Write(fs);
-                }
+                WriteNewFile(uniquePath, f.Write);
                 return uniquePath;
             } else {
                 if (fileSaveInfo.FITSAddFzExtension && fileSaveInfo.FITSCompressionType != FITSCompressionTypeEnum.NONE) {
@@ -512,11 +479,10 @@ namespace NINA.Image.ImageData {
                 CFitsioFITS f = null;
                 try {
                     if (Data.FlatArrayInt != null) {
-                        f = new CFitsioFITS(uniquePath, Data.FlatArrayInt, Properties.Width, Properties.Height, compression);
+                        f = new CFitsioFITS(uniquePath, Data.FlatArrayInt, Properties.Width, Properties.Height, compression, MetaData);
                     } else {
-                        f = new CFitsioFITS(uniquePath, Data.FlatArray, Properties.Width, Properties.Height, compression);
+                        f = new CFitsioFITS(uniquePath, Data.FlatArray, Properties.Width, Properties.Height, compression, MetaData);
                     }
-                    f.PopulateHeaderCards(MetaData);
                 } finally {
                     f?.Close();
                 }
@@ -530,24 +496,26 @@ namespace NINA.Image.ImageData {
             var sampleFormat = Data.FlatArrayInt != null ? XISFSampleFormat.UInt32 : XISFSampleFormat.UInt16;
             header.AddImageMetaData(Properties, MetaData.Image.ImageType, sampleFormat);
 
-            header.Populate(MetaData);
+            TryPopulateHeader(() => header.Populate(MetaData));
 
             XISF img = new XISF(header);
 
-            if (Data.FlatArrayInt != null) {
-                img.AddAttachedImageInt(Data.FlatArrayInt, fileSaveInfo);
-            } else {
-                img.AddAttachedImage(Data.FlatArray, fileSaveInfo);
+            try {
+                if (Data.FlatArrayInt != null) {
+                    img.AddAttachedImage(Data.FlatArrayInt, sizeof(int), fileSaveInfo, copyPixels: false);
+                } else {
+                    img.AddAttachedImage(Data.FlatArray, sizeof(ushort), fileSaveInfo, copyPixels: false);
+                }
+
+                Directory.CreateDirectory(Path.GetDirectoryName(fileSaveInfo.FilePath));
+                string uniquePath = CoreUtil.GetUniqueFilePath(fileSaveInfo.FilePath + fileSaveInfo.GetExtension(".xisf"));
+
+                WriteNewFile(uniquePath, fs => img.Save(fs));
+
+                return uniquePath;
+            } finally {
+                img.Data?.Free();
             }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(fileSaveInfo.FilePath));
-            string uniquePath = CoreUtil.GetUniqueFilePath(fileSaveInfo.FilePath + fileSaveInfo.GetExtension(".xisf"));
-
-            using (FileStream fs = new FileStream(uniquePath, FileMode.Create)) {
-                img.Save(fs);
-            }
-
-            return uniquePath;
         }
 
         #endregion "Save"
@@ -569,7 +537,7 @@ namespace NINA.Image.ImageData {
                     throw new FileNotFoundException();
                 }
                 BitmapDecoder decoder;
-                switch (Path.GetExtension(path).ToLower()) {
+                switch (GetLowerCaseExtension(path)) {
                     case ".gif":
                         decoder = new GifBitmapDecoder(new Uri(path), BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
                         return BitmapToImageArray(decoder, isBayered, imageDataFactory);
@@ -620,14 +588,22 @@ namespace NINA.Image.ImageData {
                 throw new FileNotFoundException();
             }
 
-            var supportedExtensions = new Regex(@".*\.(gif|tiff?|jpe?g|[dp]ng|xisf|fits?|cr[23]|nef|ra[fw]|pef|arw|orf)", RegexOptions.IgnoreCase);
-            return supportedExtensions.IsMatch(path);
+            var supportedExtensions = new Regex(@"\.(gif|tiff?|jpe?g|[dp]ng|xisf|fits?|fts|fz|cr[23]|nef|ra[fw]|pef|arw|orf|rw2)$");
+            return supportedExtensions.IsMatch(GetLowerCaseExtension(path));
+        }
+
+        /// <summary>
+        /// Lower cases the extension the same way in every culture. FITS in upper case is F\u0130TS when a tool created the name in Turkish.
+        /// </summary>
+        private static string GetLowerCaseExtension(string path) {
+            return Path.GetExtension(path).ToLowerInvariant().Replace('\u0130', 'i');
         }
 
         private static async Task<IImageData> RawToImageArray(string path, int bitDepth, IRawConverter rawConverter, CancellationToken ct) {
-            using (var fs = new FileStream(path, FileMode.Open)) {
-                using (var ms = new MemoryStream()) {
-                    await fs.CopyToAsync(ms);
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read)) {
+                var bytes = new byte[fs.Length];
+                await fs.ReadExactlyAsync(bytes, ct);
+                using (var ms = new RawBytesStream(bytes)) {
                     var rawType = Path.GetExtension(path).ToLower().Substring(1);
                     var data = await rawConverter.Convert(s: ms, bitDepth: bitDepth, bitScaling: false, rawType: rawType, metaData: new ImageMetaData(), token: ct);
                     return data;

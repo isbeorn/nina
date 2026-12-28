@@ -56,8 +56,15 @@ This allows you to safely return to a stable release if needed.
 - Fixed a freeze that could occur when a light exposure with new settings was added to the exposure list of a target.
 - FITS headers now write observer site latitude, longitude, and site name correctly when those values are present.
 - XISF metadata import now reads Bayer offsets, focal ratio, target coordinates, and wind speed/gust units correctly.
+- Images with invalid metadata entries, for example from a plugin or a driver, are now saved without the invalid entries.
+- A failed save no longer leaves partial files behind, except with the CFitsio FITS writer.
+- Fixed loading of FITS images with more than two axes.
+- Loading an incomplete FITS file now reports an error.
+- Images with upper case extensions such as `.FITS` can now be loaded with Turkish regional settings, and the camera simulator also recognizes `.fts`, `.rw2` and `.fz` files.
 - Manual rotator moves now clean up their moving state correctly when the rotation prompt is cancelled.
 - Fixed an issue where custom popout windows and message boxes could briefly render incorrectly when opened.
+- Fixed loading of read-only camera RAW files.
+- File names of DSLR images with the sensor temperature now also show temperatures below zero, and they no longer keep the placeholder when a file with the same name exists.
 - Firmware version is now correctly displayed for certain QHY camera models.
 - Image save failures in the asynchronous save queue now raise a persistent notification and are forwarded into the active sequence failure event stream.
 - Images are now saved even when their preview fails, for example because of low memory.
@@ -72,6 +79,7 @@ This allows you to safely return to a stable release if needed.
 
 ## Improvements
 - XISF images with ZLIB compression are saved 3 to 5 times faster at the same compression level, using the zlib built into .NET for saving and reading. The file format does not change.
+- Images are saved faster and with less memory. A 26 megapixel image is saved about 9 times faster as FITS, 7 times faster as uncompressed XISF and 2 times faster as XISF with LZ4 compression and byte shuffling.
 - Plugins can now provide primary and blind plate solvers, including optional embedded settings. Profiles retain unavailable plugin selections and report an error only when those solvers are used.
 - The new control `CoalescingPlot` can replace the OxyPlot `Plot` in XAML. It draws only once when several series, axes or annotations change together, and not while it is hidden.
 - **Equipment hubs**
@@ -100,6 +108,7 @@ This allows you to safely return to a stable release if needed.
 - Debayer algorithm has been optimized to work fast even on older CPUs
 - Star detection and image statistics calculations have been optimized to process pixels in parallel using SIMD vectorization, resulting in a significant speedup on most CPUs.
 - DSLR RAW conversion now uses LibRaw instead of the legacy DCRaw and FreeImage converters.
+- DSLR images with the sensor temperature in the file name are saved much faster, because N.I.N.A. no longer starts exiftool for every image.
 - Native Nikon and Canon camera drivers can now be configured to use the file format selection, such as FITS or XISF, instead of always saving native camera RAW files.
 - Sky brightness readings in the Weather device windows have been increased from 2 decimal places to 5 so that measurements obtained in low light conditions are adequately displayed.
 - Improved Sky Atlas search performance.

@@ -11,75 +11,123 @@ namespace NINA.Image.FileFormat.FITS {
     public class CFitsioFITS {
         private readonly nint filePtr;
 
-        private CFitsioFITS(string filePath, COMPRESSION compression) {
-            CfitsioNative.fits_create_diskfile(out var ptr, filePath, out var status);
-            CheckStatus("fits_create_diskfile", status);
-            this.filePtr = ptr;
+        private delegate int PixelWriter(nint filePtr, long numberOfPixels, out int status);
 
-            if (compression != COMPRESSION.NOCOMPRESS) {
-                CfitsioNative.fits_set_compression_type(ptr, compression, out status);
-                CheckStatus("fits_set_compression_type", status);
+        /// <remarks>
+        /// When a card does not fit into the header anymore, cfitsio inserts a block and moves everything behind it. With metadata at hand the
+        /// complete header is therefore written before the pixels.
+        /// </remarks>
+        private CFitsioFITS(string filePath, BITPIX bitpix, int width, int height, COMPRESSION compression, PixelWriter writePixels, ImageMetaData metaData = null) {
+            CfitsioNative.fits_create_diskfile(out filePtr, filePath, out var status);
+            CheckStatus("fits_create_diskfile", status);
+
+            try {
+                if (compression != COMPRESSION.NOCOMPRESS) {
+                    CfitsioNative.fits_set_compression_type(filePtr, compression, out status);
+                    CheckStatus("fits_set_compression_type", status);
+                }
+
+                CfitsioNative.fits_create_img(filePtr, bitpix, 2, new int[] { width, height }, out status);
+                CheckStatus("fits_create_img", status);
+
+                IGenericMetaDataHeader[] genericHeaders = metaData?.GetValidGenericHeaders();
+                bool isHeaderFirst = metaData != null && !genericHeaders.Any(DescribesPixelData);
+                if (isHeaderFirst) {
+                    TryPopulateHeaderCards(metaData, genericHeaders);
+                    // Close adds the cards CHECKSUM and DATASUM. Without space for them the file is only written slower.
+                    CfitsioNative.fits_set_hdrsize(filePtr, 2, out status);
+                    LogErrorStatus("fits_set_hdrsize", status);
+                }
+
+                writePixels(filePtr, width * height, out status);
+                CheckStatus("fits_write_img", status);
+
+                if (metaData != null && !isHeaderFirst) {
+                    TryPopulateHeaderCards(metaData, genericHeaders);
+                }
+            } catch {
+                // The caller gets no instance to close, so the file handle has to be released here
+                CfitsioNative.fits_close_file(filePtr, out _);
+                throw;
             }
         }
 
-        public CFitsioFITS(string filePath, ushort[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.USHORT_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img(filePtr, CfitsioNative.DATATYPE.TUSHORT, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, ushort[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, data, width, height, compression, null) {
         }
 
-        public CFitsioFITS(string filePath, uint[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.ULONG_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_uint(filePtr, CfitsioNative.DATATYPE.TUINT, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        /// <summary>
+        /// Writes the pixels and the header cards of the metadata
+        /// </summary>
+        internal CFitsioFITS(string filePath, ushort[] data, int width, int height, COMPRESSION compression, ImageMetaData metaData)
+            : this(filePath, BITPIX.USHORT_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img(file, DATATYPE.TUSHORT, 1, count, data, out status), metaData) {
         }
 
-        public CFitsioFITS(string filePath, int[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.LONG_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_int(filePtr, CfitsioNative.DATATYPE.TINT, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, uint[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.ULONG_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_uint(file, DATATYPE.TUINT, 1, count, data, out status)) {
         }
 
-        public CFitsioFITS(string filePath, float[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.FLOAT_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_float(filePtr, CfitsioNative.DATATYPE.TDOUBLE, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        public CFitsioFITS(string filePath, int[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, data, width, height, compression, null) {
         }
 
-        public CFitsioFITS(string filePath, double[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS) : this(filePath, compression) {
-            CfitsioNative.fits_create_img(filePtr, CfitsioNative.BITPIX.DOUBLE_IMG, 2, new int[] { width, height }, out var status);
-            CheckStatus("fits_create_img", status);
-            CfitsioNative.fits_write_img_double(filePtr, CfitsioNative.DATATYPE.TDOUBLE, 1, width * height, data, out status);
-            CheckStatus("fits_write_img", status);
+        /// <summary>
+        /// Writes the pixels and the header cards of the metadata
+        /// </summary>
+        internal CFitsioFITS(string filePath, int[] data, int width, int height, COMPRESSION compression, ImageMetaData metaData)
+            : this(filePath, BITPIX.LONG_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_int(file, DATATYPE.TINT, 1, count, data, out status), metaData) {
+        }
+
+        public CFitsioFITS(string filePath, float[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.FLOAT_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_float(file, DATATYPE.TFLOAT, 1, count, data, out status)) {
+        }
+
+        public CFitsioFITS(string filePath, double[] data, int width, int height, COMPRESSION compression = COMPRESSION.NOCOMPRESS)
+            : this(filePath, BITPIX.DOUBLE_IMG, width, height, compression,
+                  (nint file, long count, out int status) => CfitsioNative.fits_write_img_double(file, DATATYPE.TDOUBLE, 1, count, data, out status)) {
+        }
+
+        /// <summary>
+        /// Keywords that cfitsio itself uses to describe, scale, compress or checksum the data. They can come from a loaded file.
+        /// Written before the pixels they would change how the pixels are stored. All table keywords start with T and all compression keywords with Z.
+        /// cfitsio removes the prefix HIERARCH from short keywords, so it can hide any of them.
+        /// </summary>
+        private static bool DescribesPixelData(IGenericMetaDataHeader header) {
+            string keyword = header.Key.Trim().ToUpperInvariant();
+            return keyword.StartsWith('T')
+                || keyword.StartsWith('Z')
+                || keyword.StartsWith("NAXIS", StringComparison.Ordinal)
+                || keyword.StartsWith("HIERARCH", StringComparison.Ordinal)
+                || keyword is "SIMPLE" or "BITPIX" or "EXTEND" or "BZERO" or "BSCALE" or "BLANK" or "PCOUNT" or "GCOUNT" or "GROUPS" or "XTENSION" or "END" or "CHECKSUM" or "DATASUM";
         }
 
         public void AddHeader(string keyword, string value, string comment) {
             CfitsioNative.fits_update_key_str(filePtr, keyword, value, comment, out var status);
-            LogErrorStatus("fits_update_key_str", status);
+            LogErrorStatus($"fits_update_key_str for {keyword}", status);
         }
 
         public void AddHeader(string keyword, uint value, string comment) {
             CfitsioNative.fits_update_key_lng(filePtr, keyword, value, comment, out var status);
-            LogErrorStatus("fits_update_key_lng", status);
+            LogErrorStatus($"fits_update_key_lng for {keyword}", status);
         }
 
         public void AddHeader(string keyword, int value, string comment) {
             CfitsioNative.fits_update_key_lng(filePtr, keyword, value, comment, out var status);
-            LogErrorStatus("fits_update_key_lng", status);
+            LogErrorStatus($"fits_update_key_lng for {keyword}", status);
         }
 
         public void AddHeader(string keyword, double value, string comment) {
             CfitsioNative.fits_update_key_dbl(filePtr, keyword, ref value, comment, out var status);
-            LogErrorStatus("fits_update_key_dbl", status);
+            LogErrorStatus($"fits_update_key_dbl for {keyword}", status);
         }
 
         public void AddHeader(string keyword, bool value, string comment) {
             CfitsioNative.fits_update_key_log(filePtr, keyword, value ? 1 : 0, comment, out var status);
-            LogErrorStatus("fits_update_key_log", status);
+            LogErrorStatus($"fits_update_key_log for {keyword}", status);
         }
 
         public void AddHeader(string keyword, DateTime value, string comment) {
@@ -97,6 +145,24 @@ namespace NINA.Image.FileFormat.FITS {
         }
 
         public void PopulateHeaderCards(ImageMetaData metaData) {
+            AddMetaDataCards(metaData);
+            AddGenericHeaders(metaData.GetValidGenericHeaders());
+        }
+
+        /// <summary>
+        /// Adds as many cards as possible. The pixels must be saved whatever is wrong with the metadata, so errors are only logged.
+        /// </summary>
+        private void TryPopulateHeaderCards(ImageMetaData metaData, IGenericMetaDataHeader[] genericHeaders) {
+            try {
+                AddMetaDataCards(metaData);
+            } catch (Exception ex) {
+                Logger.Error("The image is saved with an incomplete FITS header", ex);
+            }
+
+            AddGenericHeaders(genericHeaders);
+        }
+
+        private void AddMetaDataCards(ImageMetaData metaData) {
             if (!string.IsNullOrWhiteSpace(metaData.Image.ImageType)) {
                 var imageType = metaData.Image.ImageType;
                 if (imageType == "SNAPSHOT") { imageType = "LIGHT"; }
@@ -224,10 +290,10 @@ namespace NINA.Image.FileFormat.FITS {
             if (!double.IsNaN(metaData.Observer.Elevation)) {
                 AddHeader("SITEELEV", metaData.Observer.Elevation, "[m] Observation site elevation");
             }
-            if (!double.IsNaN(metaData.Observer.Elevation)) {
+            if (!double.IsNaN(metaData.Observer.Latitude)) {
                 AddHeader("SITELAT", metaData.Observer.Latitude, "[deg] Observation site latitude");
             }
-            if (!double.IsNaN(metaData.Observer.Elevation)) {
+            if (!double.IsNaN(metaData.Observer.Longitude)) {
                 AddHeader("SITELONG", metaData.Observer.Longitude, "[deg] Observation site longitude");
             }
             if (!string.IsNullOrEmpty(metaData.Observer.Name)) {
@@ -236,7 +302,7 @@ namespace NINA.Image.FileFormat.FITS {
             if (!string.IsNullOrEmpty(metaData.Observer.Observatory)) {
                 AddHeader("OBSERVAT", metaData.Observer.Observatory, "Observatory name");
             }
-            if (!string.IsNullOrEmpty(metaData.Observer.Name)) {
+            if (!string.IsNullOrEmpty(metaData.Observer.Site)) {
                 AddHeader("SITENAME", metaData.Observer.Site, "Observatory site name");
             }
 
@@ -367,9 +433,11 @@ namespace NINA.Image.FileFormat.FITS {
 
             AddHeader("EQUINOX", 2000.0d, "Equinox of celestial coordinate system");
             AddHeader("SWCREATE", string.Format("N.I.N.A. {0} ({1})", CoreUtil.Version, DllLoader.IsX86() ? "x86" : "x64"), "Software that created this file");
+        }
 
+        private void AddGenericHeaders(IGenericMetaDataHeader[] genericHeaders) {
             var reserved = new string[] { "SIMPLE", "BITPIX", "NAXIS", "NAXIS1", "NAXIS2", "BZERO", "EXTEND" };
-            foreach (var elem in metaData.GenericHeaders) {
+            foreach (var elem in genericHeaders) {
                 if (reserved.Any(elem.Key.Contains)) { continue; }
                 switch (elem) {
                     case StringMetaDataHeader s:

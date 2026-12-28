@@ -18,17 +18,42 @@ using NINA.Core.Utility;
 using System;
 using System.IO;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace NINA.Image.FileFormat.XISF {
 
     public class XISFData {
+        // The data block is the start of one of these buffers. Both are null when it is identical to the pixels and nobody asked for a copy.
+        private byte[] block;
+        private unsafe void* nativeBlock;
+        private readonly int blockLength;
+        private readonly Array pixels;
 
         /// <summary>
         /// Image data array
         /// </summary>
-        public byte[] Data { get; }
+        public byte[] Data {
+            get {
+                if (block?.Length != blockLength) {
+                    block = Block.ToArray();
+                }
+
+                return block;
+            }
+        }
+
+        private unsafe ReadOnlySpan<byte> Block {
+            get {
+                if (nativeBlock != null) {
+                    return new ReadOnlySpan<byte>(nativeBlock, blockLength);
+                }
+
+                return block == null ? AsBytes(pixels) : block.AsSpan(0, blockLength);
+            }
+        }
 
         /// <summary>
         /// Uncompressed array size in bytes
@@ -75,44 +100,58 @@ namespace NINA.Image.FileFormat.XISF {
         /// </summary>
         public string Checksum { get; private set; }
 
-        public XISFData(ushort[] data, FileSaveInfo fileSaveInfo) {
-            CompressionType = fileSaveInfo.XISFCompressionType;
-            ChecksumType = fileSaveInfo.XISFChecksumType; ;
-            ByteShuffling = fileSaveInfo.XISFByteShuffling;
-            ShuffleItemSize = sizeof(ushort);
-
-
-            /*
-             * Convert the data array into a byte[]
-             * From here onwards we deal in byte arrays only
-             */
-            byte[] byteArray = new byte[data.Length * ShuffleItemSize];
-            Buffer.BlockCopy(data, 0, byteArray, 0, data.Length * ShuffleItemSize);
-
-            Data = PrepareArray(byteArray);
-            Size = (uint)data.Length * sizeof(ushort);
-            CompressedSize = CompressionType == XISFCompressionTypeEnum.NONE ? 0 : (uint)Data.Length;
+        public XISFData(ushort[] data, FileSaveInfo fileSaveInfo) : this(data, sizeof(ushort), fileSaveInfo, copyPixels: true) {
         }
 
-        public XISFData(int[] data, FileSaveInfo fileSaveInfo) : this(Array.ConvertAll(data, item => (uint)item), fileSaveInfo) {
+        public XISFData(int[] data, FileSaveInfo fileSaveInfo) : this(data, sizeof(uint), fileSaveInfo, copyPixels: true) {
         }
 
-        public XISFData(uint[] data, FileSaveInfo fileSaveInfo) {
+        public XISFData(uint[] data, FileSaveInfo fileSaveInfo) : this(data, sizeof(uint), fileSaveInfo, copyPixels: true) {
+        }
+
+        /// <param name="data">Array of 16 or 32 bit pixels</param>
+        /// <param name="itemSize">Size of one pixel in bytes</param>
+        /// <param name="fileSaveInfo">Compression and checksum to use</param>
+        /// <param name="copyPixels">
+        /// False when the pixels do not change until the data is saved. An uncompressed block then needs no memory of its own
+        /// and a compressed one can be in native memory, which the caller has to free with <see cref="Free"/>.
+        /// </param>
+        internal XISFData(Array data, int itemSize, FileSaveInfo fileSaveInfo, bool copyPixels) {
             CompressionType = fileSaveInfo.XISFCompressionType;
-            ChecksumType = fileSaveInfo.XISFChecksumType; ;
+            ChecksumType = fileSaveInfo.XISFChecksumType;
             ByteShuffling = fileSaveInfo.XISFByteShuffling;
-            ShuffleItemSize = sizeof(uint);
+            ShuffleItemSize = itemSize;
 
-            /*
-             * Convert the data array into a byte[]
-             * From here onwards we deal in byte arrays only
-             */
-            byte[] byteArray = new byte[data.Length * ShuffleItemSize];
-            Buffer.BlockCopy(data, 0, byteArray, 0, data.Length * ShuffleItemSize);
+            ReadOnlySpan<byte> pixelBytes = AsBytes(data);
+            Size = (uint)pixelBytes.Length;
 
-            Data = PrepareArray(byteArray);
-            Size = (uint)data.Length * sizeof(uint);
-            CompressedSize = CompressionType == XISFCompressionTypeEnum.NONE ? 0 : (uint)Data.Length;
+            try {
+                if (CompressionType != XISFCompressionTypeEnum.NONE) {
+                    blockLength = Compress(pixelBytes, useNativeMemory: !copyPixels);
+                }
+
+                if (CompressionType == XISFCompressionTypeEnum.NONE) {
+                    Free();
+                    pixels = data;
+                    block = copyPixels ? pixelBytes.ToArray() : null;
+                    blockLength = pixelBytes.Length;
+                } else {
+                    CompressedSize = (uint)blockLength;
+                }
+
+                ComputeChecksum();
+            } catch {
+                Free();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Frees the native memory of a compressed block. The data block is not available anymore afterwards.
+        /// </summary>
+        internal unsafe void Free() {
+            NativeMemory.Free(nativeBlock);
+            nativeBlock = null;
         }
 
         /// <summary>
@@ -121,149 +160,119 @@ namespace NINA.Image.FileFormat.XISF {
         /// <param name="s"></param>
         /// <remarks>XISF's default endianess is little endian</remarks>
         internal void Save(Stream s) {
-            s.Write(Data, 0, Data.Length);
+            s.WriteInParts(Block);
+        }
+
+        private static ReadOnlySpan<byte> AsBytes(Array data) {
+            return MemoryMarshal.CreateReadOnlySpan(ref MemoryMarshal.GetArrayDataReference(data), Buffer.ByteLength(data));
         }
 
         /// <summary>
-        /// Convert the ushort array to a byte arraay, compressing with the requested algorithm if required
+        /// Compress the pixels with the requested algorithm. Resets the compression type when the result is bigger than the pixels.
         /// </summary>
-        /// <param name="data"></param>
-        /// <returns>Uncompressed or compressed byte array</returns>
-        private byte[] PrepareArray(byte[] byteArray) {
-            byte[] outArray;
+        /// <returns>Number of bytes in use at the start of the block</returns>
+        private int Compress(ReadOnlySpan<byte> pixelBytes, bool useNativeMemory) {
+            int compressedSize;
 
-            /*
-             * Compress the data block as configured.
-             */
             using (MyStopWatch.Measure($"XISF Compression = {CompressionType}")) {
-                if (CompressionType == XISFCompressionTypeEnum.LZ4) {
-                    if (ByteShuffling) {
-                        CompressionName = "lz4+sh";
-                        byteArray = Shuffle(byteArray, ShuffleItemSize);
-                    } else {
-                        CompressionName = "lz4";
-                    }
-
-                    byte[] tmpArray = new byte[LZ4Codec.MaximumOutputSize(byteArray.Length)];
-                    int compressedSize = LZ4Codec.Encode(byteArray, 0, byteArray.Length, tmpArray, 0, tmpArray.Length, LZ4Level.L00_FAST);
-
-                    outArray = new byte[compressedSize];
-                    Array.Copy(tmpArray, outArray, outArray.Length);
-                    tmpArray = null;
-                } else if (CompressionType == XISFCompressionTypeEnum.LZ4HC) {
-                    if (ByteShuffling) {
-                        CompressionName = "lz4hc+sh";
-                        byteArray = Shuffle(byteArray, ShuffleItemSize);
-                    } else {
-                        CompressionName = "lz4hc";
-                    }
-
-                    byte[] tmpArray = new byte[LZ4Codec.MaximumOutputSize(byteArray.Length)];
-                    int compressedSize = LZ4Codec.Encode(byteArray, 0, byteArray.Length, tmpArray, 0, tmpArray.Length, LZ4Level.L06_HC);
-
-                    outArray = new byte[compressedSize];
-                    Array.Copy(tmpArray, outArray, outArray.Length);
-                    tmpArray = null;
-                } else if (CompressionType == XISFCompressionTypeEnum.ZLIB) {
-                    if (ByteShuffling) {
-                        CompressionName = "zlib+sh";
-                        byteArray = Shuffle(byteArray, ShuffleItemSize);
-                    } else {
-                        CompressionName = "zlib";
-                    }
-
-                    using var compressed = new MemoryStream();
-
-                    using (var zlib = new ZLibStream(compressed, CompressionLevel.SmallestSize)) {
-                        zlib.Write(byteArray, 0, byteArray.Length);
-                    }
-
-                    outArray = compressed.ToArray();
-                } else if (CompressionType == XISFCompressionTypeEnum.ZSTD) {
-                    if (ByteShuffling) {
-                        CompressionName = "zstd+sh";
-                        byteArray = Shuffle(byteArray, ShuffleItemSize);
-                    } else {
-                        CompressionName = "zstd";
-                    }
-
-                    using var compressor = new ZstdSharp.Compressor(1);
-                    outArray = compressor.Wrap(byteArray).ToArray();
-                } else {
-                    outArray = new byte[byteArray.Length];
-                    Array.Copy(byteArray, outArray, outArray.Length);
-                    CompressionName = null;
-                }
+                compressedSize = ByteShuffling
+                    ? ShuffleAndEncode(pixelBytes, useNativeMemory)
+                    : Encode(pixelBytes, useNativeMemory);
             }
 
-            // Revert to the original data array in case the compression is bigger than uncompressed
-            if (outArray.Length > byteArray.Length) {
-                if (ByteShuffling) {
-                    //As the original array is shuffled it needs to be unshuffled again - this scenario should be highly unlikely anyways
-                    outArray = Unshuffle(byteArray, ShuffleItemSize);
-                } else {
-                    outArray = byteArray;
-                }
+            // Revert to the original pixels in case the compression is bigger than uncompressed
+            if (compressedSize > pixelBytes.Length) {
                 CompressionType = XISFCompressionTypeEnum.NONE;
-
                 Logger.Debug("XISF output array is larger after compression. Image will be prepared uncompressed instead.");
+            } else {
+                double percentChanged = (1 - ((double)compressedSize / (double)pixelBytes.Length)) * 100;
+                Logger.Debug($"XISF: {CompressionType} compressed {pixelBytes.Length} bytes to {compressedSize} bytes ({percentChanged.ToString("#.##")}%)");
             }
 
-            if (CompressionType != XISFCompressionTypeEnum.NONE) {
-                double percentChanged = (1 - ((double)outArray.Length / (double)byteArray.Length)) * 100;
-                Logger.Debug($"XISF: {CompressionType} compressed {byteArray.Length} bytes to {outArray.Length} bytes ({percentChanged.ToString("#.##")}%)");
+            return compressedSize;
+        }
+
+        /// <summary>
+        /// The shuffled pixels are as big as the image and not needed after the compression. Native memory is given back right away,
+        /// a managed array would stay until the next full garbage collection.
+        /// </summary>
+        private unsafe int ShuffleAndEncode(ReadOnlySpan<byte> pixelBytes, bool useNativeMemory) {
+            void* scratch = NativeMemory.Alloc((nuint)pixelBytes.Length);
+
+            try {
+                var shuffled = new Span<byte>(scratch, pixelBytes.Length);
+                Shuffle(pixelBytes, shuffled, ShuffleItemSize);
+                int compressedSize = Encode(shuffled, useNativeMemory);
+                CompressionName += "+sh";
+
+                return compressedSize;
+            } finally {
+                NativeMemory.Free(scratch);
+            }
+        }
+
+        private int Encode(ReadOnlySpan<byte> input, bool useNativeMemory) {
+            switch (CompressionType) {
+                case XISFCompressionTypeEnum.LZ4:
+                case XISFCompressionTypeEnum.LZ4HC:
+                    bool isFast = CompressionType == XISFCompressionTypeEnum.LZ4;
+                    CompressionName = isFast ? "lz4" : "lz4hc";
+                    Span<byte> lz4 = AllocateBlock(LZ4Codec.MaximumOutputSize(input.Length), useNativeMemory);
+                    return LZ4Codec.Encode(input, lz4, isFast ? LZ4Level.L00_FAST : LZ4Level.L06_HC);
+
+                case XISFCompressionTypeEnum.ZLIB:
+                    CompressionName = "zlib";
+                    using (var output = new MemoryStream(input.Length)) {
+                        using (var zlib = new ZLibStream(output, CompressionLevel.SmallestSize, leaveOpen: true)) {
+                            zlib.Write(input);
+                        }
+
+                        block = output.GetBuffer();
+                        return (int)output.Length;
+                    }
+
+                case XISFCompressionTypeEnum.ZSTD:
+                    CompressionName = "zstd";
+                    using (var compressor = new ZstdSharp.Compressor(1)) {
+                        Span<byte> zstd = AllocateBlock(ZstdSharp.Compressor.GetCompressBound(input.Length), useNativeMemory);
+                        return compressor.Wrap(input, zstd);
+                    }
+
+                default:
+                    throw new InvalidOperationException($"Unknown XISF compression {CompressionType}");
+            }
+        }
+
+        /// <summary>
+        /// The upper bound of the compressed size is bigger than the image. Native memory only occupies the part that is written
+        /// and is given back right after the image is saved.
+        /// </summary>
+        private unsafe Span<byte> AllocateBlock(int size, bool useNativeMemory) {
+            if (!useNativeMemory) {
+                block = GC.AllocateUninitializedArray<byte>(size);
+                return block;
             }
 
-            /*
-             * Checksum the data block as configured.
-             * If the data block is compressed, we always checksum the compressed form, not the uncompressed form.
-             */
+            nativeBlock = NativeMemory.Alloc((nuint)size);
+            return new Span<byte>(nativeBlock, size);
+        }
+
+        /// <summary>
+        /// Checksum the data block as configured.
+        /// If the data block is compressed, we always checksum the compressed form, not the uncompressed form.
+        /// </summary>
+        private void ComputeChecksum() {
             using (MyStopWatch.Measure($"XISF Checksum = {ChecksumType}")) {
-                switch (ChecksumType) {
-                    case XISFChecksumTypeEnum.SHA1:
-                        SHA1 sha1 = SHA1.Create();
-                        Checksum = GetStringFromHash(sha1.ComputeHash(outArray));
-                        ChecksumName = "sha-1";
-                        sha1.Dispose();
-                        break;
-
-                    case XISFChecksumTypeEnum.SHA256:
-                        SHA256 sha256 = SHA256.Create();
-                        Checksum = GetStringFromHash(sha256.ComputeHash(outArray));
-                        ChecksumName = "sha-256";
-                        sha256.Dispose();
-                        break;
-
-                    case XISFChecksumTypeEnum.SHA512:
-                        SHA512 sha512 = SHA512.Create();
-                        Checksum = GetStringFromHash(sha512.ComputeHash(outArray));
-                        ChecksumName = "sha-512";
-                        sha512.Dispose();
-                        break;
-
-                    case XISFChecksumTypeEnum.SHA3_256:
-                        SHA3_256 sha3_256 = SHA3_256.Create();
-                        Checksum = GetStringFromHash(sha3_256.ComputeHash(outArray));
-                        ChecksumName = "sha3-256";
-                        sha3_256.Dispose();
-                        break;
-
-                    case XISFChecksumTypeEnum.SHA3_512:
-                        SHA3_512 sha3_512 = SHA3_512.Create();
-                        Checksum = GetStringFromHash(sha3_512.ComputeHash(outArray));
-                        ChecksumName = "sha3-512";
-                        sha3_512.Dispose();
-                        break;
-
-                    case XISFChecksumTypeEnum.NONE:
-                    default:
-                        Checksum = null;
-                        ChecksumName = null;
-                        break;
-                }
+                (ChecksumName, byte[] hash) = ChecksumType switch {
+                    XISFChecksumTypeEnum.SHA1 => ("sha-1", SHA1.HashData(Block)),
+                    XISFChecksumTypeEnum.SHA256 => ("sha-256", SHA256.HashData(Block)),
+                    XISFChecksumTypeEnum.SHA512 => ("sha-512", SHA512.HashData(Block)),
+                    XISFChecksumTypeEnum.SHA3_256 => ("sha3-256", SHA3_256.HashData(Block)),
+                    XISFChecksumTypeEnum.SHA3_512 => ("sha3-512", SHA3_512.HashData(Block)),
+                    _ => (null, null)
+                };
+                Checksum = hash == null ? null : GetStringFromHash(hash);
             }
-
-            return outArray;
         }
 
         private static string GetStringFromHash(byte[] hash) {
@@ -275,39 +284,81 @@ namespace NINA.Image.FileFormat.XISF {
         }
 
         public static byte[] Shuffle(byte[] unshuffled, int itemSize) {
-            int size = unshuffled.Length;
-            byte[] shuffled = new byte[size];
-            int numberOfItems = size / itemSize;
-            int s = 0;
+            byte[] shuffled = new byte[unshuffled.Length];
+            Shuffle(unshuffled, shuffled, itemSize);
+            return shuffled;
+        }
+
+        /// <summary>
+        /// Groups the bytes of all items by their position inside the item. Bytes after the last complete item are not written.
+        /// </summary>
+        internal static void Shuffle(ReadOnlySpan<byte> unshuffled, Span<byte> shuffled, int itemSize) {
+            int numberOfItems = unshuffled.Length / itemSize;
+            int vectorizedItems = 0;
 
             using (MyStopWatch.Measure("XISF Byte Shuffle")) {
+                if (itemSize == sizeof(ushort) && Vector128.IsHardwareAccelerated) {
+                    var items = MemoryMarshal.Cast<byte, Vector128<ushort>>(unshuffled);
+                    var lowBytes = MemoryMarshal.Cast<byte, Vector128<byte>>(shuffled.Slice(0, numberOfItems));
+                    var highBytes = MemoryMarshal.Cast<byte, Vector128<byte>>(shuffled.Slice(numberOfItems, numberOfItems));
+
+                    for (int i = 0; i < lowBytes.Length; ++i) {
+                        var first = items[2 * i];
+                        var second = items[(2 * i) + 1];
+                        lowBytes[i] = Vector128.Narrow(first, second);
+                        highBytes[i] = Vector128.Narrow(first >>> 8, second >>> 8);
+                    }
+
+                    vectorizedItems = lowBytes.Length * Vector128<byte>.Count;
+                }
+
                 for (int j = 0; j < itemSize; ++j) {
-                    int u = 0 + j;
-                    for (int i = 0; i < numberOfItems; ++i, ++s, u += itemSize) {
+                    int s = (j * numberOfItems) + vectorizedItems;
+                    int u = (vectorizedItems * itemSize) + j;
+                    for (int i = vectorizedItems; i < numberOfItems; ++i, ++s, u += itemSize) {
                         shuffled[s] = unshuffled[u];
                     }
                 }
             }
-
-            return shuffled;
         }
 
         public static byte[] Unshuffle(byte[] shuffled, int itemSize) {
-            int size = shuffled.Length;
-            byte[] unshuffled = new byte[size];
-            int numberOfItems = size / itemSize;
-            int s = 0;
+            byte[] unshuffled = new byte[shuffled.Length];
+            Unshuffle(shuffled, unshuffled, itemSize);
+            return unshuffled;
+        }
+
+        /// <summary>
+        /// Reverts <see cref="Shuffle(ReadOnlySpan{byte}, Span{byte}, int)"/>. Bytes after the last complete item are not written.
+        /// </summary>
+        internal static void Unshuffle(ReadOnlySpan<byte> shuffled, Span<byte> unshuffled, int itemSize) {
+            int numberOfItems = shuffled.Length / itemSize;
+            int vectorizedItems = 0;
 
             using (MyStopWatch.Measure("XISF Byte Unshuffle")) {
+                if (itemSize == sizeof(ushort) && Vector128.IsHardwareAccelerated) {
+                    var lowBytes = MemoryMarshal.Cast<byte, Vector128<byte>>(shuffled.Slice(0, numberOfItems));
+                    var highBytes = MemoryMarshal.Cast<byte, Vector128<byte>>(shuffled.Slice(numberOfItems, numberOfItems));
+                    var items = MemoryMarshal.Cast<byte, Vector128<ushort>>(unshuffled);
+
+                    for (int i = 0; i < lowBytes.Length; ++i) {
+                        var (lowFirst, lowSecond) = Vector128.Widen(lowBytes[i]);
+                        var (highFirst, highSecond) = Vector128.Widen(highBytes[i]);
+                        items[2 * i] = lowFirst | (highFirst << 8);
+                        items[(2 * i) + 1] = lowSecond | (highSecond << 8);
+                    }
+
+                    vectorizedItems = lowBytes.Length * Vector128<byte>.Count;
+                }
+
                 for (int j = 0; j < itemSize; ++j) {
-                    int u = 0 + j;
-                    for (int i = 0; i < numberOfItems; ++i, ++s, u += itemSize) {
+                    int s = (j * numberOfItems) + vectorizedItems;
+                    int u = (vectorizedItems * itemSize) + j;
+                    for (int i = vectorizedItems; i < numberOfItems; ++i, ++s, u += itemSize) {
                         unshuffled[u] = shuffled[s];
                     }
                 }
             }
-
-            return unshuffled;
         }
     }
 }

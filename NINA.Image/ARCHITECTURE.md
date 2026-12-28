@@ -40,12 +40,15 @@ The data flow is explicit in the code:
   The main rendered-image wrapper used by higher layers. It bridges raw image data, WPF bitmap output, star detection, star annotation, stretching, and thumbnail generation.
 - `ImageData/ExposureData.cs`
   Contains the `BaseExposureData` hierarchy and `ExposureDataFactory`.
+  `RawBytesStream` marks the content of a RAW file that NINA read or downloaded itself, so the converter can keep the array as `RAWData`. Bytes from the public exposure data types are copied during the conversion, because a camera plugin may fill its buffer again. Do not wrap them in this type.
 - `ImageData/BaseImageData.cs`
   Hosts the internal image representation and `ImageDataFactory`, and contains the central file load/save path for FITS, XISF, TIFF, RAW, and WIC-backed bitmap formats such as GIF/JPEG/PNG.
 - `ImageAnalysis/StarDetection.cs`
   The built-in star detection implementation used throughout imaging, focusing, and sequence workflows.
 - `FileFormat/FITS/FITS.cs`
-  FITS loader/writer built around the native CFITSIO wrapper.
+  FITS loader built around the native CFITSIO wrapper, and the managed "legacy" writer, which is the default for saving.
+- `FileFormat/FITS/CFitsioFITS.cs`
+  FITS writer built around the native CFITSIO wrapper. Users opt in to it by turning off `FITSUseLegacyWriter`, and only this writer compresses.
 - `FileFormat/XISF/XISF.cs`
   XISF loader/writer with checksum, compression, and attachment handling.
 - `RawConverter/RawConverterFactory.cs`
@@ -71,6 +74,13 @@ The boundary is:
 - parsing, conversion, and in-memory image handling live here
 - runtime deployment of supporting binaries is handled by `NINA`
 - callers should reuse this project's file-format support instead of inventing custom readers/writers elsewhere in the solution
+
+## Saving Contracts
+
+- Metadata never costs the pixels. Every writer skips generic headers without a keyword and logs an entry that it cannot store.
+- Writers only create new files. This lets a failed attempt delete its partial file without touching an existing one, before the save queue tries again. `CFitsioFITS` files are not deleted.
+- `CFitsioFITS` writes the header before the pixels, because CFITSIO otherwise moves the pixels when the header grows. Only a generic header that describes the pixel data, such as `BZERO`, makes it write the header last.
+- Uncompressed XISF files are written straight from the pixel array of the image (`copyPixels: false`), so nobody may write to the array after it was handed over. The public `XISFData` constructors and `XISF.AddAttachedImage` copy, because their callers may change the array before they save.
 
 ## Dependency Position
 

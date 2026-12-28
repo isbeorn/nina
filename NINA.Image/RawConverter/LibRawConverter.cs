@@ -18,7 +18,9 @@ using NINA.Image.ImageData;
 using NINA.Image.Interfaces;
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -33,8 +35,11 @@ namespace NINA.Image.RawConverter {
         // LibRaw 0.22.1 source release: https://www.libraw.org/download
         // LibRaw iparams field semantics: https://www.libraw.org/docs/API-datastruct.html
         private const int ImageSizesOffset = 8;
+        private const int CameraTemperatureOffset = 4792;
+        private const int SensorTemperatureOffset = 4796;
         private const int RawDataOffset = 193768;
         private const int RawImageOffset = 8;
+        private const int ImageParamsMakeOffset = 4;
         private const int ImageParamsColorsOffset = 340;
         private const int ImageParamsFiltersOffset = 344;
         private const int ImageParamsColorDescriptionOffset = 420;
@@ -62,19 +67,8 @@ namespace NINA.Image.RawConverter {
                 using (MyStopWatch.Measure()) {
                     token.ThrowIfCancellationRequested();
 
-                    var rawBytes = s.ToArray();
-                    var handle = GCHandle.Alloc(rawBytes, GCHandleType.Pinned);
-                    var processor = IntPtr.Zero;
-                    try {
-                        processor = LibRawNative.Init(0);
-                        if (processor == IntPtr.Zero) {
-                            throw new InvalidOperationException("LibRaw initialization failed.");
-                        }
-
-                        ThrowIfError(
-                            LibRawNative.OpenBuffer(processor, handle.AddrOfPinnedObject(), (UIntPtr)rawBytes.Length),
-                            "LibRaw open buffer");
-
+                    var rawBytes = s is RawBytesStream owned ? owned.Buffer : s.ToArray();
+                    return Open(rawBytes, processor => {
                         token.ThrowIfCancellationRequested();
 
                         ThrowIfError(LibRawNative.Unpack(processor), "LibRaw unpack");
@@ -82,17 +76,58 @@ namespace NINA.Image.RawConverter {
                         token.ThrowIfCancellationRequested();
 
                         return CreateImageData(processor, rawBytes, rawType, bitDepth, bitScaling, metaData);
-                    } finally {
-                        if (processor != IntPtr.Zero) {
-                            LibRawNative.Close(processor);
-                        }
-
-                        if (handle.IsAllocated) {
-                            handle.Free();
-                        }
-                    }
+                    });
                 }
             }, token);
+        }
+
+        /// <summary>
+        /// Reads the temperature that the camera wrote into its maker notes, without decoding the pixels
+        /// </summary>
+        /// <returns>Degrees Celsius, NaN when the file contains no temperature</returns>
+        internal static float ReadCameraTemperature(byte[] rawBytes) {
+            EnsureDllLoaded();
+            return Open(rawBytes, ReadCameraTemperature);
+        }
+
+        private static float ReadCameraTemperature(IntPtr processor) {
+            // LibRaw calls the only body temperature of Sony files a sensor temperature
+            var make = Marshal.PtrToStringAnsi(IntPtr.Add(LibRawNative.GetImageParams(processor), ImageParamsMakeOffset));
+            var offset = make == "Sony" ? SensorTemperatureOffset : CameraTemperatureOffset;
+            var temperature = BitConverter.Int32BitsToSingle(Marshal.ReadInt32(processor, offset));
+
+            // Pentax and Sony store a signed byte that LibRaw reads as an unsigned one
+            if (temperature > sbyte.MaxValue) {
+                temperature -= 256;
+            }
+
+            // LibRaw reports -1000 when there is no temperature
+            return temperature is >= sbyte.MinValue and <= sbyte.MaxValue ? temperature : float.NaN;
+        }
+
+        private static T Open<T>(byte[] rawBytes, Func<IntPtr, T> read) {
+            var handle = GCHandle.Alloc(rawBytes, GCHandleType.Pinned);
+            var processor = IntPtr.Zero;
+            try {
+                processor = LibRawNative.Init(0);
+                if (processor == IntPtr.Zero) {
+                    throw new InvalidOperationException("LibRaw initialization failed.");
+                }
+
+                ThrowIfError(
+                    LibRawNative.OpenBuffer(processor, handle.AddrOfPinnedObject(), (UIntPtr)rawBytes.Length),
+                    "LibRaw open buffer");
+
+                return read(processor);
+            } finally {
+                if (processor != IntPtr.Zero) {
+                    LibRawNative.Close(processor);
+                }
+
+                if (handle.IsAllocated) {
+                    handle.Free();
+                }
+            }
         }
 
         private static void EnsureDllLoaded() {
@@ -267,7 +302,7 @@ namespace NINA.Image.RawConverter {
         }
 
         private static unsafe CopiedFrame CopyUshortFrame(IntPtr image, ActiveFrame frame, int bitDepth, bool bitScaling) {
-            var pixels = new ushort[frame.Width * frame.Height];
+            var pixels = GC.AllocateUninitializedArray<ushort>(frame.Width * frame.Height);
             var source = (ushort*)image.ToPointer();
             var effectiveBitDepth = NormalizeBitDepth(bitDepth);
             var maxValueForEffectiveBitDepth = GetMaxValueForBitDepth(effectiveBitDepth);
@@ -279,6 +314,15 @@ namespace NINA.Image.RawConverter {
                 for (var y = 0; y < frame.Height; y++) {
                     var sourceRow = source + ((frame.Top + y) * frame.RowStride) + frame.Left;
                     var destinationRow = destination + (y * frame.Width);
+
+                    // Only a row that raises the bit depth needs to be looked at pixel by pixel
+                    var rowMaxValue = CopyRow(sourceRow, destinationRow, frame.Width, shift);
+                    if (rowMaxValue <= maxValueForEffectiveBitDepth) {
+                        maxPixelValue = Math.Max(maxPixelValue, rowMaxValue);
+                        writtenPixels += frame.Width;
+                        continue;
+                    }
+
                     for (var x = 0; x < frame.Width; x++) {
                         var value = sourceRow[x];
                         if (value > maxPixelValue) {
@@ -305,6 +349,34 @@ namespace NINA.Image.RawConverter {
             }
 
             return new CopiedFrame(pixels, maxPixelValue, effectiveBitDepth, bitScaling ? 16 : effectiveBitDepth);
+        }
+
+        /// <summary>
+        /// Copies a row shifted to the left and returns the largest value of the source row
+        /// </summary>
+        // Without this the loop runs unoptimized for the first frames: the runtime has no precompiled code for vector
+        // methods and recompiles them only after many calls, which a capture does not reach quickly
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static unsafe ushort CopyRow(ushort* source, ushort* destination, int length, int shift) {
+            var maxValues = Vector128<ushort>.Zero;
+            var x = 0;
+            for (; x <= length - Vector128<ushort>.Count; x += Vector128<ushort>.Count) {
+                var values = Vector128.Load(source + x);
+                maxValues = Vector128.Max(maxValues, values);
+                Vector128.ShiftLeft(values, shift).Store(destination + x);
+            }
+
+            ushort maxValue = 0;
+            for (var i = 0; i < Vector128<ushort>.Count; i++) {
+                maxValue = Math.Max(maxValue, maxValues.GetElement(i));
+            }
+
+            for (; x < length; x++) {
+                maxValue = Math.Max(maxValue, source[x]);
+                destination[x] = (ushort)(source[x] << shift);
+            }
+
+            return maxValue;
         }
 
         private static unsafe void ShiftCopiedPixelsRight(ushort* pixels, int length, int shift) {
