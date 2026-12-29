@@ -71,5 +71,15 @@ namespace NINA.Test.Utility {
             Assert.That(lastUpdate, Contains.Key("Connected"));
             Assert.That(lastUpdate["Connected"], Is.EqualTo(false));
         }
+
+        [Test]
+        public async Task StopRightAfterRun_EndsTheTimer() {
+            DeviceUpdateTimer timer = new DeviceUpdateTimer(() => new Dictionary<string, object>(), _ => { }, 0.01);
+
+            Task runTask = timer.Run();
+
+            await timer.Stop().WaitAsync(System.TimeSpan.FromSeconds(5));
+            await runTask.WaitAsync(System.TimeSpan.FromSeconds(5));
+        }
     }
 }
