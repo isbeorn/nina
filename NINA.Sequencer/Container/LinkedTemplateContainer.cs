@@ -256,8 +256,16 @@ namespace NINA.Sequencer.Container {
             UpdateReferenceFromTemplate(template);
             ISequenceContainer materializedTemplate = (ISequenceContainer)template.Clone();
             ApplyTargetOverride(materializedTemplate);
+
+            ISequenceItem[] replacedItems = Items.ToArray();
             materializedTemplate.AttachNewParent(this);
             Items = new ObservableCollection<ISequenceItem> { materializedTemplate };
+
+            // After the new contents took over the global symbols, the replaced ones must release their symbols and subscriptions
+            foreach (ISequenceItem item in replacedItems) {
+                item.AttachNewParent(null);
+            }
+
             ObserveMaterializedTarget(GetMaterializedDeepSkyObjectContainer());
             RaisePropertyChanged(nameof(Items));
             RaisePropertyChanged(nameof(IsMaterialized));

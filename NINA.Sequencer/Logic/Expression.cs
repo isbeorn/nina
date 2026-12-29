@@ -631,6 +631,11 @@ namespace NINA.Sequencer.Logic {
                     try {
                         EvaluateNoLock();
                         error = Error;
+                        if (resolved.Count > 0 && !UserSymbol.IsAttachedToRoot(Context)
+                            && resolved.Values.Any(symbol => symbol != null && UserSymbol.IsAttachedToRoot(symbol))) {
+                            // Symbols of the sequence must not keep a detached copy alive. After its attachment it resolves them again.
+                            ReleaseConsumersNoLock();
+                        }
                     } finally {
                         isCollecting = false;
                     }

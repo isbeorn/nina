@@ -1133,6 +1133,7 @@ namespace NINA.Test.Sequencer.Logic {
             Mock<SequenceTrigger> triggerMock = new Mock<SequenceTrigger> { CallBase = true };
             SequenceTrigger trigger = triggerMock.Object;
             root.Add(trigger);
+            trigger.TriggerRunner.AttachNewParent(root);
             LoopCondition condition = new LoopCondition();
             trigger.TriggerRunner.Add(condition);
             Expression expression = new Expression("globalValue + 1", condition) { SymbolBroker = _symbolBroker.Object };

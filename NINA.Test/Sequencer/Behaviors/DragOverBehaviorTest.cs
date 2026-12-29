@@ -202,12 +202,14 @@ namespace NINA.Test.Sequencer.Behaviors {
         [Apartment(ApartmentState.STA)]
         public void MouseLeftObject_CommitsLastDropTargetAndResetsPendingTarget() {
             SetPrivateField("lastDropTarget", DropTargetEnum.Bottom);
+            SetPrivateField("lastAdorner", CreateDragDropAdorner(new object()));
             MouseEventArgs args = new MouseEventArgs(Mouse.PrimaryDevice, 0);
 
             InvokePrivate("MouseLeftObject", element, args);
 
             sut.DropTarget.Should().Be(DropTargetEnum.Bottom);
             GetPrivateField<DropTargetEnum>("lastDropTarget").Should().Be(DropTargetEnum.None);
+            GetPrivateField<DragDropAdorner>("lastAdorner").Should().BeNull();
         }
 
         /// <summary>

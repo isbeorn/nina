@@ -208,6 +208,15 @@ namespace NINA.Sequencer.Behaviors {
             // restore dragoverbehavior if it existed
             dragOverBehavior?.Attach(OriginalParentedObject);
             dropIntoBehavior?.Attach(OriginalParentedObject);
+
+            // The rows of the sidebar live as long as the application, don't keep the last drop target and the image with them
+            detachedForeignBehaviors.Clear();
+            detachedOwnChildrenBehaviors.Clear();
+            selfAndChildren.Clear();
+            hitTestResults.Clear();
+            hitTestDropIntoBehavior = null;
+            draggedOverElement = null;
+            dragDropAdorner = null;
         }
 
         private List<DependencyObject> AllChildren(DependencyObject parent) {
@@ -422,6 +431,7 @@ namespace NINA.Sequencer.Behaviors {
             //Debug.WriteLine("-- DragDropBehavior detached from " + AssociatedObject?.GetHashCode());
 
             if (AssociatedObject != null) {
+                WeakEventManager<FrameworkElement, KeyEventArgs>.RemoveHandler(layoutParent, nameof(layoutParent.KeyDown), AssociatedObject_KeyDown);
                 WeakEventManager<FrameworkElement, MouseEventArgs>.RemoveHandler(AssociatedObject, nameof(AssociatedObject.MouseLeftButtonDown), AssociatedObject_MouseDown);
                 WeakEventManager<FrameworkElement, MouseEventArgs>.RemoveHandler(AssociatedObject, nameof(AssociatedObject.MouseLeftButtonUp), AssociatedObject_MouseUp);
                 WeakEventManager<FrameworkElement, MouseEventArgs>.RemoveHandler(layoutParent, nameof(layoutParent.MouseMove), AssociatedObject_MouseMove);

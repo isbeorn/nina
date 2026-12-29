@@ -142,7 +142,13 @@ namespace NINA.Sequencer.Trigger.Platesolving {
                 domeMediator, domeFollower, new PlateSolverFactoryProxy(), new WindowServiceFactory()) {
                 Coordinates = Coordinates
             };
-            await centerSequenceItem.Execute(progress, token);
+            try {
+                await centerSequenceItem.Execute(progress, token);
+            } finally {
+                // The instruction listens to the coordinates of the trigger until they are taken away from it
+                centerSequenceItem.Coordinates = null;
+            }
+
             LastDistanceArcMinutes = 0.0;
             platesolvingImageFollower.LastCoordinates = null;
         }
