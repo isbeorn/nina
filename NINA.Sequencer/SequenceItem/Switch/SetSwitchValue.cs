@@ -221,7 +221,11 @@ namespace NINA.Sequencer.SequenceItem.Switch {
                 var info = switchMediator.GetInfo();
                 IWritableSwitch target;
                 if (info?.Connected != true) {
-                    WritableSwitches = new ReadOnlyCollection<IWritableSwitch>(CreateDummyList());
+                    // A new list makes the ComboBox clear its selection
+                    if (WritableSwitches.FirstOrDefault() is not DummySwitch) {
+                        WritableSwitches = new ReadOnlyCollection<IWritableSwitch>(CreateDummyList());
+                    }
+
                     target = !HasStableIdentity && switchIndex >= 0 && switchIndex < WritableSwitches.Count
                         ? WritableSwitches[switchIndex] : null;
                     RefreshSelection(target);

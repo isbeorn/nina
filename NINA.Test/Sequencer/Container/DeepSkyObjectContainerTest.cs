@@ -40,6 +40,7 @@ using NINA.Sequencer.SequenceItem.Telescope;
 using NINA.Sequencer.SequenceItem.Utility;
 using NINA.Sequencer.Trigger;
 using NINA.Sequencer.Utility;
+using NINA.Sequencer.Validations;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NINA.WPF.Base.Interfaces.ViewModel;
 using NUnit.Framework;
@@ -452,6 +453,28 @@ namespace NINA.Test.Sequencer.Container {
             clone.Conditions[0].Parent.Should().BeSameAs(clone);
             clone.Triggers.Should().ContainSingle().Which.Should().BeSameAs(triggerClone.Object);
             triggerClone.Verify(x => x.AttachNewParent(clone), Times.Once);
+        }
+
+        [Test]
+        public void Clone_NotifiesChildrenOnlyWhenTheyAreAttached() {
+            DeepSkyObjectContainer sut = CreateSut();
+            sut.Target.TargetName = "M31";
+            sut.Target.InputCoordinates.Coordinates = new Coordinates(Angle.ByHours(1.5), Angle.ByDegree(42), Epoch.J2000);
+            sut.Target.PositionAngle = 33;
+            Mock<ISequenceItem> child = new Mock<ISequenceItem>();
+            Mock<ISequenceItem> childClone = new Mock<ISequenceItem>();
+            Mock<IValidatable> childCloneValidation = childClone.As<IValidatable>();
+            child.Setup(x => x.Clone()).Returns(childClone.Object);
+            sut.Add(child.Object);
+
+            DeepSkyObjectContainer clone = (DeepSkyObjectContainer)sut.Clone();
+
+            childClone.Verify(x => x.AfterParentChanged(), Times.Never);
+            childCloneValidation.Verify(x => x.Validate(), Times.Never);
+            childClone.Verify(x => x.AttachNewParent(clone), Times.Once);
+
+            clone.Target.PositionAngle = 34;
+            childClone.Verify(x => x.AfterParentChanged(), Times.Once);
         }
 
         /// <summary>

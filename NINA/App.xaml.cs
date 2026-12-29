@@ -221,6 +221,7 @@ namespace NINA {
                 profileSelectionWindow.IsEnabled = false;
                 profileSelection.Wait100msNonBlocking();
             }
+            CreateThemeBrushes(Current.Resources);
             _mainWindowViewModel = CompositionRoot.Compose(_profileService, _commandLineOptions);
             var mainWindow = new MainWindow();
             this.MainWindow = mainWindow;
@@ -234,6 +235,14 @@ namespace NINA {
             ProfileService.ActivateInstanceWatcher(_profileService, mainWindow);
 
             StartupActions();
+        }
+
+        // The theme brushes are bound, so they belong to the thread that uses them first. Plugins load on another thread
+        internal static void CreateThemeBrushes(ResourceDictionary resources) {
+            var brushes = resources.MergedDictionaries.First(x => x.Source?.OriginalString.EndsWith("/Brushes.xaml") == true);
+            foreach (var key in brushes.Keys) {
+                _ = brushes[key];
+            }
         }
 
         private void TextBox_GotFocus(object sender, RoutedEventArgs e) {
