@@ -44,6 +44,23 @@ namespace NINA.Test.AstrometryTest {
         }
 
         /// <summary>
+        /// Verifies that a J2000 target is precessed to the instant of the Moon position and not to the current time.
+        /// </summary>
+        [Test]
+        public void SetReferenceDateAndObserver_J2000TargetAtMoonPosition_UsesEpochOfReferenceDate() {
+            DateTime referenceDate = new DateTime(2024, 4, 8, 6, 0, 0, DateTimeKind.Utc);
+            DateTime separationSampleTime = referenceDate.AddHours(12);
+            ObserverInfo observer = new ObserverInfo { Latitude = 29.7604, Longitude = -95.3698, Elevation = 15.0 };
+            NOVAS.SkyPosition moonPosition = AstroUtil.GetMoonPosition(separationSampleTime, observer);
+            Coordinates moonCoordinates = new Coordinates(Angle.ByHours(moonPosition.RA), Angle.ByDegree(moonPosition.Dec), Epoch.JNOW, separationSampleTime);
+            MoonInfo moonInfo = new MoonInfo(moonCoordinates.Transform(Epoch.J2000));
+
+            moonInfo.SetReferenceDateAndObserver(referenceDate, observer);
+
+            moonInfo.Separation.Should().BeLessThan(0.0001);
+        }
+
+        /// <summary>
         /// Verifies the generated lunar altitude curve spans one reference day at six-minute cadence
         /// and reports the same maximum altitude as the sampled data, preserving the charted Moon path.
         /// </summary>
