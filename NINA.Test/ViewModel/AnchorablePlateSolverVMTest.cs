@@ -180,6 +180,19 @@ namespace NINA.Test.ViewModel {
             calls.Should().Equal("track", "track", "track");
         }
 
+        [TestCase(true, Description = "sync requested")]
+        [TestCase(false, Description = "solve only")]
+        public async Task Solve_NoMountConnected_NeverPromptsOrStartsTracking(bool sync) {
+            sut.Sync = sync;
+            sut.UpdateDeviceInfo(new TelescopeInfo { Connected = false });
+            AnswerPrompt(MessageBoxResult.Yes);
+
+            await sut.SolveCommand.ExecuteAsync(null);
+
+            calls.Should().NotContain("prompt").And.NotContain("track");
+            calls.Contains("expose").Should().Be(!sync);
+        }
+
         [Test]
         public void StartTrackingBeforeSync_IsStoredInProfileAndRefreshedOnProfileChange() {
             sut.StartTrackingBeforeSync.Should().BeFalse();

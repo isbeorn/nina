@@ -286,6 +286,11 @@ namespace NINA.ViewModel.Imaging {
         /// </summary>
         /// <returns>False when the solve should not continue</returns>
         private async Task<bool> EnsureTrackingForSync(CancellationToken token) {
+            // Without a mount there is nothing to track. The caller reports a missing mount by itself.
+            if (TelescopeInfo?.Connected != true) {
+                return true;
+            }
+
             var willSync = (Sync || SlewToTarget) && !profileService.ActiveProfile.TelescopeSettings.NoSync;
 
             if (!willSync || TelescopeInfo.TrackingEnabled) {
@@ -319,7 +324,9 @@ namespace NINA.ViewModel.Imaging {
                     return true;
                 }
 
-                await Task.Delay(500, token);
+                if (attempt < 2) {
+                    await Task.Delay(500, token);
+                }
             }
 
             Logger.Error("Mount did not start tracking");
