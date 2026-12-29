@@ -170,8 +170,8 @@ namespace NINA.Equipment.Equipment.MyGuider.MetaGuide {
                         var rawMessage = Encoding.UTF8.GetString(receiveBytes, 0, bytesReceived);
                         var splitMessage = rawMessage.Split(new char[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
-                        var timeoutTokenSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(METAGUIDE_QUEUE_TIMEOUT_MS));
-                        var timeoutOrCancelledTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutTokenSource.Token);
+                        using var timeoutTokenSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(METAGUIDE_QUEUE_TIMEOUT_MS));
+                        using var timeoutOrCancelledTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutTokenSource.Token);
 
                         using (timeoutTokenSource.Token.Register(() => Logger.Error($"MetaGuide queue full"))) {
                             await messageQueue.EnqueueAsync(splitMessage, timeoutOrCancelledTokenSource.Token);

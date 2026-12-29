@@ -78,7 +78,7 @@ namespace NINA.PlateSolving {
                     progress?.Report(new ApplicationStatus() { Status = string.Empty });
                     if (oldFilter != null) {
                         Logger.Info($"Restoring filter to {oldFilter} after capture solve attempt");
-                        var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
                         await filterWheelMediator.ChangeFilter(oldFilter, timeoutCts.Token, progress);
                     }
                 }

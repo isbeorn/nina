@@ -30,12 +30,23 @@ namespace NINA.Equipment.Equipment.MyFilterWheel {
 
         public ManualFilterWheel(IProfileService profileService) {
             this.profileService = profileService;
-            this.profileService.LocaleChanged += ProfileService_LocaleChanged;
+            WatchLocale(profileService, new WeakReference<ManualFilterWheel>(this));
         }
 
-        private void ProfileService_LocaleChanged(object sender, EventArgs e) {
-            RaisePropertyChanged(nameof(Name));
-            RaisePropertyChanged(nameof(Description));
+        /// <summary>
+        /// The profile service must not keep this instance alive, because every device scan creates a new one
+        /// </summary>
+        private static void WatchLocale(IProfileService profileService, WeakReference<ManualFilterWheel> reference) {
+            void LocaleChanged(object sender, EventArgs e) {
+                if (reference.TryGetTarget(out var device)) {
+                    device.RaisePropertyChanged(nameof(Name));
+                    device.RaisePropertyChanged(nameof(Description));
+                } else {
+                    profileService.LocaleChanged -= LocaleChanged;
+                }
+            }
+
+            profileService.LocaleChanged += LocaleChanged;
         }
 
         private bool connected;

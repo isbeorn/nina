@@ -16,6 +16,7 @@ using NINA.Equipment.Interfaces;
 using NINA.Profile.Interfaces;
 using NINA.WPF.Base.ViewModel.Equipment.Focuser;
 using NUnit.Framework;
+using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -68,6 +69,15 @@ namespace NINA.Test.Focuser {
             sut.Position.Should().Be(expectedPosition);
             focuserMock.Object.Position.Should().Be(expectedPosition);
             sut.LastDirection.Should().Be(expectedLastDirection);
+        }
+
+        [Test]
+        public void Disconnect_ReleasesTheDecoratorFromTheDevice() {
+            var sut = new OvershootBacklashCompensationDecorator(profileServiceMock.Object, focuserMock.Object);
+
+            sut.Disconnect();
+
+            focuserMock.VerifyRemove(x => x.PropertyChanged -= It.IsAny<PropertyChangedEventHandler>(), Times.Once);
         }
     }
 }

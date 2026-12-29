@@ -24,6 +24,8 @@ using NINA.Equipment.Equipment.MyGuider.PHD2.PhdEvents;
 namespace NINA.Equipment.Equipment {
 
     public class GuideStepsHistory : BaseINPC {
+        // The largest size that the guider graph offers. Older steps can never be shown again
+        private const int MaximumHistorySize = 400;
 
         public GuideStepsHistory(int historySize, GuiderScaleEnum scale, double maxY) {
             overallGuideSteps = new LinkedList<HistoryStep>();
@@ -196,6 +198,10 @@ namespace NINA.Equipment.Equipment {
         // Dither marks take a place in the list like guide steps, but they are no measurement and never part of the RMS.
         private void AddHistoryStep(HistoryStep step) {
             overallGuideSteps.AddLast(step);
+
+            if (overallGuideSteps.Count > Math.Max(HistorySize, MaximumHistorySize)) {
+                overallGuideSteps.RemoveFirst();
+            }
 
             if (selectedGuideSteps.Count == HistorySize) {
                 var oldest = selectedGuideSteps.First.Value;

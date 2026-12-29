@@ -176,7 +176,7 @@ namespace NINA.PlateSolving {
 
                     // Set an absurdly high timeout, but at least make sure that this cannot go on forever. The existing token may have been cancelled already, so we need
                     // to use a new one
-                    var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+                    using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
                     await filterWheelMediator.ChangeFilter(oldFilter, timeoutCts.Token, progress);
                 }
             }
