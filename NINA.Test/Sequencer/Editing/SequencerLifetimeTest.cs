@@ -246,6 +246,33 @@ namespace NINA.Test.Sequencer.Editing {
             wait.TimeExpression.Value.Should().Be(21);
         }
 
+        [Test]
+        public void DetachedContainer_ReleasesOnlyTheSymbolsOfTheSequence() {
+            using var scope = new CoreEditorTestScope(initializeEditor: false);
+            var global = AddGlobal(scope);
+            var detached = new SequentialContainer();
+            var local = new Constant();
+            local.Expr = new Expression("2", local);
+            detached.Add(local);
+            local.Identifier = "gc_detached_local";
+            var condition = new LoopCondition();
+            detached.Add(condition);
+            var expression = new Expression("gc_saved_global + gc_detached_local", condition) { SymbolBroker = Mock.Of<ISymbolBroker>() };
+            condition.IterationsExpression = expression;
+
+            expression.Evaluate(ignoreRoot: true);
+
+            expression.Value.Should().Be(12);
+            global.Consumers.Should().BeEmpty();
+            local.Consumers.Should().ContainKey(expression);
+            expression.Resolved.Should().ContainSingle().Which.Key.Should().Be("gc_detached_local");
+
+            global.Expr.Definition = "20";
+            expression.Evaluate(ignoreRoot: true);
+
+            expression.Value.Should().Be(22);
+        }
+
         private static GlobalConstant AddGlobal(CoreEditorTestScope scope) {
             var global = new GlobalConstant();
             global.Expr = new Expression("10", global);
