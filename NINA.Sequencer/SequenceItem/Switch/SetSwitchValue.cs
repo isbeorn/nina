@@ -15,6 +15,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Newtonsoft.Json;
 using NINA.Core.Model;
+using NINA.Sequencer.Editing;
 using NINA.Sequencer.Validations;
 using NINA.Core.Utility;
 using NINA.Equipment.Interfaces.Mediator;
@@ -42,7 +43,7 @@ namespace NINA.Sequencer.SequenceItem.Switch {
     [JsonObject(MemberSerialization.OptIn)]
     [UsesExpressions(GenerateValidation = true)]
 
-    public partial class SetSwitchValue : SequenceItem, IValidatable {
+    public partial class SetSwitchValue : SequenceItem, IValidatable, ISequenceCustomPropertyEditProvider {
         private ISwitchMediator switchMediator;
 
         [ImportingConstructor]
@@ -72,7 +73,8 @@ namespace NINA.Sequencer.SequenceItem.Switch {
         public short SwitchIndex {
             get => switchIndex;
             set {
-                if (value > -1) {
+                // Each notification marks the sequence as modified
+                if (value > -1 && value != switchIndex) {
                     switchIndex = value;
                     RaisePropertyChanged();
                 }
@@ -99,16 +101,36 @@ namespace NINA.Sequencer.SequenceItem.Switch {
             set {
                 selectedSwitch = value;
                 var info = switchMediator.GetInfo();
-                if (value != null && !(value is DummySwitch) && info?.Connected == true
-                    && info.WritableSwitches?.Contains(value) == true) {
+                if (value != null && info?.Connected == true && info.WritableSwitches?.Contains(value) == true) {
                     SwitchIndex = (short)info.WritableSwitches.IndexOf(value);
                     CaptureIdentity(value, info);
-                } else if (value is DummySwitch && !HasStableIdentity) {
-                    SwitchIndex = (short)(WritableSwitches?.IndexOf(value) ?? -1);
+                } else if (value != null && WritableSwitches?.Contains(value) == true) {
+                    // A placeholder, or a switch of the last device until the next validation replaces the list.
+                    // The next connected device resolves the index, so a remembered channel must not win over it.
+                    SwitchIndex = (short)WritableSwitches.IndexOf(value);
+                    HubDeviceId = null;
+                    HubChannelId = null;
                 }
 
                 RaisePropertyChanged();
             }
+        }
+
+        bool ISequenceCustomPropertyEditProvider.TryCapturePropertyState(object source, string propertyName, out ISequenceEditSnapshot snapshot) {
+            snapshot = ReferenceEquals(source, this) && propertyName == nameof(SelectedSwitch)
+                ? new SequenceEditSnapshot<(short Index, string DeviceId, short? ChannelId)>(
+                    () => (SwitchIndex, HubDeviceId, HubChannelId),
+                    RestoreTarget,
+                    format: _ => SequenceEditDetails.Value(SelectedSwitch, nameof(ISwitch.Name)))
+                : null;
+            return snapshot != null;
+        }
+
+        private void RestoreTarget((short Index, string DeviceId, short? ChannelId) target) {
+            SwitchIndex = target.Index;
+            HubDeviceId = target.DeviceId;
+            HubChannelId = target.ChannelId;
+            Validate();
         }
 
         private ReadOnlyCollection<IWritableSwitch> writableSwitches;
@@ -226,8 +248,8 @@ namespace NINA.Sequencer.SequenceItem.Switch {
                         WritableSwitches = new ReadOnlyCollection<IWritableSwitch>(CreateDummyList());
                     }
 
-                    target = !HasStableIdentity && switchIndex >= 0 && switchIndex < WritableSwitches.Count
-                        ? WritableSwitches[switchIndex] : null;
+                    // Shows the position of a remembered switch, which itself stays unchanged
+                    target = switchIndex >= 0 && switchIndex < WritableSwitches.Count ? WritableSwitches[switchIndex] : null;
                     RefreshSelection(target);
                     issues.Add(Loc.Instance["LblSwitchNotConnected"]);
                 } else {
