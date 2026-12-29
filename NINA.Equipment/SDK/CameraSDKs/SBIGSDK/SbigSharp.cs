@@ -840,16 +840,18 @@ namespace NINA.Equipment.SDK.CameraSDKs.SBIGSDK.SbigSharp {
                 ParamPtr = ParamGch.AddrOfPinnedObject();
             }
 
-            //
-            // make the call
-            //
-            Error err = SBIGUnivDrvCommand(Command, ParamPtr, IntPtr.Zero);
-            if (Error.CE_NO_ERROR != err)
-                throw new FailedOperation(err);
-
-            // clean up
-            if (IntPtr.Zero != ParamPtr)
-                ParamGch.Free();
+            try {
+                //
+                // make the call
+                //
+                Error err = SBIGUnivDrvCommand(Command, ParamPtr, IntPtr.Zero);
+                if (Error.CE_NO_ERROR != err)
+                    throw new FailedOperation(err);
+            } finally {
+                // clean up
+                if (IntPtr.Zero != ParamPtr)
+                    ParamGch.Free();
+            }
         }
 
         /// <summary>
@@ -870,17 +872,19 @@ namespace NINA.Equipment.SDK.CameraSDKs.SBIGSDK.SbigSharp {
             // pin the output bytes while we pass the buffer to the SBIG SDK
             GCHandle ResultsGch = GCHandle.Alloc(Results, GCHandleType.Pinned);
 
-            //
-            // make the call
-            //
-            Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsGch.AddrOfPinnedObject());
-            if (Error.CE_NO_ERROR != err)
-                throw new FailedOperation(err);
-
-            // clean up
-            ResultsGch.Free();
-            if (IntPtr.Zero != ParamPtr)
-                ParamGch.Free();
+            try {
+                //
+                // make the call
+                //
+                Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsGch.AddrOfPinnedObject());
+                if (Error.CE_NO_ERROR != err)
+                    throw new FailedOperation(err);
+            } finally {
+                // clean up
+                ResultsGch.Free();
+                if (IntPtr.Zero != ParamPtr)
+                    ParamGch.Free();
+            }
         }
 
         /// <summary>
@@ -898,16 +902,18 @@ namespace NINA.Equipment.SDK.CameraSDKs.SBIGSDK.SbigSharp {
                 Marshal.StructureToPtr(Parameters, ParamPtr, false);
             }
 
-            //
-            // make the call
-            //
-            Error err = SBIGUnivDrvCommand(Command, ParamPtr, IntPtr.Zero);
-            if (Error.CE_NO_ERROR != err)
-                throw new FailedOperation(err);
-
-            // clean up
-            if (IntPtr.Zero != ParamPtr)
-                Marshal.FreeHGlobal(ParamPtr);
+            try {
+                //
+                // make the call
+                //
+                Error err = SBIGUnivDrvCommand(Command, ParamPtr, IntPtr.Zero);
+                if (Error.CE_NO_ERROR != err)
+                    throw new FailedOperation(err);
+            } finally {
+                // clean up
+                if (IntPtr.Zero != ParamPtr)
+                    Marshal.FreeHGlobal(ParamPtr);
+            }
         }
 
         /// <summary>
@@ -930,19 +936,21 @@ namespace NINA.Equipment.SDK.CameraSDKs.SBIGSDK.SbigSharp {
             GCHandle ResultsGch = GCHandle.Alloc(Results, GCHandleType.Pinned);
             IntPtr ResultsPtr = ResultsGch.AddrOfPinnedObject();
 
-            //
-            // make the call
-            //
-            Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsPtr);
-            if (Error.CE_NO_ERROR != err)
-                throw new FailedOperation(err);
+            try {
+                //
+                // make the call
+                //
+                Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsPtr);
+                if (Error.CE_NO_ERROR != err)
+                    throw new FailedOperation(err);
 
-            // clean up
-            ResultsGch.Free();
-            if (IntPtr.Zero != ParamPtr)
-                ParamGch.Free();
-
-            return Results;
+                return Results;
+            } finally {
+                // clean up
+                ResultsGch.Free();
+                if (IntPtr.Zero != ParamPtr)
+                    ParamGch.Free();
+            }
         }
 
         /// <summary>
@@ -963,22 +971,22 @@ namespace NINA.Equipment.SDK.CameraSDKs.SBIGSDK.SbigSharp {
             // marshall the output structure
             IntPtr ResultsPtr = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(T)));
 
-            //
-            // make the call
-            //
-            Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsPtr);
-            if (Error.CE_NO_ERROR != err)
-                throw new FailedOperation(err);
+            try {
+                //
+                // make the call
+                //
+                Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsPtr);
+                if (Error.CE_NO_ERROR != err)
+                    throw new FailedOperation(err);
 
-            // un-marshal the output
-            T Results = (T)Marshal.PtrToStructure(ResultsPtr, typeof(T));
-            Marshal.FreeHGlobal(ResultsPtr);
-
-            // clean up
-            if (IntPtr.Zero != ParamPtr)
-                Marshal.FreeHGlobal(ParamPtr);
-
-            return Results;
+                // un-marshal the output
+                return (T)Marshal.PtrToStructure(ResultsPtr, typeof(T));
+            } finally {
+                // clean up
+                Marshal.FreeHGlobal(ResultsPtr);
+                if (IntPtr.Zero != ParamPtr)
+                    Marshal.FreeHGlobal(ParamPtr);
+            }
         }
 
         /// <summary>
@@ -1001,20 +1009,22 @@ namespace NINA.Equipment.SDK.CameraSDKs.SBIGSDK.SbigSharp {
             // pass true to free up any incoming memory, since we're going to overwrite it
             Marshal.StructureToPtr(Results, ResultsPtr, true);
 
-            //
-            // make the call
-            //
-            Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsPtr);
-            if (Error.CE_NO_ERROR != err)
-                throw new FailedOperation(err);
+            try {
+                //
+                // make the call
+                //
+                Error err = SBIGUnivDrvCommand(Command, ParamPtr, ResultsPtr);
+                if (Error.CE_NO_ERROR != err)
+                    throw new FailedOperation(err);
 
-            // Marshall back
-            Marshal.PtrToStructure(ResultsPtr, Results);
-
-            // clean up
-            Marshal.FreeHGlobal(ResultsPtr);
-            if (IntPtr.Zero != ParamPtr)
-                ParamGch.Free();
+                // Marshall back
+                Marshal.PtrToStructure(ResultsPtr, Results);
+            } finally {
+                // clean up
+                Marshal.FreeHGlobal(ResultsPtr);
+                if (IntPtr.Zero != ParamPtr)
+                    ParamGch.Free();
+            }
         }
 
         //

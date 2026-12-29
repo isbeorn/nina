@@ -51,6 +51,7 @@ namespace NINA.Equipment.Equipment.MyFilterWheel {
                 Info.Positions = (uint)Sdk.GetControlValue(QhySdk.CONTROL_ID.CONTROL_CFWSLOTSNUM);
             } else {
                 Logger.Error($"QHYCFW: {Id} suddenly has no filter wheel!");
+                Sdk.Close();
                 return;
             }
 
@@ -69,14 +70,18 @@ namespace NINA.Equipment.Equipment.MyFilterWheel {
 
                 Logger.Debug($"QHYCFW: Connecting to filter wheel {Name}");
                 Sdk.Open(Info.Id);
-                Sdk.InitCamera();
 
-                if (!Sdk.IsCfwPlugged()) {
+                try {
+                    Sdk.InitCamera();
+
+                    if (!Sdk.IsCfwPlugged()) {
+                        string errMessage = $"CFW {Name} is not found on the connected camera!";
+                        Logger.Error($"QHYCFW: " + errMessage);
+                        throw new InvalidOperationException(errMessage);
+                    }
+                } catch {
                     Sdk.Close();
-
-                    string errMessage = $"CFW {Name} is not found on the connected camera!";
-                    Logger.Error($"QHYCFW: " + errMessage);
-                    throw new InvalidOperationException(errMessage);
+                    throw;
                 }
 
                 return Connected = true;

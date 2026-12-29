@@ -175,6 +175,10 @@ namespace NINA.Equipment.Equipment.MyFilterWheel {
 
                     RaiseAllPropertiesChanged();
                 } catch (Exception ex) {
+                    if (!success) {
+                        try { sdk?.Close(); } catch { }
+                    }
+
                     Logger.Error(ex);
                     Notification.ShowError(ex.Message);
                 }
