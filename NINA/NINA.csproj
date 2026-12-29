@@ -451,6 +451,10 @@
   </ItemGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="Switch.System.Windows.Media.EnableHardwareAccelerationInRdp" Value="true" />
+    <!-- WPF removes dead weak event listeners after a garbage collection instead of after every new binding -->
+    <RuntimeHostConfigurationOption Include="Switch.MS.Internal.EnableCleanupSchedulingImprovements" Value="true" />
+    <!-- Without this, WPF waits 300 ms on exit for each background thread that has added a weak event handler -->
+    <RuntimeHostConfigurationOption Include="Switch.MS.Internal.DoNotInvokeInWeakEventTableShutdownListener" Value="true" />
   </ItemGroup>
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
