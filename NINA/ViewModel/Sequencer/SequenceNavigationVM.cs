@@ -106,7 +106,9 @@ namespace NINA.ViewModel.Sequencer {
                 this.simpleSequenceVM = new SimpleSequenceVM(profileService, sequenceMediator, cameraMediator, applicationStatusMediator, nighttimeCalculator, planetariumFactory, framingAssistantVM, applicationMediator, factory);
                 this.sequence2VM = new Sequence2VM(profileService, commandLineOptions, sequenceMediator, applicationMediator, applicationStatusMediator, cameraMediator, factory, symbolBroker, templateLinkResolver);
 
-                await Task.WhenAll(simpleSequenceVM.Initialize(), sequence2VM.Initialize());
+                // One after the other: both clone the prototypes of the factory, and the second one does that off the UI thread
+                await simpleSequenceVM.Initialize();
+                await sequence2VM.Initialize();
 
                 Initialized = true;
 

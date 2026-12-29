@@ -114,5 +114,23 @@ namespace NINA.Test.Utility {
             Assert.That(elapsed, Is.GreaterThanOrEqualTo(TimeSpan.Zero));
             Assert.That(elapsed, Is.LessThan(TimeSpan.FromSeconds(1)));
         }
+
+        [Test]
+        public void DirectoryCleanup_DeletesOnlyFilesOlderThanTheGivenAge() {
+            var directory = Directory.CreateTempSubdirectory().FullName;
+            try {
+                var oldFile = Path.Combine(directory, "old.log");
+                var newFile = Path.Combine(directory, "new.log");
+                File.WriteAllText(oldFile, "");
+                File.WriteAllText(newFile, "");
+                File.SetLastWriteTime(oldFile, DateTime.Now.AddDays(-91));
+
+                CoreUtil.DirectoryCleanup(directory, TimeSpan.FromDays(-90));
+
+                Assert.That(Directory.GetFiles(directory), Is.EqualTo(new[] { newFile }));
+            } finally {
+                Directory.Delete(directory, true);
+            }
+        }
     }
 }

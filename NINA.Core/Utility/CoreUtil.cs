@@ -200,8 +200,7 @@ namespace NINA.Core.Utility {
 
         public static void DirectoryCleanup(string directory, TimeSpan deleteFromNow) {
             try {
-                foreach (var file in Directory.GetFiles(directory)) {
-                    FileInfo fi = new FileInfo(file);
+                foreach (var fi in new DirectoryInfo(directory).GetFiles()) {
                     if (fi.LastWriteTime < DateTime.Now.Add(deleteFromNow)) {
                         try {
                             fi.Delete();

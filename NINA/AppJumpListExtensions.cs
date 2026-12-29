@@ -54,7 +54,6 @@ namespace NINA {
                         x.JumpTask.Description = "Launch N.I.N.A. using profile " + x.Profile.Name;
                     }
                 });
-            jumpList.Apply();
             return jumpList;
         }
     }

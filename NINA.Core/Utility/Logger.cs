@@ -22,7 +22,6 @@ using Serilog.Sinks.File;
 using System.Text;
 using Serilog.Events;
 using System.Globalization;
-using System.Management;
 using System.Runtime.InteropServices;
 
 namespace NINA.Core.Utility {
@@ -82,7 +81,7 @@ namespace NINA.Core.Utility {
             }
 
             try {
-                sb.AppendLine(PadBoth("Total Physical Memory {0} GB", 70, '-', Math.Round(GetTotalPhysicalMemory() / 1024d / 1024d / 1024d, 2).ToString()));
+                sb.AppendLine(PadBoth("Total Physical Memory {0} GB", 70, '-', Math.Round(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 1024d / 1024d / 1024d, 2).ToString()));
             } catch {
                 sb.AppendLine(PadBoth("Unable to determine Physical Memory", 70, '-'));
             }
@@ -90,17 +89,6 @@ namespace NINA.Core.Utility {
             sb.AppendLine(PadBoth("", 70, '-'));
             sb.Append("DATE|LEVEL|SOURCE|MEMBER|LINE|MESSAGE");
             return sb.ToString();
-        }
-
-        private static long GetTotalPhysicalMemory() {
-            ObjectQuery winQuery = new ObjectQuery("SELECT * FROM Win32_ComputerSystem");
-            ManagementObjectSearcher searcher = new ManagementObjectSearcher(winQuery);
-
-            foreach (ManagementObject item in searcher.Get()) {
-                return Convert.ToInt64(item["TotalPhysicalMemory"]);
-            }
-
-            return 0; // Return 0 if the information could not be retrieved
         }
 
         private static string PadBoth(string msg, int length, char paddingChar, params string[] msgParams) {

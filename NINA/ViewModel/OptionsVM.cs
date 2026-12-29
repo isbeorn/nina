@@ -116,7 +116,8 @@ namespace NINA.ViewModel {
 
             var typeFace = ApplicationFontFamily.FamilyTypefaces.FirstOrDefault(x => x.Weight == FontWeight && x.Style == FontStyle && x.Stretch == FontStretch) ?? ApplicationFontFamily.FamilyTypefaces.FirstOrDefault(); ;
             if (typeFace != null) {
-                FamilyTypeface = ApplicationFontFamily.FamilyTypefaces.FirstOrDefault(x => x.Weight == FontWeight && x.Style == FontStyle && x.Stretch == FontStretch);
+                // Not the property, it would save the unchanged font settings
+                familyTypeface = ApplicationFontFamily.FamilyTypefaces.FirstOrDefault(x => x.Weight == FontWeight && x.Style == FontStyle && x.Stretch == FontStretch);
             }
 
             Profiles = CollectionViewSource.GetDefaultView(profileService.Profiles);
