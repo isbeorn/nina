@@ -26,7 +26,17 @@ namespace NINA.View {
 
         public VersionCheckView() {
             InitializeComponent();
-            Loaded += (_, _) => Window.GetWindow(this).Closed += (_, _) => ReleaseBrowser();
+            Loaded += OnLoaded;
+        }
+
+        private void OnLoaded(object sender, RoutedEventArgs e) {
+            if (Window.GetWindow(this) is not { } window) {
+                return;
+            }
+
+            // A theme message of Windows raises Loaded again
+            Loaded -= OnLoaded;
+            window.Closed += (_, _) => ReleaseBrowser();
         }
 
         /// <summary>

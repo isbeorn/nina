@@ -50,6 +50,20 @@ namespace NINA.Test.View {
             }
         }
 
+        [Test]
+        public void Unloaded_WithoutOwnLayout_DoesNotFail() {
+            using var resources = new PluginViewResources();
+            var view = new OverView();
+
+            // AvalonDock replaces a missing layout and a missing root panel
+            view.dockManager.Layout = null;
+            view.dockManager.Layout.RootPanel = null;
+            Action unload = () => view.dockManager.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+
+            view.dockManager.Layout.RootPanel.Should().NotBeNull();
+            unload.Should().NotThrow();
+        }
+
         private static void WaitForDispatcher() {
             Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         }

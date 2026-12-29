@@ -17,6 +17,8 @@ using NINA.Core.Utility;
 using NINA.View;
 using NUnit.Framework;
 using System;
+using System.ComponentModel;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Windows;
@@ -42,6 +44,50 @@ namespace NINA.Test.View {
             GC.Collect();
 
             view.IsAlive.Should().BeFalse();
+        }
+
+        [Test]
+        public void LoadedAgain_SubscribesToTheWindowOnce() {
+            using var resources = new PluginViewResources();
+            var view = new VersionCheckView();
+            var window = new Window { Content = view, Left = -32000, Top = -32000, ShowActivated = false, ShowInTaskbar = false };
+
+            try {
+                window.Show();
+                WaitForDispatcher();
+
+                // A theme message of Windows raises the event again
+                view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+
+                CountClosedHandlers(window).Should().Be(1);
+            } finally {
+                window.Close();
+            }
+        }
+
+        [Test]
+        public void LoadedWithoutWindow_SubscribesAsSoonAsThereIsOne() {
+            using var resources = new PluginViewResources();
+            var view = new VersionCheckView();
+
+            view.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            var window = new Window { Content = view, Left = -32000, Top = -32000, ShowActivated = false, ShowInTaskbar = false };
+
+            try {
+                window.Show();
+                WaitForDispatcher();
+
+                CountClosedHandlers(window).Should().Be(1);
+            } finally {
+                window.Close();
+            }
+        }
+
+        private static int CountClosedHandlers(Window window) {
+            var events = (EventHandlerList)typeof(Window).GetProperty("Events", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(window);
+            object key = typeof(Window).GetField("EVENT_CLOSED", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+
+            return events[key]?.GetInvocationList().Length ?? 0;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
