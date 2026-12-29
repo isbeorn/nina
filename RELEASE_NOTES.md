@@ -63,6 +63,12 @@ This allows you to safely return to a stable release if needed.
 - Trained flat exposure settings now update the exact matching filter, binning, gain, and offset entry instead of accidentally reusing a nearby fallback match.
 - Fixed a freeze that could occur when a light exposure with new settings was added to the exposure list of a target.
 - Fixed a freeze of the sequence editor that could occur when a screen reader or automation tool was running and an instruction contained an invalid value.
+- Fixed memory leaks that made N.I.N.A. need more memory and become slower in long sessions. Panels of the imaging tab, removed targets of the simple sequencer, saved and linked templates, the image list of the framing assistant and closed windows are now released.
+- Changing a target in the advanced sequencer no longer changes the target in the simple sequencer it was created from.
+- Complete sequence files in the template or target folder are no longer loaded in the background, where they replaced global constants and variables of the open sequence.
+- Starting or stopping guiding with PHD2 no longer waits forever when the connection is lost, and a dither during a reconnect no longer counts guide steps twice.
+- A planetarium query no longer keeps a CPU core busy when the program closes the connection early.
+- QHY and FLI cameras and QHY, FLI and ToupTek based filter wheels are now closed when connecting to them fails.
 - Screen readers and automation tools can now reach the content of tabs.
 - FITS headers now write observer site latitude, longitude, and site name correctly when those values are present.
 - XISF metadata import now reads Bayer offsets, focal ratio, target coordinates, and wind speed/gust units correctly.
