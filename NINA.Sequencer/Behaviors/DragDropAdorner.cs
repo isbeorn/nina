@@ -29,6 +29,8 @@ namespace NINA.Sequencer.Behaviors {
         }
 
         protected override void OnRender(DrawingContext drawingContext) {
+            // The image is only as high as the row. The square keeps the pointer on the preview until it has caught up with a fast mouse.
+            drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, thisImg.Width, thisImg.Width));
             drawingContext.DrawImage(thisImg, new Rect(0, 0, thisImg.Width, thisImg.Height));
         }
 
