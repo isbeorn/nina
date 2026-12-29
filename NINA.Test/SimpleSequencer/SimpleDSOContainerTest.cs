@@ -5,6 +5,7 @@ using NINA.Equipment.Interfaces.Mediator;
 using NINA.Sequencer;
 using NINA.Sequencer.Conditions;
 using NINA.Sequencer.Container;
+using NINA.Sequencer.Logic;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NINA.WPF.Base.Interfaces.ViewModel;
 using System;
@@ -12,6 +13,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using NINA.Astrometry;
 using NINA.Astrometry.Interfaces;
 using NINA.Sequencer.SequenceItem.FilterWheel;
 using NINA.Sequencer.SequenceItem.Imaging;
@@ -19,6 +21,14 @@ using NINA.Equipment.Equipment.MyCamera;
 using NINA.Equipment.Equipment.MyGuider;
 using FluentAssertions;
 using NINA.Sequencer.Trigger.Guider;
+using CommunityToolkit.Mvvm.ComponentModel;
+using NINA.Core.Model;
+using NINA.Equipment.Equipment.MyTelescope;
+using NINA.Sequencer.SequenceItem.Telescope;
+using NINA.ViewModel.Sequencer.SimpleSequence;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace NINA.Test.SimpleSequencer {
     [TestFixture]
@@ -65,6 +75,88 @@ namespace NINA.Test.SimpleSequencer {
             factoryMock.Setup(x => x.GetItem<SwitchFilter>()).Returns(() => new SwitchFilter(profileServiceMock.Object, filterWheelMediatorMock.Object));
             factoryMock.Setup(x => x.GetItem<TakeExposure>()).Returns(() => new TakeExposure(profileServiceMock.Object, cameraMediatorMock.Object, imagingMediatorMock.Object, imageSaveMediatorMock.Object, imageHistoryVMMock.Object));
             factoryMock.Setup(x => x.GetTrigger<DitherAfterExposures>()).Returns(() =>   new DitherAfterExposures(guiderMediatorMock.Object, imageHistoryVMMock.Object, profileServiceMock.Object, safetyMonitorMediatorMock.Object));
+        }
+
+        private SimpleDSOContainer CreateSut() {
+            return new SimpleDSOContainer(factoryMock.Object, profileServiceMock.Object, cameraMediatorMock.Object, nighttimeCalculatorMock.Object, framingAssistantVMMock.Object, applicationMediatorMock.Object, planetariumFactoryMock.Object);
+        }
+
+        [Test]
+        public void DroppedTarget_IsNotKeptAliveByItsWatchdog() {
+            var reference = Drop();
+
+            AssertCollected(reference);
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            WeakReference Drop() {
+                var sut = CreateSut();
+                sut.AddSimpleExposure();
+                return new WeakReference(sut);
+            }
+        }
+
+        [Test]
+        public void ClonedExposure_DoesNotKeepItsSourceAlive() {
+            var (reference, clone) = Clone();
+
+            AssertCollected(reference);
+            GC.KeepAlive(clone);
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            (WeakReference, object) Clone() {
+                var source = new SimpleExposure(factoryMock.Object);
+                return (new WeakReference(source), source.Clone());
+            }
+        }
+
+        [Test]
+        public async Task ValidateAndExecute_ReleaseTheCoordinatesOfTheTarget() {
+            factoryMock.Setup(x => x.GetContainer<SequentialContainer>()).Returns(() => new SequentialContainer());
+            factoryMock.Setup(x => x.GetItem<SlewScopeToRaDec>()).Returns(() => new SlewScopeToRaDec(Mock.Of<ITelescopeMediator>(x => x.GetInfo() == new TelescopeInfo()), guiderMediatorMock.Object));
+            var sut = CreateSut();
+            sut.SlewToTarget = true;
+
+            sut.Validate();
+            await sut.Execute(new Progress<ApplicationStatus>(), default);
+
+            typeof(ObservableObject).GetField("PropertyChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(sut.Target.InputCoordinates).Should().BeNull();
+        }
+
+        [Test]
+        public void TransformToDSOContainer_DoesNotShareTheCoordinates() {
+            factoryMock.Setup(x => x.GetContainer<SequentialContainer>()).Returns(() => new SequentialContainer());
+            factoryMock.Setup(x => x.GetContainer<DeepSkyObjectContainer>()).Returns(() => new DeepSkyObjectContainer(
+                profileServiceMock.Object,
+                nighttimeCalculatorMock.Object,
+                framingAssistantVMMock.Object,
+                applicationMediatorMock.Object,
+                planetariumFactoryMock.Object,
+                cameraMediatorMock.Object,
+                filterWheelMediatorMock.Object,
+                Mock.Of<ISymbolBroker>()));
+            factoryMock.Setup(x => x.GetItem<SlewScopeToRaDec>()).Returns(() => new SlewScopeToRaDec(Mock.Of<ITelescopeMediator>(x => x.GetInfo() == new TelescopeInfo()), guiderMediatorMock.Object));
+            var sut = CreateSut();
+            sut.SlewToTarget = true;
+            sut.Target.InputCoordinates.Coordinates = new Coordinates(Angle.ByHours(5), Angle.ByDegree(20), Epoch.J2000);
+
+            var advanced = sut.TransformToDSOContainer();
+            advanced.Target.InputCoordinates.Coordinates = new Coordinates(Angle.ByHours(9), Angle.ByDegree(-10), Epoch.J2000);
+
+            sut.Target.InputCoordinates.Coordinates.RA.Should().BeApproximately(5, 1e-6);
+        }
+
+        private void AssertCollected(WeakReference reference) {
+            // The mock remembers every entity that it returned
+            factoryMock.Invocations.Clear();
+
+            for (int i = 0; i < 50 && reference.IsAlive; i++) {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                Thread.Sleep(10);
+            }
+
+            reference.IsAlive.Should().BeFalse();
         }
 
         [Test]
