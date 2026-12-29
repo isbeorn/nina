@@ -108,6 +108,10 @@ This allows you to safely return to a stable release if needed.
 - The Legacy Sequencer can now reset progress for every target in the current Target Set with one confirmed action.
 - URLs throughout the application can now be copied from their right-click context menu.
 - Charts and loading spinners need less CPU, and charts on hidden tabs are no longer redrawn.
+- N.I.N.A. starts faster and freezes less after the start. With 11 plugins, the window appears after 2.7 instead of 3.7 seconds. The first start after an update gains more, because program and plugin files are checked by virus scanners at the same time.
+- Device lists are filled earlier after the start, and "Connect All Equipment" and "Switch Profile" search for all devices at the same time instead of one after the other.
+- Large sequences load faster, and editing and running them needs less CPU and memory.
+- Switching the profile and closing N.I.N.A. are faster.
 - The simple sequencer's Active Sequence Details now shows the configured camera readout mode when multiple modes are available.
 - Mount Dither can now enforce a configurable minimum movement between exposures, preventing randomly selected offsets that are too small to be useful.
 - ASCOM, Alpaca, Atik, Moravian, PlayerOne, SBIG, SVBony and ASTPAN cameras notice the end of an exposure sooner, which speeds up flats, bias frames and other short exposures.
