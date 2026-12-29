@@ -39,6 +39,9 @@ This allows you to safely return to a stable release if needed.
 - Fixed a wrong picture that appeared when the unlinked stretch was switched on and the shown image was processed again.
 - Fixed the auto stretch of images with an odd width and of images with mostly saturated pixels.
 - The Connect All and Disconnect All commands can no longer run at the same time, preventing conflicting device operations during slow connections.
+- Disconnecting a device right after connecting it no longer hangs.
+- The Sky Atlas now moves on to the next night at noon together with its altitude charts, and a planned date keeps its own twilight times.
+- Fixed an error that could rarely occur while the styles of the user interface were loaded.
 - Cached Offline Sky Map and Sky Atlas image tiles now keep a stable orientation across zoom levels instead of occasionally rotating by 180 degrees.
 - Center After Drift triggers in completed or otherwise inactive sequence containers no longer consume images or publish drift results while a later container is running.
 - Launching N.I.N.A. with a nonexistent `--profileid` now writes an error log and returns a non-zero exit code instead of failing silently.
