@@ -63,9 +63,9 @@ namespace NINA.UITest {
 
         public string ImageDirectory => GetImageDirectory(home);
 
-        public static NinaApp Start(params string[] arguments) {
+        public static NinaApp Start(SwitchSimulator? switches, params string[] arguments) {
             string home = Path.Combine(Path.GetTempPath(), "NINA.UITest", Guid.NewGuid().ToString("N"));
-            string profileId = CreateUserFolders(home);
+            string profileId = CreateUserFolders(home, switches);
             string executable = GetExecutable();
 
             var startInfo = new ProcessStartInfo(executable) {
@@ -135,6 +135,52 @@ namespace NINA.UITest {
             }, $"device {deviceId} in {listId}", DefaultTimeout);
             device.Patterns.SelectionItem.Pattern.Select();
             expansion.Collapse();
+        }
+
+        public void SelectItem(string listId, int index) {
+            var list = Get(listId);
+            var expansion = list.Patterns.ExpandCollapse.Pattern;
+
+            WaitUntil(() => {
+                if (expansion.ExpandCollapseState.Value == ExpandCollapseState.Collapsed) {
+                    expansion.Expand();
+                }
+
+                // The items disappear when the list is replaced
+                var item = list.FindAllDescendants(x => x.ByControlType(ControlType.ListItem)).ElementAtOrDefault(index);
+                item?.Patterns.SelectionItem.Pattern.Select();
+                return item != null;
+            }, $"item {index} in {listId}");
+            expansion.Collapse();
+        }
+
+        /// <summary>
+        /// Waits until the list shows a selected item whose name ends with this text. The list has to publish the shown text as its item status,
+        /// because the items themselves are only known by their type.
+        /// </summary>
+        public void WaitForSelection(string listId, string text) {
+            string? shown = null;
+            try {
+                WaitUntil(() => {
+                    shown = Find(MainWindow, listId)?.Properties.ItemStatus.ValueOrDefault;
+                    return shown?.EndsWith(text) == true;
+                }, $"{text} in {listId}");
+            } catch (TimeoutException ex) {
+                throw new TimeoutException($"{ex.Message} It shows \"{shown}\".", ex);
+            }
+        }
+
+        /// <summary>
+        /// Enters the file name in the save dialog of Windows and confirms it
+        /// </summary>
+        public void SaveFile(string path) {
+            GetInDialog(ControlType.Edit, "1001").Patterns.Value.Pattern.SetValue(path);
+            GetInDialog(ControlType.Button, "1").Patterns.Invoke.Pattern.Invoke();
+
+            // The listed files have numbers as ids too
+            AutomationElement GetInDialog(ControlType type, string id) {
+                return WaitFor(() => MainWindow.FindFirstDescendant(x => x.ByControlType(type).And(x.ByAutomationId(id))), $"{type} {id} in the save dialog", DefaultTimeout);
+            }
         }
 
         /// <summary>
@@ -255,34 +301,48 @@ namespace NINA.UITest {
             return File.Exists(path) ? Path.GetFullPath(path) : throw new FileNotFoundException("NINA has to be built before the UI tests run.", path);
         }
 
-        private static string CreateUserFolders(string home) {
+        private static string CreateUserFolders(string home, SwitchSimulator? switches) {
             string profiles = Path.Combine(GetDataDirectory(home), "Profiles");
             Directory.CreateDirectory(profiles);
             Directory.CreateDirectory(Path.Combine(home, "AppData", "Roaming", "Microsoft", "Windows", "Recent", "CustomDestinations"));
+            Directory.CreateDirectory(Path.Combine(home, "Desktop"));
             Directory.CreateDirectory(Path.Combine(home, "Documents"));
             Directory.CreateDirectory(Path.Combine(home, "Pictures"));
             Directory.CreateDirectory(Path.Combine(home, "Temp"));
             Directory.CreateDirectory(GetImageDirectory(home));
 
             string id = Guid.NewGuid().ToString();
-            CreateProfile(id, GetImageDirectory(home)).Save(Path.Combine(profiles, $"{id}.profile"));
+            CreateProfile(id, GetImageDirectory(home), switches).Save(Path.Combine(profiles, $"{id}.profile"));
             return id;
         }
 
         /// <summary>
         /// Contains only the settings that differ from the defaults. The elements have to be in alphabetical order.
         /// </summary>
-        private static XElement CreateProfile(string id, string imageDirectory) {
+        private static XElement CreateProfile(string id, string imageDirectory, SwitchSimulator? switches) {
             XNamespace profile = "http://schemas.datacontract.org/2004/07/NINA.Profile";
             XNamespace instance = "http://www.w3.org/2001/XMLSchema-instance";
 
             return new XElement(profile + "Profile",
                 new XAttribute(XNamespace.Xmlns + "i", instance),
-                // Nothing answers on this port, so that no device of the network gets into the lists
-                Settings("AlpacaSettings", ("DiscoveryDuration", "0.1"), ("DiscoveryPort", "32999")),
+                // Only the simulator or nothing answers on this port, so that no device of the network gets into the lists
+                switches == null
+                    ? Settings("AlpacaSettings", ("DiscoveryDuration", "0.1"), ("DiscoveryPort", "32999"))
+                    : Settings("AlpacaSettings", ("DiscoveryDuration", "1"), ("DiscoveryPort", $"{switches.DiscoveryPort}")),
                 new XElement(profile + "Id", id),
                 Settings("ImageFileSettings", ("FilePath", imageDirectory), ("FilePattern", "$$IMAGETYPE$$_$$FRAMENR$$"), ("FileType", "FITS")),
-                new XElement(profile + "Name", "UI tests"));
+                new XElement(profile + "Name", "UI tests"),
+                switches == null ? null : CreateSwitchHubSettings());
+
+            XElement CreateSwitchHubSettings() {
+                return new XElement(profile + "SwitchSettings",
+                    new XAttribute(instance + "type", "SwitchSettings"),
+                    new XElement(profile + "HubSettings",
+                        new XElement(profile + "Devices",
+                            Enumerable.Range(0, SwitchSimulator.DeviceCount).Select(device => new XElement(profile + "HubDeviceSettings",
+                                new XElement(profile + "Id", SwitchSimulator.GetDeviceId(device)),
+                                new XElement(profile + "SourceNumber", device + 1))))));
+            }
 
             XElement Settings(string name, params (string Name, string Value)[] values) {
                 return new XElement(profile + name,

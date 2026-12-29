@@ -206,7 +206,7 @@ Select focused local checks for the changed behavior using the [testing map](.ag
 
 For prose-only changes, check links, anchors, moved references and formatting instead of building the application. Skill changes also need metadata/discovery checks; changes to test commands need filter discovery checks. For behavior changes, add or update focused regression coverage and broaden verification when shared contracts, persistence, numerical results or UI integration are affected.
 
-Required upstream CI remains separate from local check selection. The [Build and Test workflow](.github/workflows/build-and-test.yml) runs release-policy tests, restores the solution, builds the application and test projects and runs the unit and UI tests on Windows. UI test failures are reported without failing the workflow until the tests have proven to be stable there. Focused local verification does not waive those checks. Record actual local results and any gaps in the PR; do not claim CI passed before it runs.
+Required upstream CI remains separate from local check selection. The [Build and Test workflow](.github/workflows/build-and-test.yml) runs release-policy tests, restores the solution, builds the application and test projects and runs the unit tests and the UI tests outside of the category `LocalOnly` on Windows. UI test failures are reported without failing the workflow until the tests have proven to be stable there. Focused local verification does not waive those checks. Record actual local results and any gaps in the PR; do not claim CI passed before it runs.
 
 ## Running AUTs in Visual Studio
 

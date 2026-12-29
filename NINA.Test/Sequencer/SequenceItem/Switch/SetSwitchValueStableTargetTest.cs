@@ -9,6 +9,7 @@ using NINA.Equipment.Interfaces;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Sequencer;
 using NINA.Sequencer.Container;
+using NINA.Sequencer.Editing;
 using NINA.Sequencer.SequenceItem.Switch;
 using NINA.Sequencer.Serialization;
 using System.Collections.ObjectModel;
@@ -142,7 +143,7 @@ namespace NINA.Test.Sequencer.SequenceItem.Switch {
             clone.Validate().Should().BeFalse();
             clone.HubDeviceId.Should().Be("driver-b");
             clone.HubChannelId.Should().Be(7);
-            clone.SelectedSwitch.Should().BeNull();
+            clone.SelectedSwitch.Should().BeSameAs(clone.WritableSwitches[1]);
             info.Connected = true;
             var replacement = Channel("driver-b", 7);
             SetChannels(replacement);
@@ -175,6 +176,49 @@ namespace NINA.Test.Sequencer.SequenceItem.Switch {
             item.SwitchIndex.Should().Be(3);
             item.HubDeviceId.Should().BeNull();
             item.HubChannelId.Should().BeNull();
+        }
+
+        [Test]
+        public void UndoOfDisconnectedSelectionRestoresIdentity() {
+            info.Connected = false;
+            var item = new SetSwitchValue(mediator.Object) { SwitchIndex = 1, HubDeviceId = "driver-b", HubChannelId = 7 };
+            item.Validate();
+            var provider = (ISequenceCustomPropertyEditProvider)item;
+            provider.TryCapturePropertyState(item, nameof(item.SelectedSwitch), out var before).Should().BeTrue();
+
+            item.SelectedSwitch = item.WritableSwitches[3];
+
+            item.SwitchIndex.Should().Be(3);
+            item.HubDeviceId.Should().BeNull();
+            item.HubChannelId.Should().BeNull();
+            provider.TryCapturePropertyState(item, nameof(item.SelectedSwitch), out var after).Should().BeTrue();
+
+            before!.Restore();
+
+            before.IsCurrent.Should().BeTrue();
+            item.SwitchIndex.Should().Be(1);
+            item.HubDeviceId.Should().Be("driver-b");
+            item.HubChannelId.Should().Be(7);
+            item.SelectedSwitch.Should().BeSameAs(item.WritableSwitches[1]);
+
+            after!.Restore();
+
+            after.IsCurrent.Should().BeTrue();
+            item.SelectedSwitch.Should().BeSameAs(item.WritableSwitches[3]);
+        }
+
+        [Test]
+        public void RepeatedValidationDoesNotModifyTheSequence() {
+            SetChannels(Channel("driver-a", 0), Channel("driver-b", 7));
+            var root = new SequenceRootContainer();
+            var item = new SetSwitchValue(mediator.Object) { SwitchIndex = 1 };
+            root.Add(item);
+            item.Validate().Should().BeTrue();
+            root.HasChanges[SequenceEntityINPC.defaultChangeSet] = false;
+
+            item.Validate().Should().BeTrue();
+
+            root.HasChanges[SequenceEntityINPC.defaultChangeSet].Should().BeFalse();
         }
 
         [Test]

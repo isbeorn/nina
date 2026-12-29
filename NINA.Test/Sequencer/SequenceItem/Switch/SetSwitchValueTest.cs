@@ -97,7 +97,7 @@ namespace NINA.Test.Sequencer.SequenceItem.Switch {
 
             // The sequencer validates on a background thread
             Task.Run(sut.Validate).Wait();
-            comboBox.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+            comboBox.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
 
             comboBox.SelectedIndex.Should().Be(4);
         }

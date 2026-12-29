@@ -23,15 +23,26 @@ namespace NINA.UITest {
     public abstract class NinaTest {
         private NinaApp? app;
 
+        /// <summary>
+        /// The category of tests that take too long for every pull request. The workflow leaves them out.
+        /// </summary>
+        protected const string LocalOnly = "LocalOnly";
+
         internal NinaApp Nina => app ?? throw new InvalidOperationException("NINA was not started.");
 
         protected void StartNina(params string[] arguments) {
-            app = NinaApp.Start(arguments);
+            app = NinaApp.Start(null, arguments);
+        }
+
+        internal void StartNina(SwitchSimulator switches, params string[] arguments) {
+            app = NinaApp.Start(switches, arguments);
         }
 
         protected void CloseNina(string? confirmation = null) {
             Nina.Close(confirmation).Should().Be(0);
             Nina.GetLoggedErrors().Should().BeEmpty();
+            Nina.CleanUp(false);
+            app = null;
         }
 
         [TearDown]

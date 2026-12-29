@@ -61,7 +61,7 @@ jobs:
     - name: Run UI tests
       continue-on-error: true
       timeout-minutes: 10
-      run: dotnet test NINA.UITest/NINA.UITest.csproj --configuration Debug --no-build --logger "trx;LogFileName=ui-test-results.trx" --results-directory ./TestResults
+      run: dotnet test NINA.UITest/NINA.UITest.csproj --configuration Debug --no-build --filter "TestCategory!=LocalOnly" --logger "trx;LogFileName=ui-test-results.trx" --results-directory ./TestResults
 
     - name: Publish UI test results
       uses: dorny/test-reporter@v3

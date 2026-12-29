@@ -43,7 +43,7 @@ In practice, `NINA` is the composition root for the whole application even thoug
 
 ### Automation Ids
 
-Controls that UI tests and automation tools operate carry `AutomationProperties.AutomationId`, a never localized `Area_Control` name in PascalCase parts such as `Equipment_Camera_Connect`, unique within a window. Set the id where a shared control is used, not in its style; `Connector`, `ImageView` and `CameraControlView` derive their button ids from their own id, and items made from lists bind a stable value such as `ContentId`. Controls without an automation peer, such as the toolkit `SplitButton`, do not expose an id.
+Controls that UI tests and automation tools operate carry `AutomationProperties.AutomationId`, a never localized `Area_Control` name in PascalCase parts such as `Equipment_Camera_Connect`, unique within a window. Set the id where a shared control is used, not in its style; `Connector`, `ImageView` and `CameraControlView` derive their button ids from their own id, and items made from lists bind a stable value such as `ContentId`. The controls of a sequence instruction have a fixed id such as `Sequencer_SetSwitchValue_Switch`, which repeats when the sequence contains the instruction several times. Controls without an automation peer, such as the toolkit `SplitButton`, do not expose an id.
 
 ## Dependency Position
 

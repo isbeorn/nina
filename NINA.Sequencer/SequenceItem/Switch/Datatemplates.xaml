@@ -11,10 +11,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:NINA.Sequencer.SequenceItem.Switch"
+    xmlns:converter="clr-namespace:NINA.View.Sequencer.Converter"
     xmlns:logic="clr-namespace:NINA.Sequencer.Logic"
     xmlns:ninactrl="clr-namespace:NINA.CustomControlLibrary;assembly=NINA.CustomControlLibrary"
     xmlns:ns="clr-namespace:NINA.Core.Locale;assembly=NINA.Core"
     xmlns:view="clr-namespace:NINA.View.Sequencer">
+    <converter:IgnoreClearedSelectionConverter x:Key="IgnoreClearedSelectionConverter" />
     <DataTemplate DataType="{x:Type local:SetSwitchValue}">
         <view:SequenceBlockView>
             <view:SequenceBlockView.SequenceItemContent>
@@ -22,9 +24,11 @@
                     <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblSwitch}" />
                     <ComboBox
                         Margin="5,0,0,0"
+                        AutomationProperties.AutomationId="Sequencer_SetSwitchValue_Switch"
+                        AutomationProperties.ItemStatus="{Binding Text, RelativeSource={RelativeSource Self}}"
                         DisplayMemberPath="Name"
                         ItemsSource="{Binding WritableSwitches}"
-                        SelectedItem="{Binding SelectedSwitch}"
+                        SelectedItem="{Binding SelectedSwitch, Converter={StaticResource IgnoreClearedSelectionConverter}}"
                         SelectedValuePath="Name" />
                     <logic:ExprStepperControl
                         MinWidth="100"
