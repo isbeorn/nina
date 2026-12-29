@@ -18,6 +18,7 @@ using NUnit.Framework.Legacy;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -163,6 +164,24 @@ namespace NINA.Test {
             (other.SunRiseAndSet.Rise ?? throw new AssertionException("Expected sunrise.")).Kind.Should().Be(kind);
             (other.SunRiseAndSet.Set ?? throw new AssertionException("Expected sunset.")).Kind.Should().Be(kind);
             calculator.Calculate(date).Should().BeSameAs(utc);
+        }
+
+        [Test]
+        public void OnReferenceDayChanged_IsRaisedOncePerDay() {
+            var calculator = new NighttimeCalculator(CreateProfileService(52, 13, 0).Object);
+            var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var lastReferenceDate = typeof(NighttimeCalculator).GetField("LastReferenceDate", flags)!;
+            var timerTick = typeof(NighttimeCalculator).GetMethod("OnTimedEvent", flags)!;
+            var raised = 0;
+            calculator.OnReferenceDayChanged += (_, _) => raised++;
+
+            timerTick.Invoke(calculator, [null, null]);
+            raised.Should().Be(0);
+
+            lastReferenceDate.SetValue(calculator, NighttimeCalculator.GetReferenceDate(DateTime.Now).AddDays(-1));
+            timerTick.Invoke(calculator, [null, null]);
+            timerTick.Invoke(calculator, [null, null]);
+            raised.Should().Be(1);
         }
 
         private static void AssertSameEvent(DateTime? actual, DateTime? expected) {

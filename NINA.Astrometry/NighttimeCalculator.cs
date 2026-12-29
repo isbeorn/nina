@@ -41,6 +41,7 @@ namespace NINA.Astrometry {
         private void OnTimedEvent(object source, ElapsedEventArgs e) {
             DateTime referenceDate = NighttimeCalculator.GetReferenceDate(DateTime.Now);
             if (LastReferenceDate != referenceDate) {
+                LastReferenceDate = referenceDate;
                 OnReferenceDayChanged?.Invoke(this, null);
             }
         }

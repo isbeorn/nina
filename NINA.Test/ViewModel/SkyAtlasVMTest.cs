@@ -13,7 +13,11 @@
 #endregion "copyright"
 
 using FluentAssertions;
+using Moq;
 using NINA.Astrometry;
+using NINA.Astrometry.Interfaces;
+using NINA.Astrometry.RiseAndSet;
+using NINA.Profile.Interfaces;
 using NINA.ViewModel;
 using NUnit.Framework;
 using System;
@@ -63,6 +67,39 @@ namespace NINA.Test.ViewModel {
 
             result.Should().BeFalse();
             GetAltitudeCache(dso).Should().BeNull();
+        }
+
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        [NonParallelizable]
+        [TestCase(-1, 0)]
+        [TestCase(5, 5)]
+        [TestCase(-5, -5)]
+        public void ReferenceDayChanged_OnlyThePreviousDayMovesToTheNewNight(int selectedDay, int expectedDay) {
+            var today = NighttimeCalculator.GetReferenceDate(DateTime.Now);
+            var calculator = new Mock<INighttimeCalculator>();
+            var calculated = new ManualResetEventSlim();
+            // Ends the background task of the constructor before it reads the database of the user
+            calculator.Setup(x => x.Calculate(null)).Callback(calculated.Set).Throws<InvalidOperationException>();
+            var sut = new SkyAtlasVM(Mock.Of<IProfileService>(), null, null, null, calculator.Object, null);
+            calculated.Wait(TimeSpan.FromSeconds(10)).Should().BeTrue();
+            calculator.Setup(x => x.Calculate(It.IsAny<DateTime?>())).Returns((DateTime? date) => CreateNight(date ?? today));
+            sut.NighttimeData = CreateNight(today);
+            sut.FilterDate = today.AddDays(selectedDay);
+            sut.SelectedAltitudeTimeFrom = CreateNight(sut.FilterDate).TwilightRiseAndSet.Set!.Value;
+
+            calculator.Raise(x => x.OnReferenceDayChanged += null, EventArgs.Empty);
+
+            var expected = today.AddDays(expectedDay);
+            sut.FilterDate.Should().Be(expected);
+            sut.NighttimeData.ReferenceDate.Should().Be(expected);
+            sut.SelectedAltitudeTimeFrom.Should().Be(CreateNight(expected).TwilightRiseAndSet.Set!.Value);
+            sut.AltitudeTimesFrom.Should().Contain(x => x.Key == sut.SelectedAltitudeTimeFrom);
+        }
+
+        private static NighttimeData CreateNight(DateTime date) {
+            var night = new CustomRiseAndSet(date.AddHours(17), date.AddHours(7));
+            return new NighttimeData(date, date, AstroUtil.MoonPhase.Unknown, null, night, night, night, night, night);
         }
 
         private static object? GetAltitudeCache(DeepSkyObject dso) {
