@@ -206,6 +206,11 @@ namespace NINA.Sequencer {
 
                         foreach (var file in files) {
                             try {
+                                // Loading a complete sequence would start its conditions and replace the global symbols of the open one
+                                if (SequenceFileJsonReader.IsSequence(file)) {
+                                    continue;
+                                }
+
                                 var container = sequenceJsonConverter.DeserializeFromFile(file);
                                 if (container is ISequenceRootContainer) continue;
                                 container.AttachNewParent(null);

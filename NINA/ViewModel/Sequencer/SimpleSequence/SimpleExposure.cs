@@ -219,7 +219,7 @@ namespace NINA.ViewModel.Sequencer.SimpleSequence {
                 trigger.AttachNewParent(clone);
             }
 
-            (clone.GetLoopCondition() as LoopCondition).PropertyChanged += LoopCondition_PropertyChanged;
+            (clone.GetLoopCondition() as LoopCondition).PropertyChanged += clone.LoopCondition_PropertyChanged;
 
             return clone;
         }

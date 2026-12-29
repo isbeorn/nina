@@ -13,6 +13,7 @@
 #endregion "copyright"
 
 using System;
+using System.IO;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -63,6 +64,10 @@ namespace NINA.Core.Utility.TcpRaw {
 
                         while (!waitDone) {
                             length = await stream.ReadAsync(buffer, 0, buffer.Length, token).ConfigureAwait(false);
+                            if (length == 0) {
+                                throw new EndOfStreamException($"{Address}:{Port} closed the connection");
+                            }
+
                             response = Encoding.ASCII.GetString(buffer, 0, length);
                             Logger.Trace($"TcpRaw: Received message: {ToLiteral(response)}");
 

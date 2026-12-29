@@ -47,6 +47,19 @@ namespace NINA.Test {
         }
 
         [Test]
+        public void GuideStepsHistory_OnlyKeepsStepsThatCanBeShown() {
+            var history = new GuideStepsHistory(50, GuiderScaleEnum.PIXELS, 4);
+
+            for (var i = 0; i < 1000; i++) {
+                history.AddGuideStep(new PhdEventGuideStep() { RADistanceRaw = i });
+            }
+            history.HistorySize = 1000;
+
+            history.GuideSteps.Count().Should().Be(400);
+            history.GuideSteps.Last().RADistanceRaw.Should().Be(-999);
+        }
+
+        [Test]
         public void GuideStepsHistory_AddPHDDataPointsTest() {
             var historySize = 100;
             GuideStepsHistory gsh = new GuideStepsHistory(historySize, GuiderScaleEnum.PIXELS, 4);

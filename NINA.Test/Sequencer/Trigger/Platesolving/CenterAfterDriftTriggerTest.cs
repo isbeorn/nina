@@ -12,10 +12,12 @@
 
 #endregion "copyright"
 
+using CommunityToolkit.Mvvm.ComponentModel;
 using FluentAssertions;
 using Moq;
 using NINA.Astrometry;
 using NINA.Core.Enum;
+using NINA.Core.Model;
 using NINA.Core.Model.Equipment;
 using NINA.Equipment.Equipment.MyCamera;
 using NINA.Equipment.Equipment.MyTelescope;
@@ -308,6 +310,19 @@ namespace NINA.Test.Sequencer.Trigger.Platesolving {
             } finally {
                 sut.SequenceBlockTeardown();
             }
+        }
+
+        [Test]
+        public async Task Execute_ReleasesTheCoordinatesAfterCentering() {
+            telescopeMediatorMock.Setup(x => x.GetInfo()).Returns(new TelescopeInfo() { AtPark = true });
+            var sut = CreateSut();
+
+            for (int i = 0; i < 2; i++) {
+                await sut.Invoking(x => x.Execute(null, null, default)).Should().ThrowAsync<SequenceEntityFailedException>();
+            }
+
+            typeof(ObservableObject).GetField("PropertyChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(sut.Coordinates).Should().BeNull("no instruction of an earlier centering may stay alive");
         }
 
         private CenterAfterDriftTrigger CreateSut() {

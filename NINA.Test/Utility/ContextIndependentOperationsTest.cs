@@ -142,6 +142,22 @@ namespace NINA.Test.Utility {
         }
 
         [Test]
+        public async Task TcpQuery_ConnectionClosedBeforeGreeting_Fails() {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            using var cancellation = new CancellationTokenSource();
+            var query = new BasicQuery("127.0.0.1", ((IPEndPoint)listener.LocalEndpoint).Port, "query", "ready");
+            Task<string> operation = Task.Run(() => query.SendQuery(cancellation.Token));
+            try {
+                (await listener.AcceptTcpClientAsync(CancellationToken.None).AsTask().WaitAsync(TimeSpan.FromSeconds(5))).Dispose();
+
+                Assert.ThrowsAsync<EndOfStreamException>(async () => await operation.WaitAsync(TimeSpan.FromSeconds(5)));
+            } finally {
+                cancellation.Cancel();
+            }
+        }
+
+        [Test]
         public async Task DeviceTimer_StopAndCanceledWait_CompleteWithoutCallerDispatch() {
             var context = new RecordingContext();
             using var entered = new ManualResetEventSlim();

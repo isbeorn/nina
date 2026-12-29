@@ -76,6 +76,23 @@ namespace NINA.Test.PlateSolving {
         }
 
         [Test]
+        public async Task Solve_ReleasesTheTimeoutOfTheFilterChange() {
+            var filter = new FilterInfo() { Name = "L", Position = 1 };
+            CancellationToken token = default;
+            filterMediatorMock.Setup(x => x.GetInfo()).Returns(new FilterWheelInfo() { SelectedFilter = filter });
+            filterMediatorMock
+                .Setup(x => x.ChangeFilter(filter, It.IsAny<CancellationToken>(), It.IsAny<IProgress<ApplicationStatus>>()))
+                .Callback<FilterInfo, CancellationToken, IProgress<ApplicationStatus>>((_, ct, _) => token = ct)
+                .ReturnsAsync(filter);
+            var sut = new CaptureSolver(plateSolverMock.Object, blindSolverMock.Object, imagingMediatorMock.Object, filterMediatorMock.Object);
+
+            await sut.Solve(new CaptureSequence(), new CaptureSolverParameter() { FocalLength = 700 }, default, default, default);
+
+            token.CanBeCanceled.Should().BeTrue();
+            token.Invoking(x => x.WaitHandle).Should().Throw<ObjectDisposedException>();
+        }
+
+        [Test]
         public async Task Successful_CaptureAndSolving_WithReattempt_Test() {
             var imageDataMock = new Mock<IImageData>();
             var renderedImageMock = new Mock<IRenderedImage>();

@@ -290,6 +290,7 @@ namespace NINA.Sequencer.Behaviors {
             if (!Enabled) return;
             DropTarget = lastDropTarget;
             lastDropTarget = DropTargetEnum.None;
+            lastAdorner = null;
             DetachAdorner();
         }
 

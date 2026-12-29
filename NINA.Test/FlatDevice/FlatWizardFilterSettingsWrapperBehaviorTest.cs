@@ -83,6 +83,11 @@ namespace NINA.Test.FlatDevice {
             changed.Should().Contain(nameof(FlatWizardFilterSettingsWrapper.Settings));
             changed.Should().Contain(nameof(FlatWizardFilterSettingsWrapper.HistogramMeanTargetADU));
             changed.Should().Contain(nameof(FlatWizardFilterSettingsWrapper.HistogramToleranceADU));
+
+            changed.Clear();
+            sut.Detach();
+            replacement.HistogramMeanTarget = 0.8;
+            changed.Should().BeEmpty();
         }
     }
 }

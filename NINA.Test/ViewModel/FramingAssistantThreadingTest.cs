@@ -34,10 +34,14 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -122,6 +126,46 @@ namespace NINA.Test.ViewModel {
                 sut.SelectedImageCacheInfo.Should().BeSameAs(entry);
                 Directory.GetFiles(cachePath, "*.jpg").Should().HaveCount(4);
             });
+        }
+
+        /// <summary>
+        /// WPF never releases a tree when the view binds to its elements.
+        /// </summary>
+        [Test]
+        public void SettingsChanged_ReleasesTheOldListOfCachedImages() {
+            using RecordedImage image = new RecordedImage(700, 500);
+
+            RunWithOfflineCache(image.Image, (sut, cachePath) => {
+                ListView view = new ListView { DataContext = sut };
+                view.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(sut.CachedImages)));
+                PumpDispatcherUntilCompleted(sut.LoadImageCommand.ExecuteAsync(null));
+                view.Items.Cast<object>().Should().Equal(sut.SelectedImageCacheInfo);
+
+                WeakReference[] oldTrees = ReloadCache(sut);
+                PumpDispatcherUntilCompleted(Task.Delay(100));
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                oldTrees.Should().OnlyContain(x => !x.IsAlive);
+                view.Items.Cast<object>().Should().Equal(sut.ImageCacheInfo.Elements("Image"));
+
+                sut.DeleteCacheEntryCommand.Execute(view.Items[0]);
+                view.Items.Count.Should().Be(0);
+            });
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference[] ReloadCache(FramingAssistantVM sut) {
+            WeakReference[] oldTrees = new WeakReference[5];
+
+            for (int i = 0; i < oldTrees.Length; i++) {
+                oldTrees[i] = new WeakReference(sut.ImageCacheInfo);
+                sut.ActiveProfile.ApplicationSettings.DevicePollingInterval++;
+            }
+
+            // The mock of the annotator keeps the first one
+            return oldTrees[1..];
         }
 
         [TestCase(false)]

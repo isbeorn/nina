@@ -791,6 +791,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
             }
 
             var success = false;
+            var opened = false;
             double min = 0, max = 0, step = 0;
             var modeList = new List<string>();
             var cameraID = string.Empty;
@@ -814,6 +815,8 @@ namespace NINA.Equipment.Equipment.MyCamera {
                  * from now on.
                  */
                 Sdk.Open(cameraID);
+                opened = true;
+
                 if (LiveViewEnabled) {
                     ThrowOnFailure("SetQHYCCDStreamMode", Sdk.SetStreamMode((byte)QhySdk.QHYCCD_CAMERA_MODE.VIDEO_STREAM));
                 } else {
@@ -1071,6 +1074,9 @@ namespace NINA.Equipment.Equipment.MyCamera {
             } catch (Exception ex) {
                 Logger.Error(ex);
                 Notification.ShowError(ex.Message);
+
+                // Disconnect only closes the camera and ends its workers while it is connected
+                Connected |= opened;
                 Disconnect();
             }
             return success;

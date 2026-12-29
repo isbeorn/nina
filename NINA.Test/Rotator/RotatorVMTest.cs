@@ -12,6 +12,7 @@
 
 #endregion "copyright"
 
+using FluentAssertions;
 using Moq;
 using NINA.Equipment.Equipment.MyDome;
 using NINA.Equipment.Equipment.MyRotator;
@@ -122,6 +123,21 @@ namespace NINA.Test.Rotator {
             var sut = await CreateSUT();
 
             Assert.ThrowsAsync<Exception>(async () => await sut.Move(1.0f, CancellationToken.None), message: "Rotator not synced!");
+        }
+
+        [Test]
+        public async Task Test_Move_ReleasesTheTokenOfTheCaller() {
+            isSynced = true;
+            var sut = await CreateSUT();
+            var tokens = new List<CancellationToken>();
+            mockRotator.Setup(x => x.MoveAbsolute(It.IsAny<float>(), Moq.Capture.In(tokens))).Returns(Task.FromResult(true));
+            mockRotator.Setup(x => x.MoveAbsoluteMechanical(It.IsAny<float>(), Moq.Capture.In(tokens))).Returns(Task.FromResult(true));
+
+            await sut.Move(0, CancellationToken.None);
+            await sut.MoveMechanical(0, CancellationToken.None);
+
+            tokens.Should().HaveCount(2);
+            tokens.Should().AllSatisfy(token => token.Invoking(x => x.WaitHandle).Should().Throw<ObjectDisposedException>());
         }
 
         [Test]

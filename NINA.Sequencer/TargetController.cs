@@ -200,7 +200,8 @@ namespace NINA.Sequencer {
                     TargetsLoadingTotalCount = files.Length;
                     foreach (var file in files) {
                         try {
-                            var container = sequenceJsonConverter.DeserializeFromFile(file);
+                            // Loading a complete sequence would start its conditions and replace the global symbols of the open one
+                            var container = SequenceFileJsonReader.IsSequence(file) ? null : sequenceJsonConverter.DeserializeFromFile(file);
 
                             var dsoContainer = container as IDeepSkyObjectContainer;
                             if (dsoContainer != null) {

@@ -152,7 +152,8 @@ namespace NINA.WPF.Base.ViewModel {
         }
 
         private async Task<bool> DoMeridianFlip(Coordinates targetCoordinates, TimeSpan timeToFlip, CancellationToken requestCancellationToken) {
-            var cancellationToken = CancellationTokenSource.CreateLinkedTokenSource(requestCancellationToken, this.internalCancellationToken.Token).Token;
+            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(requestCancellationToken, this.internalCancellationToken.Token);
+            var cancellationToken = linkedCts.Token;
             try {
                 _targetCoordinates = targetCoordinates;
                 RemainingTime = timeToFlip;

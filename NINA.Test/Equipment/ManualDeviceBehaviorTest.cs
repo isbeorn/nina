@@ -110,6 +110,46 @@ namespace NINA.Test.Equipment {
             windowService.Verify(x => x.Close(), Times.Once);
         }
 
+        /// <summary>
+        /// Every device scan creates new manual devices, so the profile service must not keep the old ones.
+        /// </summary>
+        [Test]
+        public void ManualDevices_AreReleasedByTheProfileService() {
+            var profile = new Mock<IProfileService>();
+            int handlers = 0;
+            profile.SetupAdd(x => x.LocaleChanged += It.IsAny<EventHandler>()).Callback(() => handlers++);
+            profile.SetupRemove(x => x.LocaleChanged -= It.IsAny<EventHandler>()).Callback(() => handlers--);
+            var devices = CreateDevices(profile.Object);
+            handlers.Should().Be(2);
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            devices.Should().OnlyContain(x => !x.IsAlive);
+            profile.Raise(x => x.LocaleChanged += null, EventArgs.Empty);
+            handlers.Should().Be(0);
+        }
+
+        [Test]
+        public void ManualDevices_RaiseTheirTextsWhenTheLanguageChanges() {
+            var profile = new Mock<IProfileService>();
+            var changed = new List<string?>();
+            var rotator = new ManualRotator(profile.Object);
+            var filterWheel = new ManualFilterWheel(profile.Object);
+            rotator.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+            filterWheel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+            profile.Raise(x => x.LocaleChanged += null, EventArgs.Empty);
+
+            changed.Should().Equal("Name", "Description", "Name", "Description");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference[] CreateDevices(IProfileService profileService) {
+            return [new WeakReference(new ManualRotator(profileService)), new WeakReference(new ManualFilterWheel(profileService))];
+        }
+
         private sealed class CompletedDispatcherOperationWrapper : TestDispatcherOperationWrapper {
             public CompletedDispatcherOperationWrapper() : base(Task.CompletedTask) {
             }

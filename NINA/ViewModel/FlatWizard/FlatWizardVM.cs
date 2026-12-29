@@ -686,6 +686,9 @@ namespace NINA.ViewModel.FlatWizard {
 
         private void UpdateFilterWheelsSettings() {
             var selectedFilter = SelectedFilter?.Position;
+            foreach (var filter in Filters) {
+                filter.Detach();
+            }
             Filters.Clear();
             foreach (var filter in profileService.ActiveProfile.FilterWheelSettings.FilterWheelFilters
                 .Select(s => new FlatWizardFilterSettingsWrapper(s, s.FlatWizardFilterSettings, GetBitDepth(),

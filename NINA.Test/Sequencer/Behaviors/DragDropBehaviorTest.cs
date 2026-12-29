@@ -29,6 +29,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -136,6 +137,56 @@ namespace NINA.Test.Sequencer.Behaviors {
             element.RaiseEvent(args);
 
             args.Handled.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Verifies a finished drag does not keep the drop target and the preview image, because the rows of the sidebar are never closed.
+        /// </summary>
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        public void FinishedDrag_ReleasesDropTargetAndPreview() {
+            StartDrag();
+            SetPrivateField("hitTestDropIntoBehavior", new DropIntoBehavior());
+            SetPrivateField("draggedOverElement", new FrameworkElement());
+
+            DragDropAdorner preview = mainGrid.Children.OfType<DragDropAdorner>().Single();
+            preview.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.MouseUpEvent });
+
+            mainGrid.Children.OfType<DragDropAdorner>().Should().BeEmpty();
+            GetPrivateField<DragDropAdorner>("dragDropAdorner").Should().BeNull();
+            GetPrivateField<DropIntoBehavior>("hitTestDropIntoBehavior").Should().BeNull();
+            GetPrivateField<FrameworkElement>("draggedOverElement").Should().BeNull();
+            GetPrivateField<List<DependencyObject>>("selfAndChildren").Should().BeEmpty();
+            GetAssociatedObject(sut).Should().BeSameAs(element);
+        }
+
+        /// <summary>
+        /// Verifies detaching removes the key handler, otherwise every drag leaves two more of them at the main grid.
+        /// </summary>
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        public void DetachedBehavior_IgnoresEscape() {
+            using HwndSource source = new HwndSource(0, 0, 0, 0, 0, string.Empty, IntPtr.Zero);
+            StartDrag();
+            sut.Detach();
+
+            KeyEventArgs args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape) { RoutedEvent = Keyboard.KeyDownEvent };
+            mainGrid.RaiseEvent(args);
+
+            args.Handled.Should().BeFalse();
+        }
+
+        private void StartDrag() {
+            mainGrid.DataContext = new object();
+            element.DataContext = new object();
+            element.Height = 10;
+            element.Width = 100;
+            mainGrid.Children.Add(element);
+            mainGrid.Measure(new Size(1000, 1000));
+            mainGrid.Arrange(new Rect(0, 0, 1000, 1000));
+
+            element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.MouseDownEvent });
+            sut.IsClone.Should().BeTrue();
         }
 
         /// <summary>

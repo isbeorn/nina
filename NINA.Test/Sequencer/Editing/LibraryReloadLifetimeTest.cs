@@ -79,6 +79,98 @@ namespace NINA.Test.Sequencer.Editing {
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CompleteSequenceInLibraryFolder_KeepsGlobalSymbolsOfOpenSequence(bool targets) {
+            using var scope = new CoreEditorTestScope(initializeEditor: false);
+            using var profile = new NINA.Profile.Profile();
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "library-sequence-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            profile.SequenceSettings.SequencerTemplatesFolder = directory;
+            profile.SequenceSettings.SequencerTargetsFolder = directory;
+            var profiles = new Mock<IProfileService>();
+            profiles.SetupGet(x => x.ActiveProfile).Returns(profile);
+            var factory = new SequencerFactory(profiles.Object,
+                new List<ISequenceItem> { (ISequenceItem)scope.Create(typeof(GlobalConstant)) },
+                new List<ISequenceCondition>(), new List<ISequenceTrigger>(),
+                new List<ISequenceContainer> { new SequenceRootContainer() },
+                new List<IDateTimeProvider>(), new List<ISequenceEntityUpgrader>());
+            var converter = new SequenceJsonConverter(factory);
+            var global = new GlobalConstant();
+            global.Expr = new Expression("1", global);
+            scope.Root.Add(global);
+            global.Identifier = "library_open_" + Guid.NewGuid().ToString("N");
+            File.WriteAllText(Path.Combine(directory, "Sequence" + TemplateController.TemplateFileExtension), converter.Serialize(scope.Root));
+            object controller = targets ? new TargetController(converter, profiles.Object) : new TemplateController(converter, profiles.Object);
+            try {
+                PumpUntil(() => GetWatcher(controller)?.EnableRaisingEvents == true && GetField<ISequenceSettings>(controller, "activeSequenceSettings") != null);
+                UserSymbol.FindGlobalSymbol(global.Identifier).Should().BeSameAs(global);
+            } finally {
+                CleanupTestController(controller, profiles.Object);
+                Directory.Delete(directory, true);
+            }
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void CompleteSequenceInLibraryFolder_StartsNoWatchdogs(bool targets, bool oldTypeName) {
+            using var scope = new CoreEditorTestScope(initializeEditor: false);
+            using var profile = new NINA.Profile.Profile();
+            string directory = Path.Combine(TestContext.CurrentContext.WorkDirectory, "library-sequence-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            profile.SequenceSettings.SequencerTemplatesFolder = directory;
+            profile.SequenceSettings.SequencerTargetsFolder = directory;
+            var profiles = new Mock<IProfileService>();
+            profiles.SetupGet(x => x.ActiveProfile).Returns(profile);
+            var factory = new SequencerFactory(profiles.Object,
+                new List<ISequenceItem>(), new List<ISequenceCondition> { new WatchedCondition { Name = "Watched" } }, new List<ISequenceTrigger>(),
+                new List<ISequenceContainer> { new SequenceRootContainer { Name = "Root" }, new TargetAreaContainer { Name = "Targets" } },
+                new List<IDateTimeProvider>(), new List<ISequenceEntityUpgrader>());
+            var converter = new SequenceJsonConverter(factory);
+            var root = new SequenceRootContainer();
+            var area = new TargetAreaContainer();
+            root.Add(area);
+            area.Add(new WatchedCondition());
+            string json = converter.Serialize(root);
+            if (oldTypeName) {
+                json = json.Replace("SequenceRootContainer, NINA.Sequencer", "SequenceRootContainer, NINA");
+            }
+
+            File.WriteAllText(Path.Combine(directory, "Sequence" + (targets ? TargetController.TargetsFileExtension : TemplateController.TemplateFileExtension)), json);
+            area.Detach();
+            WatchedCondition.Started.Clear();
+            object controller = targets ? new TargetController(converter, profiles.Object) : new TemplateController(converter, profiles.Object);
+            try {
+                PumpUntil(() => GetWatcher(controller)?.EnableRaisingEvents == true && GetField<ISequenceSettings>(controller, "activeSequenceSettings") != null);
+
+                WatchedCondition.Started.Should().BeEmpty();
+            } finally {
+                CleanupTestController(controller, profiles.Object);
+                Directory.Delete(directory, true);
+            }
+        }
+
+        public class WatchedCondition : SequenceCondition {
+            public static List<WatchedCondition> Started { get; } = new();
+
+            public WatchedCondition() {
+                ConditionWatchdog = new ConditionWatchdog(() => Task.CompletedTask, TimeSpan.FromSeconds(1));
+            }
+
+            public override void AfterParentChanged() {
+                RunWatchdogIfInsideSequenceRoot();
+                if (ConditionWatchdog.WatchdogTask != null) {
+                    Started.Add(this);
+                }
+            }
+
+            public override bool Check(ISequenceItem previousItem, ISequenceItem nextItem) => true;
+
+            public override object Clone() => new WatchedCondition();
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void WriteLibraryGraph(CoreEditorTestScope scope, SequenceJsonConverter converter, string directory, string identifier, bool targets) {
             var graph = targets ? (ISequenceContainer)scope.Create(typeof(DeepSkyObjectContainer)) : new SequentialContainer();

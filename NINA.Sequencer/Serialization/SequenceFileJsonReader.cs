@@ -59,6 +59,13 @@ namespace NINA.Sequencer.Serialization {
             }
         }
 
+        internal static bool IsSequence(string path) {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var reader = new JsonTextReader(CreateTextReader(stream));
+            return ReadContent(reader) && reader.TokenType == JsonToken.StartObject && ReadStringProperty(reader, "$id")
+                && ReadStringProperty(reader, "$type") && ((string)reader.Value).StartsWith(typeof(SequenceRootContainer).FullName + ",", StringComparison.Ordinal);
+        }
+
         internal bool TryGetEnvelope(out JObject header) {
             header = null;
             return TokenType == JsonToken.StartObject && envelopes.TryGetValue((LineNumber, LinePosition), out header);

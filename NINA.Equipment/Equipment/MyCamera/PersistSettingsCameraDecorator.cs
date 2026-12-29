@@ -317,6 +317,8 @@ namespace NINA.Equipment.Equipment.MyCamera {
 
         public void Disconnect() {
             this.Camera.Disconnect();
+            // The device outlives the decorator, which is created anew for each connection
+            this.Camera.PropertyChanged -= Camera_PropertyChanged;
         }
 
         public Task<IExposureData> DownloadExposure(CancellationToken token) {

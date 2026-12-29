@@ -75,6 +75,7 @@ namespace NINA.Equipment.Equipment.MyFilterWheel {
                  */
                 if ((rv = LibFLI.FLIGetFilterCount(FWheelH, ref fwheelPostions)) != LibFLI.FLI_SUCCESS) {
                     Logger.Error($"FLI FWheel: FLIGetFilterCount() failed. Returned {rv}");
+                    LibFLI.FLIClose(FWheelH);
                     Connected = false;
 
                     return Connected;

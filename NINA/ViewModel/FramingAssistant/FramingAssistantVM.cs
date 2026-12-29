@@ -464,6 +464,12 @@ namespace NINA.ViewModel.FramingAssistant {
                 ImageCacheInfo = null;
             }
             RaisePropertyChanged(nameof(ImageCacheInfo));
+            UpdateCachedImages();
+        }
+
+        private void UpdateCachedImages() {
+            CachedImages = new AsyncObservableCollection<XElement>(ImageCacheInfo?.Elements("Image") ?? []);
+            RaisePropertyChanged(nameof(CachedImages));
         }
 
         private void MouseWheel(object obj) {
@@ -642,6 +648,7 @@ namespace NINA.ViewModel.FramingAssistant {
                     Cache.Clear();
                     ImageCacheInfo = Cache.Cache;
                     RaisePropertyChanged(nameof(ImageCacheInfo));
+                    UpdateCachedImages();
                 }
             }
         }
@@ -649,6 +656,7 @@ namespace NINA.ViewModel.FramingAssistant {
             if (Cache != null && obj is XElement elem) {
 
                 Cache.DeleteFromCache(elem);
+                CachedImages.Remove(elem);
                 RaisePropertyChanged(nameof(ImageCacheInfo));
             }
         }
@@ -1232,7 +1240,11 @@ namespace NINA.ViewModel.FramingAssistant {
                         }));
 
                         if (saveInCache && Cache != null) {
-                            SelectedImageCacheInfo = Cache.SaveImageToCache(skySurveyImage, await encoding);
+                            var entry = Cache.SaveImageToCache(skySurveyImage, await encoding);
+                            if (!CachedImages.Contains(entry)) {
+                                CachedImages.Add(entry);
+                            }
+                            SelectedImageCacheInfo = entry;
                             RaisePropertyChanged(nameof(ImageCacheInfo));
                         }
 
@@ -1353,6 +1365,11 @@ namespace NINA.ViewModel.FramingAssistant {
         }
 
         public XElement ImageCacheInfo { get; set; }
+
+        /// <summary>
+        /// The view needs its own list, because WPF never releases a tree when its elements are bound directly
+        /// </summary>
+        public AsyncObservableCollection<XElement> CachedImages { get; private set; }
 
         public CacheSkySurvey Cache { get; private set; }
 

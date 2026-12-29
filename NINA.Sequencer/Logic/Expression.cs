@@ -631,6 +631,9 @@ namespace NINA.Sequencer.Logic {
                     try {
                         EvaluateNoLock();
                         error = Error;
+                        if (resolved.Count > 0 && !UserSymbol.IsAttachedToRoot(Context)) {
+                            ReleaseSequenceSymbolsNoLock();
+                        }
                     } finally {
                         isCollecting = false;
                     }
@@ -897,6 +900,21 @@ namespace NINA.Sequencer.Logic {
         private void ReleaseConsumerNoLock(string identifier) {
             if (resolved.Remove(identifier, out UserSymbol symbol) && symbol != null) {
                 symbol.RemoveConsumer(this);
+            }
+        }
+
+        /// <summary>
+        /// Symbols of the sequence must not keep a detached copy alive. After its attachment it resolves them again.
+        /// </summary>
+        private void ReleaseSequenceSymbolsNoLock() {
+            string[] identifiers = resolved
+                .Where(kvp => kvp.Value != null && UserSymbol.IsAttachedToRoot(kvp.Value))
+                .Select(kvp => kvp.Key)
+                .ToArray();
+
+            foreach (string identifier in identifiers) {
+                parameters.Remove(identifier);
+                ReleaseConsumerNoLock(identifier);
             }
         }
 

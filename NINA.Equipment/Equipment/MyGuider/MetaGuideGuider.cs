@@ -506,7 +506,7 @@ namespace NINA.Equipment.Equipment.MyGuider {
         }
 
         private async Task<bool> WaitOnEventChangeCondition(Func<bool> condition, CancellationToken ct) {
-            var connectionAndCallerTokenSource = CancellationTokenSource.CreateLinkedTokenSource(this.clientCTS.Token, ct);
+            using var connectionAndCallerTokenSource = CancellationTokenSource.CreateLinkedTokenSource(this.clientCTS.Token, ct);
             while (!connectionAndCallerTokenSource.IsCancellationRequested) {
                 if (condition.Invoke()) {
                     return true;

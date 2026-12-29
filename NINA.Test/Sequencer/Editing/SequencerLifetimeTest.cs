@@ -23,7 +23,9 @@ using NINA.Sequencer.Logic;
 using Expression = NINA.Sequencer.Logic.Expression;
 using NINA.Sequencer.SequenceItem;
 using NINA.Sequencer.SequenceItem.Expressions;
+using NINA.Sequencer.Serialization;
 using NINA.Sequencer.Trigger;
+using NINA.Sequencer.Utility.DateTimeProvider;
 using NUnit.Framework;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -219,6 +221,82 @@ namespace NINA.Test.Sequencer.Editing {
                 ("condition", new WeakReference(condition)), ("expression", new WeakReference(condition.IterationsExpression)) };
         }
 
+        [Test]
+        public void SavedCopy_IsCollectedWhileItsSymbolStaysInTheSequence() {
+            using var scope = new CoreEditorTestScope(initializeEditor: false);
+            var global = AddGlobal(scope);
+            var copy = SaveAndDropCopy(scope);
+            AssertCollected(new[] { ("saved copy", copy) });
+            global.Consumers.Should().ContainSingle("only the block of the sequence uses the symbol");
+            GC.KeepAlive(scope);
+        }
+
+        [Test]
+        public void SavedCopy_FollowsSymbolAfterItIsAddedToTheSequence() {
+            using var scope = new CoreEditorTestScope(initializeEditor: false);
+            var global = AddGlobal(scope);
+            var copy = (SequentialContainer)SaveCopy(scope);
+            var wait = (NINA.Sequencer.SequenceItem.Utility.WaitForTimeSpan)copy.Items.Single();
+            wait.TimeExpression.Value.Should().Be(11);
+
+            scope.Root.Add(copy);
+            global.Expr.Definition = "20";
+
+            global.Consumers.Should().ContainKey(wait.TimeExpression);
+            wait.TimeExpression.Value.Should().Be(21);
+        }
+
+        [Test]
+        public void DetachedContainer_ReleasesOnlyTheSymbolsOfTheSequence() {
+            using var scope = new CoreEditorTestScope(initializeEditor: false);
+            var global = AddGlobal(scope);
+            var detached = new SequentialContainer();
+            var local = new Constant();
+            local.Expr = new Expression("2", local);
+            detached.Add(local);
+            local.Identifier = "gc_detached_local";
+            var condition = new LoopCondition();
+            detached.Add(condition);
+            var expression = new Expression("gc_saved_global + gc_detached_local", condition) { SymbolBroker = Mock.Of<ISymbolBroker>() };
+            condition.IterationsExpression = expression;
+
+            expression.Evaluate(ignoreRoot: true);
+
+            expression.Value.Should().Be(12);
+            global.Consumers.Should().BeEmpty();
+            local.Consumers.Should().ContainKey(expression);
+            expression.Resolved.Should().ContainSingle().Which.Key.Should().Be("gc_detached_local");
+
+            global.Expr.Definition = "20";
+            expression.Evaluate(ignoreRoot: true);
+
+            expression.Value.Should().Be(22);
+        }
+
+        private static GlobalConstant AddGlobal(CoreEditorTestScope scope) {
+            var global = new GlobalConstant();
+            global.Expr = new Expression("10", global);
+            scope.Root.Add(global);
+            global.Identifier = "gc_saved_global";
+            return global;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference SaveAndDropCopy(CoreEditorTestScope scope) {
+            return new WeakReference(SaveCopy(scope));
+        }
+
+        private static ISequenceContainer SaveCopy(CoreEditorTestScope scope) {
+            var block = new SequentialContainer();
+            block.Add(new NINA.Sequencer.SequenceItem.Utility.WaitForTimeSpan());
+            scope.Root.Add(block);
+            ((NINA.Sequencer.SequenceItem.Utility.WaitForTimeSpan)block.Items[0]).TimeExpression.Definition = "gc_saved_global + 1";
+            var copy = (ISequenceContainer)block.Clone();
+            copy.AttachNewParent(null);
+            new SequenceJsonConverter(Mock.Of<ISequencerFactory>(f => f.DateTimeProviders == new List<IDateTimeProvider>())).Serialize(copy).Should().Contain("\"Time\": 11");
+            return copy;
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void ClosedTemplateSession_IsCollected(bool delete) {
@@ -251,6 +329,36 @@ namespace NINA.Test.Sequencer.Editing {
             scope.History.Clear();
             scope.ClearServiceInvocations();
             return new[] { ("template session", new WeakReference(session)), ("edited contents", new WeakReference(contents)) };
+        }
+
+        [Test]
+        public void ReplacedTemplateContents_AreCollected() {
+            using var scope = new CoreEditorTestScope(initializeEditor: false);
+            int cachedScopes = UserSymbol.SymbolCache.Count;
+            var references = ReplaceTemplateContents(scope);
+            AssertCollected(references);
+            UserSymbol.SymbolCache.Count.Should().Be(cachedScopes + 2, "only the current contents define symbols");
+            GC.KeepAlive(scope);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static (string, WeakReference)[] ReplaceTemplateContents(CoreEditorTestScope scope) {
+            var template = new SequentialContainer();
+            template.Add(new Constant { Identifier = "gc_template_local" });
+            template.Add(new GlobalConstant { Identifier = "gc_template_global" });
+            var reference = new TemplateReference { SourceKind = TemplateReferenceSourceKind.User, RelativePath = "replaced.template.json", DisplayName = "Replaced" };
+            var resolver = new TemplateLinkResolver();
+            var profileService = (IProfileService)Application.Current.Resources["ProfileService"];
+            resolver.UpdateTemplates(new[] { new TemplatedSequenceContainer(profileService, "Test", template, reference, resolver) }, true, null);
+            var linked = new LinkedTemplateContainer(resolver) { TemplateReference = reference.Clone() };
+            scope.Root.Add(linked);
+            linked.TryResolveTemplate().Should().BeTrue();
+            var contents = linked.Items.Single();
+            linked.TryResolveTemplate().Should().BeTrue();
+            linked.Items.Single().Should().NotBeSameAs(contents);
+            ((ISequenceContainer)linked.Items.Single()).Items.OfType<UserSymbol>().Select(symbol => symbol.Identifier)
+                .Should().Equal("gc_template_local", "gc_template_global");
+            return new[] { ("replaced contents", new WeakReference(contents)) };
         }
 
         [TestCase("item")]

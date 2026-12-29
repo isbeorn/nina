@@ -83,6 +83,8 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Focuser {
 
         public void Disconnect() {
             this.focuser.Disconnect();
+            // The device outlives the decorator, which is created anew for each connection
+            this.focuser.PropertyChanged -= Focuser_PropertyChanged;
         }
 
         public void Halt() {

@@ -15,12 +15,17 @@
 using FluentAssertions;
 using Moq;
 using NINA.Core.Enum;
+using NINA.Core.Utility.WindowService;
 using NINA.Equipment.Equipment.MyGuider;
 using NINA.Equipment.Equipment.MyTelescope;
+using NINA.Equipment.Interfaces;
 using NINA.Equipment.Interfaces.Mediator;
+using NINA.Equipment.Interfaces.ViewModel;
 using NINA.Profile.Interfaces;
+using NINA.WPF.Base.ViewModel.Equipment.Guider;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -157,6 +162,32 @@ namespace NINA.Test.Equipment {
             telescopeMediator.Verify(x => x.PulseGuide(GuideDirections.guideEast, 2), Times.Once);
             telescopeMediator.Verify(x => x.PulseGuide(GuideDirections.guideSouth, 3), Times.Once);
             candidates.Should().BeEmpty();
+        }
+
+        [Test]
+        public async Task GetEquipment_DisposesTheDirectGuiderOfThePreviousScanUnlessItIsConnected() {
+            var profile = new Mock<IProfileService>();
+            profile.SetupGet(x => x.ActiveProfile).Returns(new NINA.Profile.Profile());
+            var telescope = new Mock<ITelescopeMediator>();
+            var consumers = new List<ITelescopeConsumer>();
+            telescope.Setup(x => x.RegisterConsumer(It.IsAny<ITelescopeConsumer>())).Callback<ITelescopeConsumer>(consumers.Add);
+            telescope.Setup(x => x.RemoveConsumer(It.IsAny<ITelescopeConsumer>())).Callback<ITelescopeConsumer>(x => consumers.Remove(x));
+            var providers = new Mock<IEquipmentProviders<IGuider>>();
+            providers.Setup(x => x.GetProviders()).ReturnsAsync([]);
+            var sut = new GuiderChooserVM(profile.Object, Mock.Of<ICameraMediator>(), telescope.Object, Mock.Of<IWindowServiceFactory>(), providers.Object);
+
+            await sut.GetEquipment();
+            await sut.GetEquipment();
+            var connected = consumers.Should().ContainSingle().Subject as DirectGuider;
+            sut.Devices.Should().Contain(connected);
+
+            connected!.Connected = true;
+            await sut.GetEquipment();
+            consumers.Should().HaveCount(2).And.Contain(connected);
+
+            connected.Connected = false;
+            await sut.GetEquipment();
+            consumers.Should().ContainSingle().Which.Should().BeSameAs(sut.Devices.Single(x => x is DirectGuider));
         }
     }
 }

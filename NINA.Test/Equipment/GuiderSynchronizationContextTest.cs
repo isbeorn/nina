@@ -63,6 +63,27 @@ namespace NINA.Test.Equipment {
         }
 
         [Test]
+        public async Task Phd2StopGuiding_EndsWhenTheConnectionIsLost() {
+            var guider = new PHD2Guider(Mock.Of<IProfileService>(), Mock.Of<IWindowServiceFactory>());
+            using var writer = new StreamWriter(new MemoryStream());
+            SetField(guider, "_connected", true);
+            SetField(guider, "_writer", writer);
+            var pending = (ConcurrentDictionary<string, TaskCompletionSource<JObject>>)typeof(PHD2Guider)
+                .GetField("_pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(guider)!;
+
+            Task<bool> operation = guider.StopGuiding(CancellationToken.None);
+            // The state before the stop, the stop itself and the first state after it
+            for (int i = 0; i < 3; i++) {
+                SpinWait.SpinUntil(() => !pending.IsEmpty, TimeSpan.FromSeconds(5)).Should().BeTrue();
+                pending.TryRemove(pending.Keys.Single(), out var response);
+                response!.SetResult(JObject.Parse("""{"result":"Guiding"}"""));
+            }
+            SetField(guider, "_connected", false);
+
+            (await operation.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeFalse();
+        }
+
+        [Test]
         public void MetaGuideListener_FailedWorkerCompletesWithoutPumpingCallerContext() {
             var listener = new MetaGuideListener();
             using var workerStopping = new ManualResetEventSlim();
@@ -104,6 +125,29 @@ namespace NINA.Test.Equipment {
 
             operation.IsCanceled.Should().BeTrue();
             disconnected.Should().BeFalse("the canceled worker never started");
+        }
+
+        [Test]
+        public async Task Phd2StartGuiding_FailsWhenTheConnectionIsReplaced() {
+            var profileService = new Mock<IProfileService>();
+            profileService.SetupGet(x => x.ActiveProfile.GuiderSettings.PHD2ROIPct).Returns(100);
+            profileService.SetupGet(x => x.ActiveProfile.GuiderSettings.AutoRetryStartGuidingTimeoutSeconds).Returns(30);
+            var guider = new PHD2Guider(profileService.Object, Mock.Of<IWindowServiceFactory>());
+            using var writer = new StreamWriter(new MemoryStream());
+            SetField(guider, "_connected", true);
+            SetField(guider, "_writer", writer);
+            var pending = (ConcurrentDictionary<string, TaskCompletionSource<JObject>>)typeof(PHD2Guider)
+                .GetField("_pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(guider)!;
+
+            Task<bool> operation = guider.StartGuiding(false, null!, CancellationToken.None);
+            foreach (string result in new[] { "\"Stopped\"", "true", "0", "null", "[1, 2]", "\"Stopped\"" }) {
+                SpinWait.SpinUntil(() => !pending.IsEmpty, TimeSpan.FromSeconds(5)).Should().BeTrue();
+                pending.TryRemove(pending.Keys.Single(), out var response);
+                SetField(guider, "_clientCTS", new CancellationTokenSource());
+                response!.SetResult(JObject.Parse($$"""{"result":{{result}}}"""));
+            }
+
+            (await operation.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeFalse();
         }
 
         private static void SetField(PHD2Guider guider, string name, object value) {

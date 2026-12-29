@@ -32,6 +32,8 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
         private readonly ICameraMediator cameraMediator;
         private readonly ITelescopeMediator telescopeMediator;
         private readonly IWindowServiceFactory windowServiceFactory;
+        // They receive the telescope updates until they are disposed
+        private readonly List<DirectGuider> directGuiders = [];
 
         public GuiderChooserVM(IProfileService profileService,
                                ICameraMediator cameraMediator,
@@ -50,7 +52,8 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
                 var devices = new List<IDevice>();
                 devices.Add(new DummyGuider(profileService));
                 devices.Add(new PHD2Guider(profileService, windowServiceFactory));
-                devices.Add(new DirectGuider(profileService, telescopeMediator));
+                var directGuider = new DirectGuider(profileService, telescopeMediator);
+                devices.Add(directGuider);
                 devices.Add(new MetaGuideGuider(profileService, windowServiceFactory));
                 devices.Add(new SkyGuardGuider(profileService, windowServiceFactory));
 
@@ -81,6 +84,15 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
 
                 DetermineSelectedDevice(devices, profileService.ActiveProfile.GuiderSettings.GuiderName, profileService.ActiveProfile.GuiderSettings.LastDeviceName);
 
+                directGuiders.RemoveAll(x => {
+                    if (x.Connected) {
+                        return false;
+                    }
+
+                    x.Dispose();
+                    return true;
+                });
+                directGuiders.Add(directGuider);
             } finally {
                 lockObj.Release();
             }

@@ -40,6 +40,10 @@ namespace NINA.ViewModel.FlatWizard {
             settings.PropertyChanged += Settings_PropertyChanged;
         }
 
+        internal void Detach() {
+            settings.PropertyChanged -= Settings_PropertyChanged;
+        }
+
         public int BitDepth {
             get => bitDepth;
             set {

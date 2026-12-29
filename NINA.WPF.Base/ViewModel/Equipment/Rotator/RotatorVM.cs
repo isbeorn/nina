@@ -149,7 +149,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Rotator {
                     );
 
                     Logger.Debug($"Move rotator to {adjustedTargetPosition}°");
-                    var anyCTS = CancellationTokenSource.CreateLinkedTokenSource(_moveCts.Token, ct);
+                    using var anyCTS = CancellationTokenSource.CreateLinkedTokenSource(_moveCts.Token, ct);
                     using (anyCTS.Token.Register(() => Rotator?.Halt())) {
                         await Rotator.MoveAbsolute(adjustedTargetPosition, anyCTS.Token);
                         while (Rotator.IsMoving || !Angle.ByDegree(Rotator.Position).Equals(Angle.ByDegree(adjustedTargetPosition), Angle.ByDegree(1.0d))) {
@@ -203,7 +203,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Rotator {
                     );
 
                     Logger.Debug($"Move rotator mechanical to {adjustedTargetPosition}°");
-                    var anyCTS = CancellationTokenSource.CreateLinkedTokenSource(_moveCts.Token, ct);
+                    using var anyCTS = CancellationTokenSource.CreateLinkedTokenSource(_moveCts.Token, ct);
                     using (anyCTS.Token.Register(() => Rotator?.Halt())) {
                         await Rotator.MoveAbsoluteMechanical(adjustedTargetPosition, anyCTS.Token);
                         while (Rotator.IsMoving || !Angle.ByDegree(Rotator.MechanicalPosition).Equals(Angle.ByDegree(adjustedTargetPosition), Angle.ByDegree(1.0d))) {

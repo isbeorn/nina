@@ -132,10 +132,24 @@ namespace NINA.Sequencer.Container {
             this.rotateLoopCondition.Iterations = 1;
             WeakEventManager<INighttimeCalculator, EventArgs>.AddHandler(nighttimeCalculator, nameof(nighttimeCalculator.OnReferenceDayChanged), NighttimeCalculator_OnReferenceDayChanged);
 
-            SimpleSequenceWatchdog = new ConditionWatchdog(ValidateExposures, TimeSpan.FromSeconds(5));
+            SimpleSequenceWatchdog = CreateWatchdog(new WeakReference<SimpleDSOContainer>(this));
         }
 
         private ConditionWatchdog SimpleSequenceWatchdog;
+
+        // Targets are dropped without a notice, so the watchdog must not keep them alive and ends together with them
+        private static ConditionWatchdog CreateWatchdog(WeakReference<SimpleDSOContainer> reference) {
+            ConditionWatchdog watchdog = null;
+            watchdog = new ConditionWatchdog(() => {
+                if (reference.TryGetTarget(out var container)) {
+                    return container.ValidateExposures();
+                }
+
+                watchdog.Cancel();
+                return Task.CompletedTask;
+            }, TimeSpan.FromSeconds(5));
+            return watchdog;
+        }
 
         private Task ValidateExposures() {
             var exposures = Items.OfType<SimpleExposure>();
@@ -393,6 +407,7 @@ namespace NINA.Sequencer.Container {
                         issues.AddRange(validatable.Issues);
                     }
                 }
+                ReleaseTargetCoordinates(startup);
 
                 var closure = CreateClosureContainer();
                 closure.Validate();
@@ -606,7 +621,11 @@ namespace NINA.Sequencer.Container {
             SimpleSequenceWatchdog.Cancel();
 
             var startup = CreateStartupContainer();
-            await startup.Execute(progress, token);
+            try {
+                await startup.Execute(progress, token);
+            } finally {
+                ReleaseTargetCoordinates(startup);
+            }
 
             await base.Execute(progress, token);
 
@@ -665,6 +684,13 @@ namespace NINA.Sequencer.Container {
             }
 
             return startup;
+        }
+
+        // The slew and center instructions listen to the coordinates of the target until they are taken away from them
+        private static void ReleaseTargetCoordinates(SequentialContainer startup) {
+            foreach (var item in startup.Items.OfType<CoordinatesInstruction>()) {
+                item.Coordinates = null;
+            }
         }
 
         private SequentialContainer CreateClosureContainer() {
@@ -766,6 +792,12 @@ namespace NINA.Sequencer.Container {
 
             var startup = CreateStartupContainer();
             startup.Name = Loc.Instance["Lbl_OldSequencer_TargetPreparation"];
+
+            // The advanced sequence must not share the coordinates with this target
+            foreach (var item in startup.Items.OfType<CoordinatesInstruction>()) {
+                item.Coordinates = item.Coordinates.Clone();
+            }
+
             if (startup.Items.Count > 0) {
                 c.Add(startup);
             }

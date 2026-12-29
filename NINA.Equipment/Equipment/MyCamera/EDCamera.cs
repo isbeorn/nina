@@ -47,6 +47,10 @@ namespace NINA.Equipment.Equipment.MyCamera {
             portName = info.szPortName;
             Id = info.szDeviceDescription;
             Name = info.szDeviceDescription;
+
+            SDKObjectEvent += new EDSDK.EdsObjectEventHandler(Camera_SDKObjectEvent);
+            SDKStateEvent += new EDSDK.EdsStateEventHandler(Camera_SDKStateEvent);
+            SDKPropertyEvent += new EDSDK.EdsPropertyEventHandler(Camera_SDKPropertyEvent);
         }
         private string portName;
         public string Category { get; } = "Canon";
@@ -305,10 +309,6 @@ namespace NINA.Equipment.Equipment.MyCamera {
         protected event EDSDK.EdsPropertyEventHandler SDKPropertyEvent;
 
         private void SubscribeEvents() {
-            SDKObjectEvent += new EDSDK.EdsObjectEventHandler(Camera_SDKObjectEvent);
-            SDKStateEvent += new EDSDK.EdsStateEventHandler(Camera_SDKStateEvent);
-            SDKPropertyEvent += new EDSDK.EdsPropertyEventHandler(Camera_SDKPropertyEvent);
-
             EDSDK.EdsSetObjectEventHandler(_cam, EDSDK.ObjectEvent_All, SDKObjectEvent, IntPtr.Zero);
             EDSDK.EdsSetCameraStateEventHandler(_cam, EDSDK.StateEvent_All, SDKStateEvent, IntPtr.Zero);
             EDSDK.EdsSetPropertyEventHandler(_cam, EDSDK.PropertyEvent_All, SDKPropertyEvent, IntPtr.Zero);

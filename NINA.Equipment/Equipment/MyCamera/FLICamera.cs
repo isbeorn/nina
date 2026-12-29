@@ -654,6 +654,7 @@ namespace NINA.Equipment.Equipment.MyCamera {
                      */
                     if ((rv = LibFLI.FLIGetVisibleArea(CameraH, ref ul_x, ref ul_y, ref lr_x, ref lr_y)) != LibFLI.FLI_SUCCESS) {
                         Logger.Error($"FLI: FLIGetVisibleArea() failed. Returned {rv}");
+                        LibFLI.FLIClose(CameraH);
                         return success;
                     }
 
@@ -694,6 +695,8 @@ namespace NINA.Equipment.Equipment.MyCamera {
                     BGFlushStart();
 
                     if (!ApplyFirmwareFlushCount(0)) {
+                        BGFlushStop();
+                        LibFLI.FLIClose(CameraH);
                         return success;
                     }
 
