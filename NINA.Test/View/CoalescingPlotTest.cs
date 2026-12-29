@@ -39,7 +39,7 @@ namespace NINA.Test.View {
             ["Change the data in place"] = chart => chart.ChangeDataInPlace(),
             ["Change the axis range"] = chart => chart.Plot.Axes[1].Maximum = 40,
             ["Change a series color"] = chart => ((LineSeries)chart.Plot.Series[0]).Color = Colors.Red,
-            ["Hide a series"] = chart => chart.Plot.Series[1].Visibility = Visibility.Collapsed,
+            ["Hide a series"] = chart => chart.HideSeries(1),
             ["Move an annotation"] = chart => ((LineAnnotation)chart.Plot.Annotations[0]).Y = -4,
             ["Change the plot itself"] = chart => chart.Plot.PlotAreaBorderColor = Colors.Blue,
             ["Resize"] = chart => chart.Window.Width = 500,
@@ -140,6 +140,27 @@ namespace NINA.Test.View {
             }
 
             coalescing.Picture().Should().Equal(stock.Picture());
+        }
+
+        [Test]
+        public void ClickOnTheLegend_KeepsHiddenSeriesHidden() {
+            using var chart = new Chart(new CoalescingPlot());
+            chart.Plot.Series.Add(new LineSeries { Title = "Hidden", ItemsSource = new[] { new DataPoint(1, 1) }, Visibility = Visibility.Collapsed });
+            Drain();
+
+            var legend = chart.Plot.ActualModel.Legends.Single();
+            legend.LegendArea.Height.Should().BePositive();
+
+            // Only the titles react to clicks. They start next to the line symbols.
+            double titles = legend.LegendArea.Left + legend.LegendPadding + legend.LegendSymbolLength + legend.LegendSymbolMargin + 5;
+
+            // The hidden series would be the last entry.
+            for (double y = legend.LegendArea.Bottom; y >= legend.LegendArea.Top; y -= 4) {
+                var position = new ScreenPoint(titles, y);
+                chart.Drag(OxyMouseButton.Left, position, position);
+
+                chart.Plot.ActualModel.Series.Select(series => series.IsVisible).Should().Equal(true, true, true, false);
+            }
         }
 
         [Test]
@@ -327,6 +348,12 @@ namespace NINA.Test.View {
 
                 Window.UpdateLayout();
                 Plot.IsVisible.Should().BeTrue();
+            }
+
+            public void HideSeries(int index) {
+                // Only the stock plot lists hidden series in the legend.
+                Plot.Series[index].RenderInLegend = false;
+                Plot.Series[index].Visibility = Visibility.Collapsed;
             }
 
             public void ChangeDataInPlace() {

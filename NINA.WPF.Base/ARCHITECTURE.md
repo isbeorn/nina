@@ -30,7 +30,7 @@ Build shape from `NINA.WPF.Base.csproj`:
 
 The shared `Resources/Styles/ProgressBar.xaml` dictionary supplies `LoadingProgressBar` for thin horizontal indeterminate activity and `InitializationLoadingTemplate` for the Imaging, Sequencer and Plugins initialization captions. Loading bars use the active profile's primary brush and stop animating when hidden. Compact spinner controls remain in inline action and sequence-row slots.
 
-Use `View/CoalescingPlot` instead of the OxyPlot `Plot` for charts whose series, axes or annotations change together. The stock control updates and draws the whole chart for each of these changes, even on a hidden tab. `CoalescingPlot` draws once in the next render pass and not while `IsVisible` is false, so its `ActualModel` and exported pictures can be outdated until then. It requests the style of `Plot`, so existing chart styles apply.
+Use `View/CoalescingPlot` instead of the OxyPlot `Plot` for charts whose series, axes or annotations change together. The stock control updates and draws the whole chart for each of these changes, even on a hidden tab. `CoalescingPlot` draws once in the next render pass and not while `IsVisible` is false, so its `ActualModel` and exported pictures can be outdated until then. It requests the style of `Plot`, so existing chart styles apply. Its legend leaves out hidden series and does not toggle series on a click, because OxyPlot would show them without loading their data.
 
 ## Mediator Pattern
 
