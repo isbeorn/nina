@@ -42,6 +42,7 @@ namespace NINA.ViewModel {
             var exposureTime = imageData.MetaData.Image.ExposureTime;
             var statistics = AllImageStatistics.Create(imageData);
             statistics.PropertyChanged += Child_PropertyChanged;
+            Statistics?.Detach();
             Statistics = statistics;
             if (exposureTime >= 0) {
                 var imageStatistics = await imageData.Statistics.Task;

@@ -12,7 +12,10 @@
 
 #endregion "copyright"
 
+using NINA.WPF.Base.Behaviors;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 
 namespace NINA.View {
 
@@ -23,6 +26,16 @@ namespace NINA.View {
 
         public VersionCheckView() {
             InitializeComponent();
+            Loaded += (_, _) => Window.GetWindow(this).Closed += (_, _) => ReleaseBrowser();
+        }
+
+        /// <summary>
+        /// The COM object of the browser keeps the whole window alive until it is disposed.
+        /// A new changelog must not reach the disposed browser.
+        /// </summary>
+        private void ReleaseBrowser() {
+            BindingOperations.ClearBinding(ChangelogBrowser, BrowserBehavior.HtmlProperty);
+            ChangelogBrowser.Dispose();
         }
     }
 }

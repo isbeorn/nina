@@ -34,6 +34,13 @@ namespace NINA.Image.ImageData {
             this.StarDetectionAnalysis.PropertyChanged += Child_PropertyChanged;
         }
 
+        /// <summary>
+        /// The image history keeps the analysis for an image that is opened again, and every opening creates new statistics
+        /// </summary>
+        internal void Detach() {
+            this.StarDetectionAnalysis.PropertyChanged -= Child_PropertyChanged;
+        }
+
         private void Child_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e) {
             this.ChildChanged(sender, e);
         }

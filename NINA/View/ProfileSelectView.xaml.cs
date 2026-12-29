@@ -29,6 +29,7 @@ namespace NINA.View {
             this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             InitializeComponent();
             SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
+            Closed += (_, _) => SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
         }
 
         private void SystemEvents_DisplaySettingsChanged(object sender, EventArgs e) {

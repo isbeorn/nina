@@ -451,6 +451,8 @@ namespace NINA.WPF.Base.Model.Equipment.MyCamera.Simulator {
 
                     if (!ImageCache.TryGetValue(coordinates.ToString(), out var image)) {
                         image = await survey.GetImage(string.Empty, coordinates, AstroUtil.DegreeToArcmin(settings.SkySurveySettings.FieldOfView), 2500, 2500, token, default);
+                        // Every slew or dither needs another image, so only the current one is kept
+                        ImageCache.Clear();
                         ImageCache[coordinates.ToString()] = image;
                     }
                     var data = await exposureDataFactory.CreateImageArrayExposureDataFromBitmapSource(image.Image);

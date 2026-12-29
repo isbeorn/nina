@@ -28,7 +28,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="40" />
         </Grid.RowDefinitions>
-        <WebBrowser behavior:BrowserBehavior.Html="{Binding Changelog}" />
+        <WebBrowser x:Name="ChangelogBrowser" behavior:BrowserBehavior.Html="{Binding Changelog}" />
         <Grid
             Grid.Row="1"
             MinHeight="40"

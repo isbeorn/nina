@@ -352,7 +352,7 @@
                                 <ListView
                                     MaxHeight="250"
                                     Margin="0,5,0,0"
-                                    ItemsSource="{Binding Path=ImageCacheInfo.Elements[Image]}"
+                                    ItemsSource="{Binding CachedImages}"
                                     SelectedItem="{Binding SelectedImageCacheInfo}"
                                     SelectionMode="Single">
                                     <ListView.View>
