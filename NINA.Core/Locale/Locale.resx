@@ -3217,6 +3217,21 @@ Should the settings be synchronized?</value>
   <data name="LblTelescopeNotTrackingForSync" xml:space="preserve">
     <value>Telescope is not tracking. Sync is only available when tracking!</value>
   </data>
+  <data name="LblTelescopeParkedForSync" xml:space="preserve">
+    <value>Telescope is parked. Unpark it and start tracking before syncing.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSync" xml:space="preserve">
+    <value>Start tracking automatically</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncTooltip" xml:space="preserve">
+    <value>Sync is only available while the mount is tracking. When enabled, tracking is started without asking before a solve that syncs the mount. When disabled, you are asked first.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncPrompt" xml:space="preserve">
+    <value>Telescope is not tracking. Sync is only available when tracking! Start tracking and continue?</value>
+  </data>
+  <data name="LblStartTrackingFailed" xml:space="preserve">
+    <value>Telescope did not start tracking. Plate solve was cancelled.</value>
+  </data>
   <data name="LblTelescopeParkedWarn" xml:space="preserve">
     <value>Telescope is parked. Cannot slew while parked</value>
   </data>

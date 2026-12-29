@@ -115,6 +115,7 @@ This allows you to safely return to a stable release if needed.
 - Live view and looped snapshots with small images are faster.
 - "Cool Camera" now waits until the sensor enters the target temperature tolerance whether approaching from above or below.
 - The Legacy Sequencer can now reset progress for every target in the current Target Set with one confirmed action.
+- The Plate Solving panel now checks that the mount is tracking before a solve that syncs, instead of failing after the solve. It offers to start tracking, or starts it without asking when the new "Start tracking automatically" option is enabled.
 - URLs throughout the application can now be copied from their right-click context menu.
 - Charts and loading spinners need less CPU, and charts on hidden tabs are no longer redrawn.
 - N.I.N.A. starts faster and freezes less after the start. With 11 plugins, the window appears after 2.7 instead of 3.7 seconds. The first start after an update gains more, because program and plugin files are checked by virus scanners at the same time.

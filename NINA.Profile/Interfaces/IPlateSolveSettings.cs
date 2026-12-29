@@ -40,6 +40,7 @@ namespace NINA.Profile.Interfaces {
         int DownSampleFactor { get; set; }
         int MaxObjects { get; set; }
         bool Sync { get; set; }
+        bool StartTrackingBeforeSync { get; set; }
         bool SlewToTarget { get; set; }
         bool BlindFailoverEnabled { get; set; }
 

@@ -41,6 +41,7 @@ namespace NINA.Test.ProfileTest {
             var selections = original.PlateSolveSettings;
             selections.PlateSolverProviderId = "missing.primary";
             selections.BlindSolverProviderId = "missing.blind";
+            selections.StartTrackingBeforeSync = true;
             original.Save();
             if (!clone) {
                 original.Dispose();
@@ -51,6 +52,7 @@ namespace NINA.Test.ProfileTest {
             var restoredSelections = restored.PlateSolveSettings;
             restoredSelections.PlateSolverProviderId.Should().Be("missing.primary");
             restoredSelections.BlindSolverProviderId.Should().Be("missing.blind");
+            restoredSelections.StartTrackingBeforeSync.Should().BeTrue();
             restored.PlateSolveSettings.PlateSolverType.Should().Be(NINA.Core.Enum.PlateSolverEnum.LOCAL);
             restored.PlateSolveSettings.BlindSolverType.Should().Be(NINA.Core.Enum.BlindSolverEnum.PLATESOLVE3);
         }

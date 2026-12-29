@@ -57,6 +57,7 @@ namespace NINA.Profile {
             gain = -1;
             binning = 1;
             sync = false;
+            startTrackingBeforeSync = false;
 
             var defaultASPSLocation = Environment.ExpandEnvironmentVariables(@"%programfiles(x86)%\PlateSolver\PlateSolver.exe");
             aspsLocation =
@@ -371,6 +372,19 @@ namespace NINA.Profile {
             set {
                 if (sync != value) {
                     sync = value;
+                    RaisePropertyChanged();
+                }
+            }
+        }
+
+        private bool startTrackingBeforeSync;
+
+        [DataMember]
+        public bool StartTrackingBeforeSync {
+            get => startTrackingBeforeSync;
+            set {
+                if (startTrackingBeforeSync != value) {
+                    startTrackingBeforeSync = value;
                     RaisePropertyChanged();
                 }
             }

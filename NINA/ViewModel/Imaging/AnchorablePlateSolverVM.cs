@@ -9,6 +9,7 @@
     file, You can obtain one at http://mozilla.org/MPL/2.0/.
 */
 #endregion "copyright"
+using NINA.Core.Interfaces;
 using NINA.Core.Locale;
 using NINA.Core.Model;
 using NINA.Core.Model.Equipment;
@@ -26,6 +27,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows;
 using System.Windows.Input;
 using NINA.Equipment.Equipment;
 using NINA.WPF.Base.ViewModel;
@@ -65,6 +67,7 @@ namespace NINA.ViewModel.Imaging {
         private ITelescopeMediator telescopeMediator;
         private IDomeMediator domeMediator;
         private IDomeFollower domeFollower;
+        private readonly IMyMessageBoxVM messageBox;
 
         public AnchorablePlateSolverVM(IProfileService profileService,
                 ICameraMediator cameraMediator,
@@ -73,7 +76,8 @@ namespace NINA.ViewModel.Imaging {
                 IDomeFollower domeFollower,
                 IImagingMediator imagingMediator,
                 IApplicationStatusMediator applicationStatusMediator,
-                IFilterWheelMediator filterWheelMediator) : base(profileService) {
+                IFilterWheelMediator filterWheelMediator,
+                IMyMessageBoxVM messageBox) : base(profileService) {
             Title = Loc.Instance["LblPlateSolving"];
 
             this.cameraMediator = cameraMediator;
@@ -85,6 +89,7 @@ namespace NINA.ViewModel.Imaging {
             this.imagingMediator = imagingMediator;
             this.applicationStatusMediator = applicationStatusMediator;
             this.filterWheelMediator = filterWheelMediator;
+            this.messageBox = messageBox;
 
             ImageGeometry = (System.Windows.Media.GeometryGroup)System.Windows.Application.Current.Resources["PlatesolveSVG"];
 
@@ -114,6 +119,7 @@ namespace NINA.ViewModel.Imaging {
                 SlewToTarget = profileService.ActiveProfile.PlateSolveSettings.SlewToTarget;
                 SnapBin = new BinningMode(profileService.ActiveProfile.PlateSolveSettings.Binning, profileService.ActiveProfile.PlateSolveSettings.Binning);
                 SnapGain = profileService.ActiveProfile.PlateSolveSettings.Gain;
+                RaisePropertyChanged(nameof(StartTrackingBeforeSync));
             };
         }
 
@@ -175,6 +181,17 @@ namespace NINA.ViewModel.Imaging {
             get => profileService.ActiveProfile.PlateSolveSettings.Sync;
             set {
                 profileService.ActiveProfile.PlateSolveSettings.Sync = value;
+                RaisePropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// When enabled, a stopped mount starts tracking without asking before a manual solve that ends in a sync.
+        /// </summary>
+        public bool StartTrackingBeforeSync {
+            get => profileService.ActiveProfile.PlateSolveSettings.StartTrackingBeforeSync;
+            set {
+                profileService.ActiveProfile.PlateSolveSettings.StartTrackingBeforeSync = value;
                 RaisePropertyChanged();
             }
         }
@@ -264,6 +281,59 @@ namespace NINA.ViewModel.Imaging {
             try { _solveCancelToken?.Cancel(); } catch { }
         }
 
+        /// <summary>
+        /// Syncing requires a tracking mount. Make sure that it is tracking before time is spent on an exposure and a solve.
+        /// </summary>
+        /// <returns>False when the solve should not continue</returns>
+        private async Task<bool> EnsureTrackingForSync(CancellationToken token) {
+            // Without a mount there is nothing to track. The caller reports a missing mount by itself.
+            if (TelescopeInfo?.Connected != true) {
+                return true;
+            }
+
+            var willSync = (Sync || SlewToTarget) && !profileService.ActiveProfile.TelescopeSettings.NoSync;
+
+            if (!willSync || TelescopeInfo.TrackingEnabled) {
+                return true;
+            }
+
+            if (TelescopeInfo.AtPark || !TelescopeInfo.CanSetTrackingEnabled) {
+                Logger.Warning($"Mount is not tracking and tracking cannot be started. Parked: {TelescopeInfo.AtPark}");
+                Notification.ShowError(Loc.Instance[TelescopeInfo.AtPark ? "LblTelescopeParkedForSync" : "LblTelescopeNotTrackingForSync"]);
+                return false;
+            }
+
+            if (!StartTrackingBeforeSync) {
+                var answer = messageBox.Show(
+                    Loc.Instance["LblStartTrackingBeforeSyncPrompt"],
+                    Loc.Instance["LblPlateSolving"],
+                    MessageBoxButton.YesNo,
+                    MessageBoxResult.No);
+
+                if (answer != MessageBoxResult.Yes) {
+                    Logger.Info("Plate solve cancelled, because the mount is not tracking");
+                    return false;
+                }
+            }
+
+            Logger.Info("Starting mount tracking before plate solve and sync");
+
+            // Some drivers need a moment until they report the new tracking state
+            for (var attempt = 0; attempt < 3; attempt++) {
+                if (telescopeMediator.SetTrackingEnabled(true)) {
+                    return true;
+                }
+
+                if (attempt < 2) {
+                    await Task.Delay(500, token);
+                }
+            }
+
+            Logger.Error("Mount did not start tracking");
+            Notification.ShowError(Loc.Instance["LblStartTrackingFailed"]);
+            return false;
+        }
+
         private async Task<bool> CaptureSolveSyncAndReslew(IProgress<ApplicationStatus> progress) {
             _solveCancelToken?.Dispose();
             _solveCancelToken = new CancellationTokenSource();
@@ -274,6 +344,10 @@ namespace NINA.ViewModel.Imaging {
 
                 await telescopeMediator.WaitForSlew(_solveCancelToken.Token);
                 await domeMediator.WaitForDomeSynchronization(_solveCancelToken.Token);
+
+                if (!await EnsureTrackingForSync(_solveCancelToken.Token)) {
+                    return false;
+                }
 
                 var seq = new CaptureSequence(SnapExposureDuration, CaptureSequence.ImageTypes.SNAPSHOT, SnapFilter, SnapBin, 1);
                 seq.Gain = SnapGain;
