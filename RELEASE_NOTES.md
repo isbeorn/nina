@@ -55,7 +55,6 @@ This allows you to safely return to a stable release if needed.
 - When updating the application, the color schema upgrades now properly apply updated or added colors
 - Notifications no longer take the keyboard focus from the text field you are typing in.
 - Fixed an error of the cooling chart that could occur while the camera was polled.
-- Fixed an error when a hidden line such as Star Mass was clicked in the legend of the guiding or cooling chart. The legends of these charts now list only the lines that are shown.
 - The native driver for SBIG cameras now provides the proper electrons/ADU value for the `EGAIN` keyword in image metadata
 - Fixed excessive debug logging after disconnecting the OpenMeteo weather client
 - The native star detector now rejects stars whose refined centroid falls on any edge of the detection rectangle, preventing truncated stars from biasing autofocus measurements
@@ -105,7 +104,7 @@ This allows you to safely return to a stable release if needed.
 - XISF images with ZLIB compression are saved 3 to 5 times faster at the same compression level, using the zlib built into .NET for saving and reading. The file format does not change.
 - Images are saved faster and with less memory. A 26 megapixel image is saved about 9 times faster as FITS, 7 times faster as uncompressed XISF and 2 times faster as XISF with LZ4 compression and byte shuffling.
 - Plugins can now provide primary and blind plate solvers, including optional embedded settings. Profiles retain unavailable plugin selections and report an error only when those solvers are used.
-- The new control `CoalescingPlot` can replace the OxyPlot `Plot` in XAML. It draws only once when several series, axes or annotations change together, and not while it is hidden. Its legend lists only visible series.
+- The new control `CoalescingPlot` can replace the OxyPlot `Plot` in XAML. It draws only once when several series, axes or annotations change together, and not while it is hidden.
 - **Equipment hubs**
     - Combine multiple Safety Monitor, Switch or Weather devices by selecting a N.I.N.A. hub in the driver list. Choose its devices through the gear button and see their connection status and any errors on the equipment screen.
     - The safety hub considers conditions safe only when every device is connected and reports safe. Each device's safety status is shown separately.
