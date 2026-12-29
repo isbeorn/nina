@@ -157,6 +157,17 @@ namespace NINA.Test.Sequencer.Logic {
             lightBasePalette.Cast<SolidColorBrush>().Select(b => b.Color).Distinct().Should().HaveCountGreaterThan(5);
         }
 
+        [Test]
+        public void TreeViewDepthToColorConverter_KeepsThePaletteUntilTheBaseColorChanges() {
+            TreeViewDepthToColorConverter sut = new TreeViewDepthToColorConverter();
+            object Convert(Color baseColor) => sut.Convert(new object[] { new SolidColorBrush(baseColor), null }, typeof(Brush), null, CultureInfo.InvariantCulture);
+
+            object dark = Convert(Color.FromRgb(20, 30, 40));
+
+            Convert(Color.FromRgb(20, 30, 40)).Should().BeSameAs(dark);
+            ((SolidColorBrush)Convert(Color.FromRgb(230, 230, 230))).Color.Should().Be(((SolidColorBrush)DistinctColorPalette.Generate(Color.FromRgb(230, 230, 230), 32, minContrastRatio: 3.0)[0]).Color);
+        }
+
         /// <summary>
         /// Verifies the Tree View Depth To Color Converter uses the fallback/base brush, distinguishes top-level containers, and rejects ConvertBack.
         /// </summary>

@@ -204,9 +204,11 @@ namespace NINA.ViewModel.Sequencer {
         }
 
         public async Task Initialize() {
+            SequenceJsonConverter = new SequenceJsonConverter(SequencerFactory);
+            var defaultTemplates = TemplateController.LoadDefaultTemplates(SequenceJsonConverter, profileService, templateLinkResolver);
+
             await Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(() => {
-                SequenceJsonConverter = new SequenceJsonConverter(SequencerFactory);
-                TemplateController = new TemplateController(SequenceJsonConverter, profileService, templateLinkResolver);
+                TemplateController = new TemplateController(SequenceJsonConverter, profileService, templateLinkResolver, defaultTemplates);
                 TargetController = new TargetController(SequenceJsonConverter, profileService);
                 SymbolController = new SymbolController(SymbolBroker, profileService);
                 SymbolFunctionController = new SymbolFunctionController(SymbolBroker, profileService);

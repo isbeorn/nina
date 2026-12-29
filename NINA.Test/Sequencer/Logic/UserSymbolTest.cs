@@ -20,6 +20,7 @@ using NINA.Sequencer.Container;
 using NINA.Sequencer.Conditions;
 using NINA.Sequencer.Logic;
 using NINA.Sequencer.SequenceItem.Expressions;
+using NINA.Sequencer.SequenceItem.Utility;
 using NINA.Sequencer.Trigger;
 using System;
 using System.Collections.Generic;
@@ -110,6 +111,29 @@ namespace NINA.Test.Sequencer.Logic {
                 SymbolBroker = _symbolBroker.Object
             };
             return container;
+        }
+
+        /// <summary>
+        /// The constant is only evaluated by the second validation of the attach cascade: the one that the nested
+        /// container does itself and the one of the container above. Validating each entity once breaks this.
+        /// </summary>
+        [Test]
+        public void NestedContainers_EvaluateConstantsWhenTheyAreAddedToASequence() {
+            var constant = CreateGlobalConstant("Dur", "2 * 30");
+            var wait = new WaitForTimeSpan { SymbolBroker = _symbolBroker.Object };
+            wait.TimeExpression.Definition = "Dur + 1";
+            var nested = CreateContainer("Nested");
+            nested.Add(constant);
+            nested.Add(wait);
+            var block = CreateContainer("Block");
+            block.Add(nested);
+
+            new SequenceRootContainer().Add(block);
+
+            constant.Expr.Error.Should().BeNull();
+            constant.Expr.Value.Should().Be(60);
+            wait.TimeExpression.Error.Should().BeNull();
+            wait.TimeExpression.Value.Should().Be(61);
         }
 
         [Test]

@@ -142,7 +142,7 @@ namespace NINA.Sequencer.Behaviors {
 
         private RenderTargetBitmap RenderClone(FrameworkElement obj) {
             if (obj != null && obj.ActualWidth > 0 && obj.ActualHeight > 0) {
-                RenderTargetBitmap rtb = new RenderTargetBitmap((int)obj.ActualWidth, (int)obj.ActualWidth, 96, 96, PixelFormats.Pbgra32);
+                RenderTargetBitmap rtb = new RenderTargetBitmap((int)obj.ActualWidth, Math.Clamp((int)obj.ActualHeight, 1, (int)obj.ActualWidth), 96, 96, PixelFormats.Pbgra32);
                 DrawingVisual visual = new DrawingVisual();
                 using (DrawingContext context = visual.RenderOpen()) {
                     VisualBrush brush = new VisualBrush(obj) {

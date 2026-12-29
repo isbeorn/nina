@@ -201,6 +201,34 @@ namespace NINA.Test.Sequencer.View {
             }
         }
 
+        [Test]
+        public void SeveralRows_ShareStylesButKeepTheirOwnIndicatorAndMenu() {
+            using var scope = new CoreEditorTestScope();
+            var items = new[] { (TakeExposure)scope.Create(typeof(TakeExposure)), (TakeExposure)scope.Create(typeof(TakeExposure)) };
+            foreach (var item in items) {
+                item.ErrorBehavior = InstructionErrorBehavior.AbortOnError;
+                scope.Root.Add(item);
+            }
+            scope.Host.Content = new ItemsControl { ItemsSource = items };
+            Drain();
+
+            var views = Descendants<SequenceBlockView>(scope.Host).ToArray();
+            views.Should().HaveCount(2);
+            foreach (var view in views) {
+                var indicator = Descendants<ContentControl>(view).Single(control => control.Height == 25
+                    && control.HorizontalAlignment == HorizontalAlignment.Center && control.ToolTip is TextBlock);
+                Descendants<Path>(indicator).Should().HaveCount(2);
+            }
+
+            foreach (var view in views) {
+                ExecuteButton(view, "ShowMenuButton");
+            }
+            Named<ComboBox>(views[0], "PART_ErrorBehavior")!.SetCurrentValue(ComboBox.SelectedItemProperty, InstructionErrorBehavior.ContinueOnError);
+            Drain();
+            Named<ComboBox>(views[1], "PART_ErrorBehavior")!.SelectedItem.Should().Be(InstructionErrorBehavior.AbortOnError);
+            items[1].ErrorBehavior.Should().Be(InstructionErrorBehavior.AbortOnError);
+        }
+
         private static T? Named<T>(DependencyObject root, string name) where T : FrameworkElement =>
             Descendants<T>(root).SingleOrDefault(element => element.Name == name);
 

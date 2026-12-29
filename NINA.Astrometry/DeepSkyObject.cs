@@ -162,7 +162,7 @@ namespace NINA.Astrometry {
             // Do this every time in case reference date has changed
             Moon.SetReferenceDateAndObserver(_referenceDate, new ObserverInfo { Latitude = _latitude, Longitude = _longitude });
 
-            Altitudes.Clear();
+            ClearAltitudes();
             Horizon.Clear();
 
             var siderealTime = AstroUtil.GetLocalSiderealTime(start, _longitude);

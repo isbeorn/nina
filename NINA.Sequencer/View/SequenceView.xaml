@@ -40,6 +40,7 @@
                 <wpfutil:SharedResourceDictionary Source="/NINA.Sequencer;component/Resources/Styles/ProgressStyle.xaml" />
                 <wpfutil:SharedResourceDictionary Source="/NINA.WPF.Base;component/Resources/Styles/Expander.xaml" />
                 <wpfutil:SharedResourceDictionary Source="/NINA.Sequencer;component/Resources/Styles/SequenceContainerStyles.xaml" />
+                <wpfutil:SharedResourceDictionary Source="/NINA.Sequencer;component/Resources/Styles/SequenceBlockStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <converter:TreeViewDepthToColorConverter x:Key="TreeViewDepthToColorConverter" />
             <converter:StrategyEvaluatesConditionsAndTriggersToVisibilityConverter x:Key="StrategyEvaluatesConditionsAndTriggersToVisibilityConverter" />
@@ -307,9 +308,10 @@
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="{x:Type TreeViewItem}">
-                                <Grid IsEnabled="{Binding DataContext.IsLocked, ElementName=UC, Converter={StaticResource InverseBooleanConverter}}">
-                                    <Grid.Resources>
-                                        <ResourceDictionary>
+                                <!--  Created once for all rows. The key hides the templates from lookups that start at the TreeViewItem itself.  -->
+                                <ControlTemplate.Resources>
+                                    <ResourceDictionary>
+                                        <ResourceDictionary x:Key="RowTemplates">
                                             <DataTemplate x:Key="SequenceContainerDetailsPreview">
                     <Border BorderBrush="{StaticResource SecondaryBackgroundBrush}" BorderThickness="10,0,0,0">
                         <StackPanel>
@@ -945,7 +947,9 @@
                                                 </local:SequenceContainerView>
                                             </DataTemplate>
                                         </ResourceDictionary>
-                                    </Grid.Resources>
+                                    </ResourceDictionary>
+                                </ControlTemplate.Resources>
+                                <Grid Resources="{StaticResource RowTemplates}" IsEnabled="{Binding DataContext.IsLocked, ElementName=UC, Converter={StaticResource InverseBooleanConverter}}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" MinWidth="20" />
                                         <ColumnDefinition />

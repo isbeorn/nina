@@ -41,7 +41,6 @@ namespace NINA.Sequencer {
         private readonly SequenceJsonConverter sequenceJsonConverter;
         private readonly IProfileService profileService;
         private readonly ITemplateLinkResolver templateLinkResolver;
-        private readonly string defaultTemplatePath;
         private FileSystemWatcher sequenceTemplateFolderWatcher;
         private string userTemplatePath;
         private readonly SemaphoreSlim loadUserTemplatesSemaphore = new SemaphoreSlim(1, 1);
@@ -77,13 +76,17 @@ namespace NINA.Sequencer {
         [ObservableProperty]
         private int templatesLoadingTotalCount;
 
-        public TemplateController(SequenceJsonConverter sequenceJsonConverter, IProfileService profileService, ITemplateLinkResolver templateLinkResolver = null) {
-            this.sequenceJsonConverter = sequenceJsonConverter;
-            this.profileService = profileService;
-            this.templateLinkResolver = templateLinkResolver;
-            defaultTemplatePath = Path.Combine(NINA.Core.Utility.CoreUtil.APPLICATIONDIRECTORY, "Sequencer", "Examples");
+        public TemplateController(SequenceJsonConverter sequenceJsonConverter, IProfileService profileService, ITemplateLinkResolver templateLinkResolver = null)
+            : this(sequenceJsonConverter, profileService, templateLinkResolver, LoadDefaultTemplates(sequenceJsonConverter, profileService, templateLinkResolver)) {
+        }
 
-            Templates = new List<TemplatedSequenceContainer>();
+        /// <summary>
+        /// Reads the shipped templates. Does not need the UI thread, unlike the constructor with its collection views.
+        /// </summary>
+        internal static List<TemplatedSequenceContainer> LoadDefaultTemplates(SequenceJsonConverter sequenceJsonConverter, IProfileService profileService, ITemplateLinkResolver templateLinkResolver) {
+            var defaultTemplatePath = Path.Combine(NINA.Core.Utility.CoreUtil.APPLICATIONDIRECTORY, "Sequencer", "Examples");
+            var templates = new List<TemplatedSequenceContainer>();
+
             try {
                 if (!Directory.Exists(defaultTemplatePath)) {
                     Directory.CreateDirectory(defaultTemplatePath);
@@ -94,7 +97,7 @@ namespace NINA.Sequencer {
                         if (container is ISequenceRootContainer) continue;
                         container.AttachNewParent(null);
                         TemplateReference reference = CreateTemplateReference(TemplateReferenceSourceKind.Default, defaultTemplatePath, file, container.Name);
-                        Templates.Add(new TemplatedSequenceContainer(profileService, DefaultTemplatesGroup, container, reference, templateLinkResolver));
+                        templates.Add(new TemplatedSequenceContainer(profileService, DefaultTemplatesGroup, container, reference, templateLinkResolver));
                     } catch (Exception ex) {
                         Logger.Error("Invalid template JSON", ex);
                     }
@@ -102,6 +105,15 @@ namespace NINA.Sequencer {
             } catch (Exception ex) {
                 Logger.Error("Error occurred while loading default templates", ex);
             }
+
+            return templates;
+        }
+
+        internal TemplateController(SequenceJsonConverter sequenceJsonConverter, IProfileService profileService, ITemplateLinkResolver templateLinkResolver, List<TemplatedSequenceContainer> defaultTemplates) {
+            this.sequenceJsonConverter = sequenceJsonConverter;
+            this.profileService = profileService;
+            this.templateLinkResolver = templateLinkResolver;
+            Templates = defaultTemplates;
 
             templateLinkResolver?.UpdateTemplates(Templates.ToList(), false, SaveLinkedTemplate);
 
@@ -312,7 +324,7 @@ namespace NINA.Sequencer {
             return NINA.Core.Utility.CoreUtil.ReplaceAllInvalidFilenameChars(container.Name) + TemplateFileExtension;
         }
 
-        private TemplateReference CreateTemplateReference(TemplateReferenceSourceKind sourceKind, string root, string file, string displayName) {
+        private static TemplateReference CreateTemplateReference(TemplateReferenceSourceKind sourceKind, string root, string file, string displayName) {
             return new TemplateReference {
                 SourceKind = sourceKind,
                 RelativePath = Path.GetRelativePath(root, file),

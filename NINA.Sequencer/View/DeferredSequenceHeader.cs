@@ -31,6 +31,7 @@ namespace NINA.View.Sequencer {
         private static readonly ConditionalWeakTable<object, HeaderSize> sizes = new();
         private bool realized;
         private bool initializing;
+        private bool reserving;
         private double estimatedHeight;
         private DispatcherOperation pending;
         private ScrollContentPresenter viewport;
@@ -133,7 +134,7 @@ namespace NINA.View.Sequencer {
                 pending = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => {
                     pending = null;
                     initializing = false;
-                    InvalidateMeasure();
+                    if (reserving) InvalidateMeasure();
                 }));
             }));
         }
@@ -149,7 +150,8 @@ namespace NINA.View.Sequencer {
                 return new Size(Math.Max(1, previewSize.Width), estimatedHeight);
             }
             var result = base.MeasureOverride(constraint);
-            if (initializing) return new Size(result.Width, Math.Max(result.Height, estimatedHeight));
+            reserving = initializing && result.Height < estimatedHeight;
+            if (reserving) return new Size(result.Width, estimatedHeight);
             if (Content != null) {
                 var size = sizes.GetOrCreateValue(Content);
                 size.Size = result;

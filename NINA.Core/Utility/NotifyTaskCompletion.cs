@@ -22,7 +22,7 @@ namespace NINA.Core.Utility {
 
         public NotifyTaskCompletion(Task<TResult> task) {
             Task = task;
-            if (!task.IsCompleted)
+            if (!task.IsCompleted || task.IsFaulted)
                 TaskCompletion = WatchTaskAsync(task);
         }
 

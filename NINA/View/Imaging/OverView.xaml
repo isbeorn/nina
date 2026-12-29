@@ -214,7 +214,7 @@
                 Content="{ns:Loc LblInitializingLayout}"
                 ContentTemplate="{StaticResource InitializationLoadingTemplate}" />
         </Grid>
-        <Grid Background="{StaticResource TertiaryBackgroundBrush}" Visibility="{Binding LoadAvalonDockLayoutCommand.Execution.IsCompleted, Converter={StaticResource BooleanToVisibilityCollapsedConverter}}">
+        <Grid Background="{StaticResource TertiaryBackgroundBrush}" Visibility="{Binding LoadAvalonDockLayoutCommand.Execution.IsCompleted, Converter={StaticResource BooleanToVisibilityCollapsedConverter}, FallbackValue=Collapsed}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition />

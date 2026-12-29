@@ -144,6 +144,16 @@ namespace NINA.Test.View {
             }
         }
 
+        [Test]
+        public void ImagingDock_IsNotShownBeforeItsLayoutIsLoaded() {
+            var view = new NINA.View.OverView { DataContext = new { LoadAvalonDockLayoutCommand = new { Execution = (object?)null } } };
+            var dock = (FrameworkElement)view.FindName("dockManager");
+
+            view.Measure(new Size(800, 600));
+
+            ((FrameworkElement)dock.Parent).Visibility.Should().Be(Visibility.Collapsed);
+        }
+
         private static void Layout(Window host, double width, double height) {
             host.Width = width;
             host.Height = height;

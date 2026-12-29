@@ -78,11 +78,6 @@ namespace NINA.ViewModel {
 
             Task.Run(() => { NighttimeData = this.nighttimeCalculator.Calculate();  InitializeFilters(); ResetFilters(null); });
 
-            profileService.LocationChanged += (object sender, EventArgs e) => {
-                NighttimeData = this.nighttimeCalculator.Calculate();
-                InitializeElevationFilters();
-            };
-
             profileService.LocaleChanged += (object sender, EventArgs e) => {
                 InitializeFilters();
                 ResetFilters(null);
@@ -95,8 +90,8 @@ namespace NINA.ViewModel {
         private void ProfileService_LocationChanged(object sender, EventArgs e) {
             try {
                 SearchResult = null;
-                NighttimeCalculator_OnReferenceDayChanged(sender, e);
-                InitializeFilters(); 
+                NighttimeData = nighttimeCalculator.Calculate(FilterDate);
+                InitializeElevationFilters();
                 ResetFilters(null);
             } catch { }
         }
@@ -108,8 +103,13 @@ namespace NINA.ViewModel {
         }
 
         private void NighttimeCalculator_OnReferenceDayChanged(object sender, EventArgs e) {
-            NighttimeData = nighttimeCalculator.Calculate();
-            RaisePropertyChanged(nameof(NighttimeData));
+            var today = NighttimeCalculator.GetReferenceDate(DateTime.Now);
+            // Like the altitude charts of the results, only the previous day moves on. A planned date stays.
+            if (filterDate == today.AddDays(-1)) {
+                filterDate = today;
+                SoftResetFilters();
+                RaisePropertyChanged(nameof(FilterDate));
+            }
         }
 
         private NighttimeData nighttimeData;

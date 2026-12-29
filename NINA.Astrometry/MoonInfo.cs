@@ -125,7 +125,7 @@ namespace NINA.Astrometry {
             var moonRaRadians = AstroUtil.ToRadians(AstroUtil.HoursToDegrees(pos.RA));
             var moonDecRadians = AstroUtil.ToRadians(pos.Dec);
 
-            Coordinates target = _coordinates.Transform(Epoch.JNOW);
+            Coordinates target = _coordinates.Transform(Epoch.JNOW, time);
             var targetRaRadians = AstroUtil.ToRadians(target.RADegrees);
             var targetDecRadians = AstroUtil.ToRadians(target.Dec);
 

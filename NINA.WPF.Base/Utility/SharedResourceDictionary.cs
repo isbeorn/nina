@@ -66,19 +66,12 @@ namespace NINA.WPF.Base.Utility {
             set {
                 this.sourceUri = new Uri(value.OriginalString, UriKind.RelativeOrAbsolute);
 
-                if (!sharedDictionaries.ContainsKey(value) || isInDesignerMode) {
+                if (isInDesignerMode) {
                     base.Source = value;
-
-                    if (!isInDesignerMode) {
-                        AddToCache();
-                    }
+                } else if (sharedDictionaries.TryGetValue(sourceUri, out WeakReference weakReference) && weakReference.Target is ResourceDictionary dictionary) {
+                    MergedDictionaries.Add(dictionary);
                 } else {
-                    WeakReference weakReference = sharedDictionaries[sourceUri];
-                    if (weakReference != null && weakReference.IsAlive) {
-                        MergedDictionaries.Add((ResourceDictionary)weakReference.Target);
-                    } else {
-                        AddToCache();
-                    }
+                    AddToCache();
                 }
             }
         }

@@ -25,6 +25,9 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using NINA.Core.Model;
 using NINA.Equipment.Interfaces;
 
@@ -79,6 +82,24 @@ namespace NINA.Test.Sequencer.SequenceItem.Switch {
             valid.Should().BeFalse();
 
             sut.Issues.Should().HaveCount(1);
+        }
+
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        public void Validate_NotConnected_ComboBoxKeepsSelection() {
+            switchMediatorMock.Setup(x => x.GetInfo()).Returns(new SwitchInfo() { Connected = false });
+            var sut = new SetSwitchValue(switchMediatorMock.Object) { SwitchIndex = 4 };
+            sut.Validate();
+            var comboBox = new ComboBox { DataContext = sut };
+            comboBox.SetBinding(ItemsControl.ItemsSourceProperty, nameof(sut.WritableSwitches));
+            comboBox.SetBinding(Selector.SelectedItemProperty, nameof(sut.SelectedSwitch));
+            comboBox.SelectedIndex.Should().Be(4);
+
+            // The sequencer validates on a background thread
+            Task.Run(sut.Validate).Wait();
+            comboBox.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+
+            comboBox.SelectedIndex.Should().Be(4);
         }
 
         [Test]

@@ -40,6 +40,7 @@ using NINA.Sequencer.SequenceItem.Telescope;
 using NINA.Sequencer.SequenceItem.Utility;
 using NINA.Sequencer.Trigger;
 using NINA.Sequencer.Utility;
+using NINA.Sequencer.Validations;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NINA.WPF.Base.Interfaces.ViewModel;
 using NUnit.Framework;
@@ -454,6 +455,28 @@ namespace NINA.Test.Sequencer.Container {
             triggerClone.Verify(x => x.AttachNewParent(clone), Times.Once);
         }
 
+        [Test]
+        public void Clone_NotifiesChildrenOnlyWhenTheyAreAttached() {
+            DeepSkyObjectContainer sut = CreateSut();
+            sut.Target.TargetName = "M31";
+            sut.Target.InputCoordinates.Coordinates = new Coordinates(Angle.ByHours(1.5), Angle.ByDegree(42), Epoch.J2000);
+            sut.Target.PositionAngle = 33;
+            Mock<ISequenceItem> child = new Mock<ISequenceItem>();
+            Mock<ISequenceItem> childClone = new Mock<ISequenceItem>();
+            Mock<IValidatable> childCloneValidation = childClone.As<IValidatable>();
+            child.Setup(x => x.Clone()).Returns(childClone.Object);
+            sut.Add(child.Object);
+
+            DeepSkyObjectContainer clone = (DeepSkyObjectContainer)sut.Clone();
+
+            childClone.Verify(x => x.AfterParentChanged(), Times.Never);
+            childCloneValidation.Verify(x => x.Validate(), Times.Never);
+            childClone.Verify(x => x.AttachNewParent(clone), Times.Once);
+
+            clone.Target.PositionAngle = 34;
+            childClone.Verify(x => x.AfterParentChanged(), Times.Once);
+        }
+
         /// <summary>
         /// Verifies the Execute Adds Target Symbols And Uninitializes Them After Execution scenario for the sequencer behavior under test.
         /// </summary>
@@ -599,6 +622,34 @@ namespace NINA.Test.Sequencer.Container {
 
             sut.NighttimeData.Should().BeSameAs(replacementNighttimeData);
             sut.Target.DeepSkyObject.Altitudes.Should().NotBeNull();
+        }
+
+        /// <summary>
+        /// Verifies a location change always reaches the target, but refreshes the children only inside a sequence.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void LocationChanged_RefreshesChildrenOnlyInsideASequence(bool insideSequence) {
+            DeepSkyObjectContainer sut = CreateSut();
+            Mock<ISequenceItem> child = new Mock<ISequenceItem>();
+            sut.Add(child.Object);
+            if (insideSequence) {
+                new SequenceRootContainer().Add(sut);
+            }
+            Mock<IDeepSkyObject> deepSkyObject = new Mock<IDeepSkyObject>();
+            sut.Target.DeepSkyObject = deepSkyObject.Object;
+            profile.AstrometrySettings.Latitude = 12;
+            profile.AstrometrySettings.Longitude = 34;
+            child.Invocations.Clear();
+
+            profileServiceMock.Raise(x => x.LocationChanged += null, EventArgs.Empty);
+
+            deepSkyObject.Verify(x => x.SetDateAndPosition(It.IsAny<DateTime>(), 12, 34), Times.Once);
+            child.Verify(x => x.AfterParentChanged(), insideSequence ? Times.Once() : Times.Never());
+
+            child.Invocations.Clear();
+            sut.Target.TargetName = "Renamed";
+            child.Verify(x => x.AfterParentChanged(), Times.Once);
         }
 
         /// <summary>

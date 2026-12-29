@@ -43,6 +43,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Focuser {
                 var devices = new List<IDevice>();
                 devices.Add(new DummyDevice(Loc.Instance["LblNoFocuser"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetFocusers(default);
+
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
                     try {
@@ -109,8 +112,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Focuser {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaFocusers = await alpacaInteraction.GetFocusers(default);
+                    var alpacaFocusers = await alpacaDiscovery;
                     foreach (IFocuser focuser in alpacaFocusers) {
                         devices.Add(focuser);
                     }

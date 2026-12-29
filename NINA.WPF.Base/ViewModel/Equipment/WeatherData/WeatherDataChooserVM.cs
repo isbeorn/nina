@@ -43,6 +43,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.WeatherData {
 
                 devices.Add(new DummyDevice(Loc.Instance["LblWeatherNoSource"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetWeatherDataSources(default);
+
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
                     try {
@@ -65,8 +68,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.WeatherData {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaObservingConditions = await alpacaInteraction.GetWeatherDataSources(default);
+                    var alpacaObservingConditions = await alpacaDiscovery;
                     foreach (IWeatherData w in alpacaObservingConditions) {
                         devices.Add(w);
                     }

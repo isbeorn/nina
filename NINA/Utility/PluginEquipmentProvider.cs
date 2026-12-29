@@ -22,7 +22,8 @@ namespace NINA.Utility {
         }
 
         public async Task Initialize() {
-            await pluginProvider.Load();
+            // The device lists wait for this and the UI thread is busy until the window is shown
+            await pluginProvider.Load().ConfigureAwait(false);
             foreach (var deviceProvider in pluginProvider.DeviceProviders) {
                 var pluggedDevice = deviceProvider.GetType().GetInterfaces()
                     .Where(t => t.IsGenericType && t.GetGenericTypeDefinition() == typeof(IEquipmentProvider<>))

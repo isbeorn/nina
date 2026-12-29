@@ -87,11 +87,12 @@ namespace NINA.Core.Utility {
         }
 
         public async Task Run() {
-            task = Task.Run(async () => {
-                try { cts?.Dispose(); } catch { }
-                cts = new CancellationTokenSource();
-                var token = cts.Token;
+            // Stop can be called before the task runs, then it has to cancel this source and not the previous one
+            try { cts?.Dispose(); } catch { }
+            cts = new CancellationTokenSource();
+            var token = cts.Token;
 
+            task = Task.Run(async () => {
                 using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Interval));
 
                 Dictionary<string, object> values = new Dictionary<string, object>();

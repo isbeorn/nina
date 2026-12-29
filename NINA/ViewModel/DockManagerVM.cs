@@ -75,7 +75,7 @@ namespace NINA.ViewModel {
                              IFlatDeviceVM flatDeviceVM,
                              ISafetyMonitorVM safetyMonitorVM,
                              IPluginLoader pluginProvider) : base(profileService) {
-            LoadAvalonDockLayoutCommand = new AsyncCommand<bool>((object o) => Task.Run(() => InitializeAvalonDockLayout(o)));
+            LoadAvalonDockLayoutCommand = new AsyncCommand<bool>(InitializeAvalonDockLayout);
             ResetDockLayoutCommand = new RelayCommand(ResetDockLayout, (object o) => _dockmanager != null);
             BackupDockLayoutCommand = new RelayCommand(BackupDockLayout, (object o) => _dockmanager != null);
             RestoreDockLayoutFromFileCommand = new RelayCommand(RestoreDockLayoutFromFile);
@@ -316,7 +316,8 @@ namespace NINA.ViewModel {
                 await Task.Delay(100);
             };
 
-            await _dispatcher.BeginInvoke(new Action(() => {
+            // Runs directly inside the Loaded event, so that the first frame already shows the finished layout
+            _dispatcher.Invoke(() => {
                 lock (lockObj) {
                     if (!_dockloaded) {
                         _dockmanager = (AvalonDock.DockingManager)o;
@@ -355,7 +356,7 @@ namespace NINA.ViewModel {
                         }
                     }
                 }
-            }), DispatcherPriority.Normal);
+            });
             return true;
         }
 

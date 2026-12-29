@@ -12,6 +12,7 @@
 using FluentAssertions;
 using Moq;
 using NINA.Core.Locale;
+using NINA.Equipment.Equipment;
 using NINA.Equipment.Equipment.MyCamera;
 using NINA.Equipment.Equipment.MyFilterWheel;
 using NINA.Equipment.Equipment.MyFlatDevice;
@@ -85,6 +86,20 @@ namespace NINA.Test.FlatDevice {
 
         [TearDown] public void TearDown() {
             sut.Dispose();
+        }
+
+        [Test]
+        public async Task Connect_OfflineDeviceFoundByRescan_ConnectsTheFoundDevice() {
+            mockFlatDeviceChooserVM.SetupProperty(m => m.SelectedDevice, new OfflineDevice("mockDevice", "Panel"));
+            mockFlatDeviceChooserVM.Setup(m => m.GetEquipment()).Returns(() => {
+                mockFlatDeviceChooserVM.Object.SelectedDevice = mockFlatDevice.Object;
+                return Task.CompletedTask;
+            });
+            mockFlatDeviceChooserVM.Setup(m => m.Devices).Returns([mockFlatDevice.Object]);
+            mockFlatDevice.Setup(m => m.Id).Returns("mockDevice");
+            mockFlatDevice.Setup(x => x.Connect(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            (await sut.Connect()).Should().BeTrue();
         }
 
         [Test]

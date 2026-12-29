@@ -22,6 +22,7 @@ using NINA.Sequencer.Logic;
 using NINA.Sequencer.SequenceItem;
 using NINA.Sequencer.SequenceItem.Telescope;
 using NINA.Sequencer.SequenceItem.Utility;
+using NINA.Sequencer.Serialization;
 using NINA.Sequencer.Utility;
 using NINA.Sequencer.Validations;
 using System;
@@ -160,7 +161,8 @@ namespace NINA.Sequencer.Conditions {
                 Data.Coordinates.CoordinatesChanged += Coordinates_CoordinatesChanged;
             }
             Validate();
-            if (inheritedCoordinatesChanged) {
+            // After loading a sequence, the first run of the watchdog calculates it in the background
+            if (inheritedCoordinatesChanged && !(SequenceDeserializationScope.IsFinalParentRefresh && IsInRootContainer(Parent))) {
                 CalculateExpectedTime();
             }
             RunWatchdogIfInsideSequenceRoot();

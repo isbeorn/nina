@@ -37,6 +37,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Rotator {
                 var devices = new List<IDevice>();
 
                 devices.Add(new DummyDevice(Loc.Instance["LblNoRotator"]));
+
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetRotators(default);
                 
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
@@ -60,8 +63,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Rotator {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaRotators = await alpacaInteraction.GetRotators(default);
+                    var alpacaRotators = await alpacaDiscovery;
                     foreach (IRotator r in alpacaRotators) {
                         devices.Add(r);
                     }
