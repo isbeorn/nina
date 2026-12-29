@@ -46,6 +46,25 @@ namespace NINA.Test.AstrometryTest {
         }
 
         [Test]
+        public void CoordinatesAfterSetDateAndPosition_CalculateTheAltitudeCurveOnce() {
+            var coordinates = new Coordinates(Angle.ByHours(5), Angle.ByDegree(30), Epoch.J2000);
+            var sut = new DeepSkyObject("target", coordinates, null);
+            var calculations = 0;
+            sut.PropertyChanged += (_, e) => {
+                if (e.PropertyName == nameof(SkyObjectBase.MaxAltitude)) {
+                    calculations++;
+                }
+            };
+
+            sut.SetDateAndPosition(ReferenceDate, 51.5, 13);
+            sut.Coordinates = coordinates;
+
+            calculations.Should().Be(1);
+            sut.Altitudes.Should().NotBeEmpty();
+            calculations.Should().Be(1);
+        }
+
+        [Test]
         public void SetCustomHorizon_AndTargetUpdates_PreserveAltitudeCurveAndTransit() {
             using var horizonReader = new StringReader("0 4\n90 12\n180 28\n270 8\n360 4");
             var horizon = CustomHorizon.FromReader_Standard(horizonReader);
