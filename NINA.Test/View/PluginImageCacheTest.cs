@@ -299,6 +299,20 @@ namespace NINA.Test.View {
             Directory.GetFiles(cacheDirectory, "*.png").Should().ContainSingle();
         }
 
+        [Test]
+        public void LargeIcon_IsShownSmallAndCachedAtFullSize() {
+            using var server = new LoopbackHttpServer(CreatePng(Colors.Red, 1024, 512), "image/png");
+            var image = new PluginImage { ImageUrl = server.Url + "/icon.png" };
+
+            PumpUntil(() => image.Source is BitmapSource bitmap && bitmap.PixelWidth == 256 && bitmap.PixelHeight == 128);
+
+            ReadColor((BitmapSource)image.Source).Should().Be(Colors.Red);
+            image.Source.IsFrozen.Should().BeTrue();
+            image.Source.Should().NotBeOfType<WriteableBitmap>("WPF keeps the media context of the worker thread that creates one");
+            new PluginContentCache().LoadImageAsync(new Uri(image.ImageUrl)).GetAwaiter().GetResult().PixelWidth.Should().Be(1024);
+            server.Requests.Should().ContainSingle();
+        }
+
         private static Color Load(PluginContentCache cache, Uri uri, string? version = null) {
             var image = cache.LoadImageAsync(uri, version).GetAwaiter().GetResult();
             image.IsFrozen.Should().BeTrue();
@@ -312,9 +326,9 @@ namespace NINA.Test.View {
             return Color.FromArgb(pixel[3], pixel[2], pixel[1], pixel[0]);
         }
 
-        private static byte[] CreatePng(Color color) {
-            byte[] pixels = [color.B, color.G, color.R, 255, color.B, color.G, color.R, 255];
-            var bitmap = BitmapSource.Create(2, 1, 96, 96, PixelFormats.Bgra32, null, pixels, 8);
+        private static byte[] CreatePng(Color color, int width = 2, int height = 1) {
+            byte[] pixels = Enumerable.Repeat<byte[]>([color.B, color.G, color.R, 255], width * height).SelectMany(pixel => pixel).ToArray();
+            var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4);
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using var stream = new MemoryStream();
