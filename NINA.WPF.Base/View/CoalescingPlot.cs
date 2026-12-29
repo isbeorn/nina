@@ -26,6 +26,7 @@ namespace NINA.WPF.Base.View {
     /// Minimizing the window does not change <see cref="UIElement.IsVisible"/>, so the plot is still drawn then.
     /// ActualModel, ToBitmap, SaveBitmap, ToXaml and SaveXaml can return an older state until the next render pass,
     /// and for a hidden plot until it is shown again.
+    /// The legend lists only visible series, and clicking on an entry does not hide its series.
     /// </summary>
     public class CoalescingPlot : CachedPlot, IPlot {
         private bool hidden;
@@ -47,6 +48,16 @@ namespace NINA.WPF.Base.View {
         void IPlot.ElementDataChanged(object element) {
             dataOutdated = true;
             QueueRedraw();
+        }
+
+        protected override void UpdateModel(bool updateData = true) {
+            base.UpdateModel(updateData);
+
+            // A click on a hidden series in the legend would show it without loading its data,
+            // and the tracker that opens with the same click fails on a series without data.
+            foreach (var legend in ActualModel.Legends) {
+                legend.ShowInvisibleSeries = false;
+            }
         }
 
         protected override void RenderOverride() {
