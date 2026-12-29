@@ -45,6 +45,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.SafetyMonitor {
 
                 devices.Add(new DummyDevice(Loc.Instance["LblNoSafetyMonitor"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetSafetyMonitors(default);
+
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
                     try {
@@ -67,8 +70,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.SafetyMonitor {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaSafetyMonitors = await alpacaInteraction.GetSafetyMonitors(default);
+                    var alpacaSafetyMonitors = await alpacaDiscovery;
                     foreach (ISafetyMonitor safetyMonitor in alpacaSafetyMonitors) {
                         devices.Add(safetyMonitor);
                     }

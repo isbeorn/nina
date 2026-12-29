@@ -37,6 +37,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.FlatDevice {
                 var devices = new List<IDevice>();
                 devices.Add(new DummyDevice(Loc.Instance["LblFlatDeviceNoDevice"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetCoverCalibrators(default);
+
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
                     try {
@@ -59,8 +62,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.FlatDevice {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaCoverCalibrators = await alpacaInteraction.GetCoverCalibrators(default);
+                    var alpacaCoverCalibrators = await alpacaDiscovery;
                     foreach (IFlatDevice fd in alpacaCoverCalibrators) {
                         devices.Add(fd);
                     }

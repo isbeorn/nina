@@ -198,7 +198,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.FlatDevice {
                         Status = Loc.Instance["LblConnecting"]
                     }
                 );
-                var newDevice = (IFlatDevice)device;
+                var newDevice = (IFlatDevice)DeviceChooserVM.SelectedDevice;
                 connectFlatDeviceCts?.Dispose();
                 connectFlatDeviceCts = new CancellationTokenSource();
                 var token = connectFlatDeviceCts.Token;

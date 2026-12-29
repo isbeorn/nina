@@ -179,6 +179,16 @@ namespace NINA.Sequencer.SequenceItem.Connect {
 
 
             if (Reconnect) {
+                // Every scan waits for the Alpaca discovery, so all of them run at once before the first device is connected
+                var found = await Task.WhenAll(Devices.Where(x => !IsConnected(x) && GetProfileId(x) is not ("No_Device" or "No_Guider")).Select(async x => {
+                    try {
+                        return await IsFound(x) ? x : null;
+                    } catch (Exception) {
+                        // This device is scanned again at its turn, which reports the error
+                        return null;
+                    }
+                }));
+
                 foreach (var device in Devices) {
                     token.ThrowIfCancellationRequested();
                     if (!IsConnected(device)) {
@@ -188,10 +198,8 @@ namespace NINA.Sequencer.SequenceItem.Connect {
 
                             var type = mediator.GetType();
                             var GetInfo = type.GetMethod("GetInfo");
-                            var Rescan = type.GetMethod("Rescan");
-                            var devices = await (Task<IList<string>>)Rescan.Invoke(mediator, null);
 
-                            if (devices.Contains(profileId)) {
+                            if (found.Contains(device) || await IsFound(device)) {
                                 var Connect = type.GetMethod("Connect");
                                 var success = await (Task<bool>)Connect.Invoke(mediator, null);
 
@@ -210,6 +218,12 @@ namespace NINA.Sequencer.SequenceItem.Connect {
                     }
                 }
             }
+        }
+
+        private async Task<bool> IsFound(string device) {
+            var mediator = GetMediator(device);
+            var devices = await (Task<IList<string>>)mediator.GetType().GetMethod("Rescan").Invoke(mediator, null);
+            return devices.Contains(GetProfileId(device));
         }
 
         public bool IsConnected(string device) {

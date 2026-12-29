@@ -44,6 +44,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Switch {
 
                 devices.Add(new DummyDevice(Loc.Instance["LblNoSwitch"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetSwitches(default);
+
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
                     try {
@@ -67,8 +70,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Switch {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaSwitches = await alpacaInteraction.GetSwitches(default);
+                    var alpacaSwitches = await alpacaDiscovery;
                     foreach (ISwitchHub s in alpacaSwitches) {
                         devices.Add(s);
                     }

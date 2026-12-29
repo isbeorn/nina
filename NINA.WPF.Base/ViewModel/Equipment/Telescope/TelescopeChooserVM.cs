@@ -39,6 +39,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Telescope {
 
                 devices.Add(new DummyDevice(Loc.Instance["LblNoMount"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetTelescopes(default);
+
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
                     try {
@@ -61,8 +64,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Telescope {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaTelescopes = await alpacaInteraction.GetTelescopes(default);
+                    var alpacaTelescopes = await alpacaDiscovery;
                     foreach (ITelescope t in alpacaTelescopes) {
                         devices.Add(t);
                     }
