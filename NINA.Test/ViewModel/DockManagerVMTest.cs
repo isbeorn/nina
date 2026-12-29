@@ -127,6 +127,18 @@ namespace NINA.Test.ViewModel {
             ReadLayoutOrientation(DockManagerVM.GetDockConfigPath(profile.Id)).Should().Be(Orientation.Horizontal);
         }
 
+        [Test]
+        public void InitializeAvalonDockLayout_WhenPluginsAreLoaded_IsFinishedOnReturn() {
+            WriteProfileLayout(Orientation.Vertical);
+            DockManagerVM sut = CreateSut();
+            SpinWait.SpinUntil(() => sut.Initialized, TimeSpan.FromSeconds(10)).Should().BeTrue();
+            var dockManager = new DockingManager();
+
+            sut.InitializeAvalonDockLayout(dockManager).IsCompletedSuccessfully.Should().BeTrue();
+
+            dockManager.Layout.RootPanel.Orientation.Should().Be(Orientation.Vertical);
+        }
+
         private DockManagerVM CreateSut() {
             var profileService = new Mock<IProfileService>();
             profileService.SetupGet(x => x.ActiveProfile).Returns(profile);

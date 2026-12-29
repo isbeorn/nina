@@ -172,6 +172,11 @@ namespace NINA.Astrometry {
             }
         }
 
+        // The getter of Altitudes would calculate the curve that the caller is about to calculate
+        private protected void ClearAltitudes() {
+            (_altitudes ??= new List<DataPoint>()).Clear();
+        }
+
         private List<DataPoint> _horizon;
 
         public List<DataPoint> Horizon {

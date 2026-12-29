@@ -52,6 +52,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.FilterWheel {
 
                 devices.Add(new DummyDevice(Loc.Instance["LblNoFilterwheel"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetFilterWheels(default);
+
                 /*
                  * FLI
                  */
@@ -307,8 +310,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.FilterWheel {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaFilterWheels = await alpacaInteraction.GetFilterWheels(default);
+                    var alpacaFilterWheels = await alpacaDiscovery;
                     foreach (IFilterWheel fw in alpacaFilterWheels) {
                         devices.Add(fw);
                     }

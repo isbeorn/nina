@@ -625,6 +625,34 @@ namespace NINA.Test.Sequencer.Container {
         }
 
         /// <summary>
+        /// Verifies a location change always reaches the target, but refreshes the children only inside a sequence.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void LocationChanged_RefreshesChildrenOnlyInsideASequence(bool insideSequence) {
+            DeepSkyObjectContainer sut = CreateSut();
+            Mock<ISequenceItem> child = new Mock<ISequenceItem>();
+            sut.Add(child.Object);
+            if (insideSequence) {
+                new SequenceRootContainer().Add(sut);
+            }
+            Mock<IDeepSkyObject> deepSkyObject = new Mock<IDeepSkyObject>();
+            sut.Target.DeepSkyObject = deepSkyObject.Object;
+            profile.AstrometrySettings.Latitude = 12;
+            profile.AstrometrySettings.Longitude = 34;
+            child.Invocations.Clear();
+
+            profileServiceMock.Raise(x => x.LocationChanged += null, EventArgs.Empty);
+
+            deepSkyObject.Verify(x => x.SetDateAndPosition(It.IsAny<DateTime>(), 12, 34), Times.Once);
+            child.Verify(x => x.AfterParentChanged(), insideSequence ? Times.Once() : Times.Never());
+
+            child.Invocations.Clear();
+            sut.Target.TargetName = "Renamed";
+            child.Verify(x => x.AfterParentChanged(), Times.Once);
+        }
+
+        /// <summary>
         /// Verifies re-entrant coordinate change notifications are ignored after the defensive recursion threshold is reached.
         /// </summary>
         [Test]

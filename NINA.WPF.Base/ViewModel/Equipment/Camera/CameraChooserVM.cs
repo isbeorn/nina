@@ -63,6 +63,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Camera {
 
                 devices.Add(new DummyDevice(Loc.Instance["LblNoCamera"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetCameras(exposureDataFactory, default);
+
                 /* ASI */
                 try {
                     var asiCameras = ASICameras.Count;
@@ -300,8 +303,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Camera {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaCameras = await alpacaInteraction.GetCameras(exposureDataFactory, default);
+                    var alpacaCameras = await alpacaDiscovery;
                     foreach (ICamera cam in alpacaCameras) {
                         devices.Add(cam);
                     }

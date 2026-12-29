@@ -56,6 +56,7 @@ using System.Runtime.Loader;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Threading;
 using Trinet.Core.IO.Ntfs;
 using NINA.Sequencer.Interfaces;
 
@@ -232,7 +233,8 @@ namespace NINA.Plugin {
             if (initialized) {
                 return;
             }
-            await semaphore.WaitAsync();
+            // A caller on the UI thread must not hold the semaphore until that thread is free again
+            await semaphore.WaitAsync().ConfigureAwait(false);
 
             try {
                 if (initialized) {
@@ -326,6 +328,11 @@ namespace NINA.Plugin {
                             files.AddRange(subDirectory.GetFiles("*.dll").Select(fi => fi.FullName));
                         }
                     }
+
+                    // A virus scanner checks each new dll when it is opened. As soon as the window is shown, let it check several at a time
+                    _ = Application.Current?.Dispatcher.InvokeAsync(() => Task.Run(() => Parallel.ForEach(files, new ParallelOptions { MaxDegreeOfParallelism = 4 }, file => {
+                        using var handle = File.OpenHandle(file, share: FileShare.ReadWrite | FileShare.Delete);
+                    })), DispatcherPriority.Loaded);
 
                     for (int i = 0; i < files.Count; i++) {
                         var file = files[i];
@@ -538,8 +545,14 @@ namespace NINA.Plugin {
                 var parts = new PartsImport();
                 container.ComposeParts(parts);
 
+                // Each addition to the application resources walks the trees of all windows, therefore all templates are added at once
+                var templates = new ResourceDictionary();
                 foreach (var template in parts.DataTemplateImports) {
-                    Application.Current?.Resources.MergedDictionaries.Add(template);
+                    templates.MergedDictionaries.Add(template);
+                }
+
+                if (templates.MergedDictionaries.Count > 0) {
+                    Application.Current?.Resources.MergedDictionaries.Add(templates);
                 }
 
                 var pluginItems = AssignSequenceEntity(parts.ItemImports, resourceDictionary, pluginName);

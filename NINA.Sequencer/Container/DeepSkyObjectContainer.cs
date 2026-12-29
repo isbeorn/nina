@@ -67,6 +67,7 @@ namespace NINA.Sequencer.Container {
         private volatile ExposureInfoLookup exposureInfoLookup;
         private readonly ISymbolBroker symbolBroker;
         private readonly EventHandler targetCoordinatesChangedHandler;
+        private bool skipCoordinatesRefresh;
 
         private InputTarget target;
 
@@ -122,7 +123,13 @@ namespace NINA.Sequencer.Container {
         }
 
         private void ProfileService_LocationChanged(object sender, EventArgs e) {
-            Target?.SetPosition(Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Latitude), Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Longitude));
+            // Templates and saved targets are validated when they are added to a sequence
+            skipCoordinatesRefresh = GetRootContainer() == null;
+            try {
+                Target?.SetPosition(Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Latitude), Angle.ByDegree(profileService.ActiveProfile.AstrometrySettings.Longitude));
+            } finally {
+                skipCoordinatesRefresh = false;
+            }
         }
 
         private void DropTargetWithHistory(object obj) {
@@ -174,6 +181,8 @@ namespace NINA.Sequencer.Container {
         private int coordinatesChangedEventDepth;
         private const int maxCoordinatesChangedEventDepth = 5;
         private void Target_OnCoordinatesChanged(object sender, EventArgs e) {
+            if (skipCoordinatesRefresh) { return; }
+
             int d = System.Threading.Interlocked.Increment(ref coordinatesChangedEventDepth);
             if (d > maxCoordinatesChangedEventDepth) {
                 Logger.Error(

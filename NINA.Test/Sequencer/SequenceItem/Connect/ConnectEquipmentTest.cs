@@ -241,6 +241,53 @@ namespace NINA.Test.Sequencer.SequenceItem.Connect {
         }
 
         /// <summary>
+        /// Verifies that connect-all scans the device types at the same time and that every scan is complete before the first device is connected.
+        /// </summary>
+        [Test]
+        public async Task ConnectAllEquipment_Execute_ScansAtOnceAndConnectsInOrderAfterwards() {
+            var cameraScan = new TaskCompletionSource<IList<string>>();
+            var guiderScan = new TaskCompletionSource<IList<string>>();
+            cameraMediatorMock.Setup(x => x.Rescan()).Returns(cameraScan.Task);
+            guiderMediatorMock.Setup(x => x.Rescan()).Returns(guiderScan.Task);
+            ConnectAllEquipment sut = CreateConnectAllEquipment();
+            sut.Devices.Clear();
+            sut.Devices.Add("Camera");
+            sut.Devices.Add("Guider");
+
+            Task execution = sut.Execute(default, CancellationToken.None);
+
+            guiderMediatorMock.Verify(x => x.Rescan(), Times.Once);
+            cameraScan.SetResult(new List<string> { profile.CameraSettings.Id });
+            await Task.Delay(50);
+            cameraMediatorMock.Verify(x => x.Connect(), Times.Never);
+
+            guiderScan.SetResult(new List<string> { profile.GuiderSettings.GuiderName });
+            await execution;
+
+            cameraInfo.Connected.Should().BeTrue();
+            guiderInfo.Connected.Should().BeTrue();
+            cameraMediatorMock.Verify(x => x.Rescan(), Times.Once);
+            guiderMediatorMock.Verify(x => x.Rescan(), Times.Once);
+        }
+
+        /// <summary>
+        /// Verifies that a device which is only listed once another device is connected is still found by connect-all.
+        /// </summary>
+        [Test]
+        public async Task ConnectAllEquipment_Execute_ScansAgainForDeviceThatDependsOnAnotherOne() {
+            guiderMediatorMock.Setup(x => x.Rescan()).ReturnsAsync(() => cameraInfo.Connected ? [profile.GuiderSettings.GuiderName] : []);
+            ConnectAllEquipment sut = CreateConnectAllEquipment();
+            sut.Devices.Clear();
+            sut.Devices.Add("Camera");
+            sut.Devices.Add("Guider");
+
+            await sut.Execute(default, CancellationToken.None);
+
+            guiderInfo.Connected.Should().BeTrue();
+            guiderMediatorMock.Verify(x => x.Rescan(), Times.Exactly(2));
+        }
+
+        /// <summary>
         /// Verifies the Disconnect Equipment Execute Disconnects Connected Selected Device scenario for the sequencer behavior under test.
         /// </summary>
         [Test]
@@ -306,6 +353,34 @@ namespace NINA.Test.Sequencer.SequenceItem.Connect {
             cameraMediatorMock.Verify(x => x.Disconnect(), Times.Once);
             cameraMediatorMock.Verify(x => x.Connect(), Times.Never);
             profileServiceMock.Verify(x => x.SelectProfile(It.Is<ProfileMeta>(p => p.Id == targetProfile.Id)), Times.Once);
+        }
+
+        /// <summary>
+        /// Verifies that switch-profile scans the device types at the same time after the profile was selected and connects them afterwards.
+        /// </summary>
+        [Test]
+        public async Task SwitchProfile_Execute_ScansAtOnceAndReconnects() {
+            var cameraScan = new TaskCompletionSource<IList<string>>();
+            cameraMediatorMock.Setup(x => x.Rescan()).Returns(cameraScan.Task);
+            ProfileMeta targetProfile = new ProfileMeta { Id = Guid.NewGuid(), Name = "Target" };
+            profiles.Add(targetProfile);
+            SwitchProfile sut = CreateSwitchProfile();
+            sut.Devices.Clear();
+            sut.Devices.Add("Camera");
+            sut.Devices.Add("Guider");
+            sut.SelectedProfileId = targetProfile.Id;
+
+            Task execution = sut.Execute(default, CancellationToken.None);
+
+            profileServiceMock.Verify(x => x.SelectProfile(It.IsAny<ProfileMeta>()), Times.Once);
+            guiderMediatorMock.Verify(x => x.Rescan(), Times.Once);
+            guiderMediatorMock.Verify(x => x.Connect(), Times.Never);
+
+            cameraScan.SetResult(new List<string> { profile.CameraSettings.Id });
+            await execution;
+
+            cameraMediatorMock.Verify(x => x.Connect(), Times.Once);
+            guiderMediatorMock.Verify(x => x.Connect(), Times.Once);
         }
 
         /// <summary>

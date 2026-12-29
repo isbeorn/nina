@@ -418,7 +418,7 @@ namespace NINA.Profile {
         #region Migration
 
         private void MigrateModularizedSolutionNamespaceChange() {
-            foreach (var profileFile in Directory.GetFiles(PROFILEFOLDER)) {
+            foreach (var profileFile in Directory.GetFiles(PROFILEFOLDER, "*.profile")) {
                 try {
                     var profile = File.ReadAllText(profileFile);
                     if (profile.Contains("http://schemas.datacontract.org/2004/07/NINA.Utility")) {

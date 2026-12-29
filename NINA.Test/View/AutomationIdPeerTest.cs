@@ -157,6 +157,7 @@ namespace NINA.Test.View {
         public void DockToggles_UseTheContentId() {
             OverView view = new OverView {
                 DataContext = new {
+                    LoadAvalonDockLayoutCommand = new { Execution = new { IsCompleted = true } },
                     AnchorableTools = new[] { new { ContentId = "ImagingVM", IsVisible = true } },
                     AnchorableInfoPanels = new[] { new { ContentId = "CameraVM", IsVisible = true } }
                 }

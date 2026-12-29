@@ -96,16 +96,17 @@ namespace NINA.Sequencer.Editing {
         private static Dictionary<ISequenceEntity, EditLocation> DescribeLocations(Dictionary<SequenceList, ISequenceEntity[]> lists) {
             var result = new Dictionary<ISequenceEntity, EditLocation>(ReferenceEqualityComparer.Instance);
             var containers = new Dictionary<ISequenceEntity, (string Full, string Short)>(ReferenceEqualityComparer.Instance);
+            var labels = new Dictionary<ISequenceEntity, string>(ReferenceEqualityComparer.Instance);
             foreach (SequenceList list in lists.Keys) {
                 if (!containers.ContainsKey(list.Owner)) containers.Add(list.Owner,
-                    (SequenceEditDetails.Path(list.Owner), SequenceEditDetails.ShortPath(list.Owner)));
+                    (SequenceEditDetails.Path(list.Owner), SequenceEditDetails.ShortPath(list.Owner, labels: labels)));
             }
             // Repeated short captions in different branches need their ancestors for context.
             var ambiguous = containers.Values.GroupBy(path => path.Short)
                 .Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
             foreach (var pair in lists) {
                 var container = containers[pair.Key.Owner];
-                string shortPath = ambiguous.Contains(container.Short) ? SequenceEditDetails.ShortPath(pair.Key.Owner, includeAncestors: true) : container.Short;
+                string shortPath = ambiguous.Contains(container.Short) ? SequenceEditDetails.ShortPath(pair.Key.Owner, includeAncestors: true, labels) : container.Short;
                 for (int i = 0; i < pair.Value.Length; i++) {
                     ISequenceEntity entity = pair.Value[i];
                     result.TryAdd(entity, new EditLocation(pair.Key, i, SequenceEditDetails.Name(entity), container.Full, shortPath));

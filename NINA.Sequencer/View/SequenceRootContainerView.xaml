@@ -311,7 +311,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition />
                 </Grid.RowDefinitions>
-                <Grid Visibility="{Binding ShowDetails, ElementName=UC, Converter={StaticResource VisibilityConverter}}">
+                <Grid>
                     <ninactrl:HitTestGroupBox
                         VerticalAlignment="Stretch"
                         VerticalContentAlignment="Top"
@@ -411,7 +411,7 @@
                     </ninactrl:HitTestGroupBox>
                 </Grid>
 
-                <Grid Grid.Row="1" Visibility="{Binding ShowDetails, ElementName=UC, Converter={StaticResource VisibilityConverter}}">
+                <Grid Grid.Row="1">
                     <Border BorderBrush="{StaticResource TertiaryBackgroundBrush}" BorderThickness="0,2,0,0" />
                 </Grid>
             </Grid>

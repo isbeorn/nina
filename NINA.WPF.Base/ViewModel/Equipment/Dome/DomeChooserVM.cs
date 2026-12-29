@@ -37,6 +37,9 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Dome {
 
                 devices.Add(new DummyDevice(Loc.Instance["LblDomeNoSource"]));
 
+                // The discovery always takes its full duration, so it runs while the other providers are read
+                var alpacaDiscovery = new AlpacaInteraction(profileService).GetDomes(default);
+
                 /* Plugin Providers */
                 foreach (var provider in await equipmentProviders.GetProviders()) {
                     try {
@@ -59,8 +62,7 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Dome {
 
                 /* Alpaca */
                 try {
-                    var alpacaInteraction = new AlpacaInteraction(profileService);
-                    var alpacaDomes = await alpacaInteraction.GetDomes(default);
+                    var alpacaDomes = await alpacaDiscovery;
                     foreach (IDome dome in alpacaDomes) {
                         devices.Add(dome);
                     }

@@ -19,6 +19,7 @@ using NINA.Sequencer.Container;
 using NINA.Sequencer.SequenceItem;
 using NINA.Sequencer.Trigger;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.ComponentModel.Composition;
@@ -35,18 +36,19 @@ namespace NINA.Sequencer.Editing {
 
     // History captions are immutable strings captured at edit time, never live model bindings.
     internal static class SequenceEditDetails {
+        private static readonly ConcurrentDictionary<Type, string> exportedNames = new();
+
         public static string Name(ISequenceEntity entity) {
             string name = entity is ISequenceRootContainer root ? root.SequenceTitle : entity.Name;
             if (!string.IsNullOrWhiteSpace(name)) return name;
-            string label = entity.GetType().GetCustomAttributes<ExportMetadataAttribute>(false)
-                .FirstOrDefault(attribute => attribute.Name == "Name")?.Value as string;
+            string label = exportedNames.GetOrAdd(entity.GetType(), static type => type.GetCustomAttributes<ExportMetadataAttribute>(false)
+                .FirstOrDefault(attribute => attribute.Name == "Name")?.Value as string);
             return LocalizedLabel(label) ?? TypeName(entity.GetType());
         }
 
         private static List<ISequenceEntity> Ancestors(ISequenceEntity entity) {
             var path = new List<ISequenceEntity>();
-            var visited = new HashSet<ISequenceEntity>(ReferenceEqualityComparer.Instance);
-            for (var current = entity; current != null && visited.Add(current); current = current.Parent) path.Add(current);
+            for (var current = entity; current != null && !path.Contains(current, ReferenceEqualityComparer.Instance); current = current.Parent) path.Add(current);
             path.Reverse();
             return path;
         }
@@ -58,17 +60,21 @@ namespace NINA.Sequencer.Editing {
         public static ISequenceEntity VisibleOwner(ISequenceEntity entity) =>
             Ancestors(entity).FirstOrDefault(ancestor => ancestor is IImmutableContainer and not ISequenceRootContainer) ?? entity;
 
-        public static string ShortPath(ISequenceEntity entity, bool includeAncestors = false) {
+        // The labels are reused while the paths of many containers are described, because each one is compared with all its siblings.
+        public static string ShortPath(ISequenceEntity entity, bool includeAncestors = false, Dictionary<ISequenceEntity, string> labels = null) {
             var path = Ancestors(entity);
             if (path.Count > 1) path.RemoveAll(part => part is ISequenceRootContainer);
             var target = path.OfType<IDeepSkyObjectContainer>().LastOrDefault();
             IEnumerable<ISequenceEntity> visible = includeAncestors ? path : target == null ? path.TakeLast(2)
                 : ReferenceEquals(target, entity) ? new[] { entity } : new ISequenceEntity[] { target, entity };
             return string.Join(" > ", visible.Select(part => {
+                if (labels?.TryGetValue(part, out string label) == true) return label;
                 string name = Name(part);
                 var siblings = part.Parent?.Items;
-                return part is ISequenceItem item && siblings?.Contains(item) == true && siblings.Count(sibling => Name(sibling) == name) > 1
+                label = part is ISequenceItem item && siblings?.Contains(item) == true && siblings.Count(sibling => Name(sibling) == name) > 1
                     ? $"{name} (#{siblings.IndexOf(item) + 1})" : name;
+                labels?.Add(part, label);
+                return label;
             }));
         }
 

@@ -236,6 +236,25 @@ namespace NINA.Test.Sequencer.Behaviors {
 
             bitmap.Should().NotBeNull();
             bitmap.PixelWidth.Should().Be(80);
+            bitmap.PixelHeight.Should().Be(40);
+        }
+
+        /// <summary>
+        /// Verifies the preview catches the mouse below its image, so a fast downward move cannot leave it and lose the mouse button release.
+        /// </summary>
+        [Test]
+        [Apartment(ApartmentState.STA)]
+        public void DragDropAdorner_CatchesTheMouseBelowItsImage() {
+            RenderTargetBitmap image = new RenderTargetBitmap(80, 20, 96, 96, PixelFormats.Pbgra32);
+            DragDropAdorner adorner = new DragDropAdorner(sut, mainGrid, image);
+            adorner.Measure(new Size(100, 100));
+            adorner.Arrange(new Rect(0, 0, 100, 100));
+
+            foreach (double y in new[] { 10, 20.5, 79 }) {
+                VisualTreeHelper.HitTest(adorner, new Point(40, y)).Should().NotBeNull("the pointer is at {0}", y);
+            }
+
+            VisualTreeHelper.HitTest(adorner, new Point(40, 81)).Should().BeNull();
         }
 
         /// <summary>

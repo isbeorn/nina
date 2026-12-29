@@ -16,8 +16,10 @@ using FluentAssertions;
 using Moq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using NINA.Astrometry.Interfaces;
 using NINA.Core.Locale;
 using NINA.Equipment.Equipment.MyCamera;
+using NINA.Equipment.Interfaces;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Profile.Interfaces;
 using NINA.Sequencer;
@@ -134,6 +136,27 @@ namespace NINA.Test.Sequencer.Serialization {
             activation.Value.Should().Be(-5);
             activation.Proxy.Should().Be(-5);
             activation.Error.Should().BeNull();
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Deserialize_WatchdogCalculatesAltitudeOfInheritedTarget(bool fromFile) {
+            factory.Setup(x => x.GetContainer<DeepSkyObjectContainer>()).Returns(() => new DeepSkyObjectContainer(profile.Object,
+                Mock.Of<INighttimeCalculator>(), Mock.Of<IFramingAssistantVM>(), Mock.Of<IApplicationMediator>(), Mock.Of<IPlanetariumFactory>(),
+                camera.Object, Mock.Of<IFilterWheelMediator>(), broker.Object));
+            factory.Setup(x => x.GetCondition<AboveHorizonCondition>()).Returns(() => new AboveHorizonCondition(profile.Object) { SymbolBroker = broker.Object });
+            var condition = new JObject { ["$type"] = TypeName(typeof(AboveHorizonCondition)), ["Parent"] = Reference("target") };
+            var target = ContainerJson(typeof(DeepSkyObjectContainer), "target", "area", new JArray(), new JArray(condition));
+            target["Target"] = new JObject { ["InputCoordinates"] = new JObject { ["RAHours"] = 5, ["DecDegrees"] = 40 } };
+            var area = ContainerJson(typeof(TargetAreaContainer), "area", "root", new JArray(target));
+
+            var root = Load(ContainerJson(typeof(SequenceRootContainer), "root", null, new JArray(area)).ToString(), fromFile);
+
+            var loaded = ((SequenceContainer)((SequenceContainer)root.Items.Single()).Items.Single()).Conditions.Single()
+                .Should().BeOfType<AboveHorizonCondition>().Subject;
+            loaded.HasDsoParent.Should().BeTrue();
+            loaded.Data.Coordinates.Coordinates.RA.Should().BeApproximately(5, 1e-9);
+            SpinWait.SpinUntil(() => loaded.Data.CurrentAltitude != 0, TimeSpan.FromSeconds(10)).Should().BeTrue();
         }
 
         [TestCase(false)]

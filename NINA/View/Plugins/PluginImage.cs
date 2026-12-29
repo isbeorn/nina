@@ -12,6 +12,7 @@
 
 #endregion "copyright"
 
+using NINA.Image.ImageAnalysis;
 using System;
 using System.Windows;
 using System.Windows.Media;
@@ -21,6 +22,9 @@ using System.Windows.Threading;
 namespace NINA.View.Plugins {
 
     public class PluginImage : System.Windows.Controls.Image {
+        // Plugins provide artwork with several megapixels, but the icons are only a few dozen pixels wide.
+        private const double MaxIconPixels = 256;
+
         private static readonly PluginContentCache sharedCache = new();
         private int loadVersion;
 
@@ -80,7 +84,7 @@ namespace NINA.View.Plugins {
                     return;
                 }
 
-                var bitmap = await pending.ConfigureAwait(false);
+                var bitmap = Shrink(await pending.ConfigureAwait(false));
                 await Dispatcher.InvokeAsync(() => {
                     if (version == loadVersion) {
                         Source = bitmap;
@@ -90,6 +94,15 @@ namespace NINA.View.Plugins {
             } catch (Exception) {
                 return;
             }
+        }
+
+        private static BitmapSource Shrink(BitmapSource image) {
+            double scale = MaxIconPixels / Math.Max(image.PixelWidth, image.PixelHeight);
+            if (scale >= 1) {
+                return image;
+            }
+
+            return BitmapCopy.Create(new TransformedBitmap(image, new ScaleTransform(scale, scale)));
         }
 
         private void ShowFallback() {

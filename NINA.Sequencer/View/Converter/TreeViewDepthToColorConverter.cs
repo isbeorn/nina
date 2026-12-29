@@ -27,6 +27,9 @@ namespace NINA.View.Sequencer.Converter {
         private const int BranchPaletteStride = 4;
         private const int PaletteSize = 32;
 
+        private Color paletteBaseColor;
+        private Brush[] palette;
+
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) {
             if (values.Length < 2) return null;
 
@@ -35,7 +38,11 @@ namespace NINA.View.Sequencer.Converter {
             if (values[0] is SolidColorBrush scb) {
                 baseColor = scb.Color;
             }
-            Brush[] palette = DistinctColorPalette.Generate(baseColor, PaletteSize, minContrastRatio: 3.0);
+
+            if (palette == null || paletteBaseColor != baseColor) {
+                palette = DistinctColorPalette.Generate(baseColor, PaletteSize, minContrastRatio: 3.0);
+                paletteBaseColor = baseColor;
+            }
 
             if (values[1] is TreeViewItem item) {
                 int paletteIndex = GetPaletteIndex(item);

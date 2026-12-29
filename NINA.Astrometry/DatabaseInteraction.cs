@@ -166,13 +166,13 @@ namespace NINA.Astrometry {
             long start = CoreUtil.DateTimeToUnixTimeStamp(utc.Date);
             long end = CoreUtil.DateTimeToUnixTimeStamp(utc.Date.AddDays(1));
             List<EarthRotationParameters> rows;
+            // Plain SQL, because translating the same LINQ query takes about 250 ms at application start.
             using (var context = GetContext()) {
-                ConfigureReadOnlyQuery(context);
-                var source = context.EarthRotationParameterSet.AsNoTracking();
-                rows = await source.Where(x => x.date >= start && x.date <= end)
-                    .Concat(source.Where(x => x.date < start).OrderByDescending(x => x.date).Take(1))
-                    .Concat(source.Where(x => x.date > end).OrderBy(x => x.date).Take(1))
-                    .OrderBy(x => x.date).ToListAsync(token).ConfigureAwait(false);
+                rows = await context.Database.SqlQuery<EarthRotationParameters>(@"
+                    SELECT date, modifiedjuliandate, x, y, ut1_utc, lod, dx, dy FROM earthrotationparameters
+                    WHERE date >= IFNULL((SELECT MAX(date) FROM earthrotationparameters WHERE date < @p0), @p0)
+                      AND date <= IFNULL((SELECT MIN(date) FROM earthrotationparameters WHERE date > @p1), @p1)
+                    ORDER BY date", start, end).ToListAsync(token).ConfigureAwait(false);
             }
             var samples = rows.Select(row => new EarthRotationSample(row)).ToArray();
             lock (EarthRotationCacheLock) {

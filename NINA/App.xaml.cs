@@ -29,6 +29,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime;
 using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security;
@@ -57,6 +58,19 @@ namespace NINA {
         private CommandLineOptions _commandLineOptions;
         private ProfileService _profileService;
         private IMainWindowVM _mainWindowViewModel;
+
+        // Runs before Main. Methods that were compiled during the last start are compiled ahead of time on a second thread
+        static App() {
+            ProfileOptimization.SetProfileRoot(CoreUtil.APPLICATIONTEMPPATH);
+            ProfileOptimization.StartProfile("startup.jitprofile");
+
+            // The virus scanner checks every library that it does not know yet, for example after an update, as soon as it is opened.
+            // Open them in parallel, so that the UI thread does not wait for one check after the other.
+            Task.Run(() => Parallel.ForEach(
+                Directory.GetFiles(AppContext.BaseDirectory, "*.dll"),
+                new ParallelOptions { MaxDegreeOfParallelism = 4 },
+                file => File.OpenHandle(file).Dispose()));
+        }
 
         private Exception InitializeUserSettings() {
             Exception userSettingsException = null;
@@ -150,6 +164,9 @@ namespace NINA {
             CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
             System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.InvariantCulture;
             var userSettingsException = InitializeUserSettings();
+
+            // The first database query of a start is slow. Its result is needed soon on the UI thread
+            _ = Task.Run(() => AstroUtil.DeltaT(DateTime.Now));
 
             _profileService =
                 //TODO: Eliminate Smell by reversing direction of this dependency
