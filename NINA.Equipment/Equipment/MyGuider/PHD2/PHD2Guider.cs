@@ -374,7 +374,7 @@ namespace NINA.Equipment.Equipment.MyGuider.PHD2 {
 
                 if (pause) {
                     var elapsed = new TimeSpan();
-                    while (!(AppState.State == PhdAppState.PAUSED)) {
+                    while (Connected && !(AppState.State == PhdAppState.PAUSED)) {
                         elapsed += await CoreUtil.Delay(500, ct);
                     }
                 } else {
@@ -485,10 +485,16 @@ namespace NINA.Equipment.Equipment.MyGuider.PHD2 {
             string targetState,
             CancellationToken ct,
             int receiveTimeout = 0) {
+            var connection = _clientCTS;
             return Task.Run(async () => {
                 try {
                     var state = await GetAppState();
                     while (state != targetState) {
+                        // The connection is lost, or it is already a new one
+                        if (!Connected || connection != _clientCTS) {
+                            return false;
+                        }
+
                         await Task.Delay(1000, ct);
                         state = await GetAppState();
                     }
@@ -546,7 +552,7 @@ namespace NINA.Equipment.Equipment.MyGuider.PHD2 {
                         cancelOnTimeoutOrParent.Token);
                     var guidingHasBegun = WaitForGuidingStarted(progress, cancelOnTimeoutOrParent.Token);
 
-                    if ((await Task.WhenAny(timeout, guidingHasBegun)) == guidingHasBegun) {
+                    if ((await Task.WhenAny(timeout, guidingHasBegun)) == guidingHasBegun && await guidingHasBegun) {
                         // Guiding has been started successfully in time
                         // Wait for phd2 to settle and exit
                         if (waitForSettle) {

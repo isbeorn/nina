@@ -281,6 +281,45 @@ namespace NINA.Test.ViewModel {
             vm.GetRMSRecording(recording).Should().BeNull();
         }
 
+        [Test]
+        public async Task Dither_WhenGuiderReconnectsMeanwhile_KeepsOneSubscription() {
+            GuiderVM vm = CreateVm();
+            Mock<IGuider> guider = CreateGuider(connects: true);
+            deviceChooser.SetupGet(x => x.SelectedDevice).Returns(guider.Object);
+            await vm.Connect();
+            guider.Setup(x => x.Dither(It.IsAny<IProgress<ApplicationStatus>>(), It.IsAny<CancellationToken>())).Returns(async () => {
+                await vm.Connect();
+                return true;
+            });
+
+            await vm.Dither(CancellationToken.None);
+            guider.Raise(x => x.GuideEvent += null, guider.Object, Mock.Of<IGuideStep>());
+
+            vm.GuideStepsHistory.GuideSteps.Count(x => double.IsNaN(x.Dither)).Should().Be(1);
+        }
+
+        [Test]
+        public async Task Dither_WhenItEndsDuringReconnect_KeepsOneSubscription() {
+            GuiderVM vm = CreateVm();
+            Mock<IGuider> guider = CreateGuider(connects: true);
+            deviceChooser.SetupGet(x => x.SelectedDevice).Returns(guider.Object);
+            await vm.Connect();
+            var connected = new TaskCompletionSource<bool>();
+            guider.Setup(x => x.Connect(It.IsAny<CancellationToken>())).Returns(connected.Task);
+            Task<bool> reconnect = null;
+            guider.Setup(x => x.Dither(It.IsAny<IProgress<ApplicationStatus>>(), It.IsAny<CancellationToken>())).Returns(() => {
+                reconnect = vm.Connect();
+                return Task.FromResult(true);
+            });
+
+            await vm.Dither(CancellationToken.None);
+            connected.SetResult(true);
+            await reconnect;
+            guider.Raise(x => x.GuideEvent += null, guider.Object, Mock.Of<IGuideStep>());
+
+            vm.GuideStepsHistory.GuideSteps.Count(x => double.IsNaN(x.Dither)).Should().Be(1);
+        }
+
         private GuiderVM CreateVm() {
             return new GuiderVM(profileService.Object, guiderMediator.Object, applicationStatusMediator.Object, deviceChooser.Object);
         }

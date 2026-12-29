@@ -222,6 +222,8 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
                 connected = connected && Guider.Connected;
 
                 if (connected) {
+                    // A dither that ended while connecting has already subscribed
+                    Guider.GuideEvent -= Guider_GuideEvent;
                     Guider.GuideEvent += Guider_GuideEvent;
                     GuideStepsHistory.PixelScale = Guider.PixelScale;
                     Guider.PropertyChanged += Guider_PropertyChanged;
@@ -420,6 +422,8 @@ namespace NINA.WPF.Base.ViewModel.Equipment.Guider {
                     await Guider.Dither(prog, token);
                     await (AfterDither?.InvokeAsync(this, new EventArgs()) ?? Task.CompletedTask);
                 } finally {
+                    // The guider can have been connected again during the dither
+                    Guider.GuideEvent -= Guider_GuideEvent;
                     Guider.GuideEvent += Guider_GuideEvent;
                     applicationStatusMediator.StatusUpdate(new ApplicationStatus() { Status = string.Empty, Source = Title });
                 }
