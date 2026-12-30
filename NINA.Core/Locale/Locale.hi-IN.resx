@@ -3217,6 +3217,21 @@ SharpCap इंस्टॉल होने और सेंसर विश्�
   <data name="LblTelescopeNotTrackingForSync" xml:space="preserve">
     <value>दूरबीन ट्रैकिंग नहीं कर रही है। सिंक केवल ट्रैकिंग के दौरान उपलब्ध है!</value>
   </data>
+  <data name="LblTelescopeParkedForSync" xml:space="preserve">
+    <value>Telescope is parked. Unpark it and start tracking before syncing.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSync" xml:space="preserve">
+    <value>Start tracking automatically</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncTooltip" xml:space="preserve">
+    <value>Sync is only available while the mount is tracking. When enabled, tracking is started without asking before a solve that syncs the mount. When disabled, you are asked first.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncPrompt" xml:space="preserve">
+    <value>Telescope is not tracking. Sync is only available when tracking! Start tracking and continue?</value>
+  </data>
+  <data name="LblStartTrackingFailed" xml:space="preserve">
+    <value>Telescope did not start tracking. Plate solve was cancelled.</value>
+  </data>
   <data name="LblTelescopeParkedWarn" xml:space="preserve">
     <value>दूरबीन पार्क है। पार्क स्थिति में उसे घुमाया नहीं जा सकता</value>
   </data>
