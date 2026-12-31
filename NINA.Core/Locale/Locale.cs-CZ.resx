@@ -3212,19 +3212,19 @@ Měla by se nastavení synchronizovat?</value>
     <value>Dalekohled nesleduje. Synchronizace není k dispozici!</value>
   </data>
   <data name="LblTelescopeParkedForSync" xml:space="preserve">
-    <value>Telescope is parked. Unpark it and start tracking before syncing.</value>
+    <value>Montáž je zaparkovaná. Před synchronizací ji odparkujte a zapněte sledování.</value>
   </data>
   <data name="LblStartTrackingBeforeSync" xml:space="preserve">
-    <value>Start tracking automatically</value>
+    <value>Automaticky zapnout sledování.</value>
   </data>
   <data name="LblStartTrackingBeforeSyncTooltip" xml:space="preserve">
-    <value>Sync is only available while the mount is tracking. When enabled, tracking is started without asking before a solve that syncs the mount. When disabled, you are asked first.</value>
+    <value>Synchronizace je možná pouze při zapnutém sledování. Pokud tuto volbu zapnete, N.I.N.A. před astrometrií se synchronizací montáže zapne sledování bez dotazu. Pokud volbu vypnete, nejprve se zeptá, zda má sledování zapnout.</value>
   </data>
   <data name="LblStartTrackingBeforeSyncPrompt" xml:space="preserve">
-    <value>Telescope is not tracking. Sync is only available when tracking! Start tracking and continue?</value>
+    <value>Sledování montáže je vypnuté. Synchronizace vyžaduje zapnuté sledování. Chcete sledování zapnout a pokračovat?</value>
   </data>
   <data name="LblStartTrackingFailed" xml:space="preserve">
-    <value>Telescope did not start tracking. Plate solve was cancelled.</value>
+    <value>Sledování montáže se nepodařilo zapnout. Astrometrie byla zrušena.</value>
   </data>
   <data name="LblTelescopeParkedWarn" xml:space="preserve">
     <value>Dalekohled v parkovací poloze. V parkovací poloze nelze pohybovat dalekohledem</value>
