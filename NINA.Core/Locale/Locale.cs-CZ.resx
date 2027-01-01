@@ -3211,6 +3211,21 @@ Měla by se nastavení synchronizovat?</value>
   <data name="LblTelescopeNotTrackingForSync" xml:space="preserve">
     <value>Dalekohled nesleduje. Synchronizace není k dispozici!</value>
   </data>
+  <data name="LblTelescopeParkedForSync" xml:space="preserve">
+    <value>Montáž je zaparkovaná. Před synchronizací ji odparkujte a zapněte sledování.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSync" xml:space="preserve">
+    <value>Automaticky zapnout sledování.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncTooltip" xml:space="preserve">
+    <value>Synchronizace je možná pouze při zapnutém sledování. Pokud tuto volbu zapnete, N.I.N.A. před astrometrií se synchronizací montáže zapne sledování bez dotazu. Pokud volbu vypnete, nejprve se zeptá, zda má sledování zapnout.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncPrompt" xml:space="preserve">
+    <value>Sledování montáže je vypnuté. Synchronizace vyžaduje zapnuté sledování. Chcete sledování zapnout a pokračovat?</value>
+  </data>
+  <data name="LblStartTrackingFailed" xml:space="preserve">
+    <value>Sledování montáže se nepodařilo zapnout. Astrometrie byla zrušena.</value>
+  </data>
   <data name="LblTelescopeParkedWarn" xml:space="preserve">
     <value>Dalekohled v parkovací poloze. V parkovací poloze nelze pohybovat dalekohledem</value>
   </data>

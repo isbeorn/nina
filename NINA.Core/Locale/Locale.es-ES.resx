@@ -1489,10 +1489,10 @@ Cuando este disparador está desactivado, la aplicación se saltará "empezar ex
     <value>Sin panel de flats</value>
   </data>
   <data name="LblFlatDeviceOpen" xml:space="preserve">
-    <value>Abrir</value>
+    <value>Abierta</value>
   </data>
   <data name="LblFlatDeviceOpenButton" xml:space="preserve">
-    <value>Abrir</value>
+    <value>Abierta</value>
   </data>
   <data name="LblFlatDeviceOpenForDarkFlats" xml:space="preserve">
     <value>Abrir la tapa para tomar darks</value>
@@ -3207,6 +3207,21 @@ Antes de continuar, por favor, confirme que su sistema está actualmente en o ce
   </data>
   <data name="LblTelescopeNotTrackingForSync" xml:space="preserve">
     <value>Telescopio sin seguimiento. ¡La sincronización solamente está disponible durante el seguimiento!</value>
+  </data>
+  <data name="LblTelescopeParkedForSync" xml:space="preserve">
+    <value>El telescopio está aparcado. Desaparcar y empezar el seguimiento antes de sincronizar.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSync" xml:space="preserve">
+    <value>Empezar el seguimiento automáticamente</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncTooltip" xml:space="preserve">
+    <value>Sync sólo está disponible mientras la montura está en seguimiento. Cuando está activado, el seguimiento se inicia sin preguntar antes de una astrometría que sincronice la montura. Cuando está desactivado, se preguntará primero.</value>
+  </data>
+  <data name="LblStartTrackingBeforeSyncPrompt" xml:space="preserve">
+    <value>El telescopio no está en seguimiento. ¡La sincronización solo está disponible durante el seguimiento! ¿Comenzar el seguimiento y continuar?</value>
+  </data>
+  <data name="LblStartTrackingFailed" xml:space="preserve">
+    <value>El telescopio no ha iniciado el seguimiento. La solución de placas ha sido cancelada.</value>
   </data>
   <data name="LblTelescopeParkedWarn" xml:space="preserve">
     <value>Telescopio aparcado. No puede "Ir a" mientras esté aparcado.</value>
