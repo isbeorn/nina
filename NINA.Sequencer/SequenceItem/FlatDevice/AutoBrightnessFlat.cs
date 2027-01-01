@@ -232,6 +232,11 @@ namespace NINA.Sequencer.SequenceItem.FlatDevice {
             get => GetImagingContainer();
         }
 
+        /// <summary>
+        /// Time between the end of the instruction and clearing its status. Tests shorten it.
+        /// </summary>
+        internal TimeSpan StatusClearDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+
         public override async Task Execute(IProgress<ApplicationStatus> progress, CancellationToken token) {
             IProgress<ApplicationStatus> localProgress = new Progress<ApplicationStatus>(x => {
                 x.Source = Loc.Instance["Lbl_SequenceItem_FlatDevice_AutoBrightnessFlat_Name"];
@@ -326,7 +331,7 @@ namespace NINA.Sequencer.SequenceItem.FlatDevice {
                 await GetToggleLightOffItem().Run(localProgress, token);
                 throw;            
             } finally {
-                await CoreUtil.Wait(TimeSpan.FromMilliseconds(500));
+                await CoreUtil.Wait(StatusClearDelay);
                 localProgress?.Report(new ApplicationStatus() { });
             }
         }

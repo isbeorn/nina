@@ -532,7 +532,9 @@ namespace NINA.Test.Sequencer.SequenceItem.FlatDevice {
                 imageHistoryMock.Object,
                 filterWheelMediatorMock.Object,
                 twilightCalculatorMock.Object,
-                symbolBrokerMock.Object);
+                symbolBrokerMock.Object) {
+                StatusClearDelay = TimeSpan.Zero
+            };
         }
 
         private SkyFlat CreateCapturingSut(double minExposure = 0.5, double maxExposure = 0.5, int iterations = 2) {

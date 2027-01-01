@@ -223,6 +223,11 @@ namespace NINA.Sequencer.SequenceItem.FlatDevice {
             get => GetImagingContainer();
         }
 
+        /// <summary>
+        /// Time between the end of the instruction and clearing its status. Tests shorten it.
+        /// </summary>
+        internal TimeSpan StatusClearDelay { get; set; } = TimeSpan.FromMilliseconds(500);
+
         public override async Task Execute(IProgress<ApplicationStatus> progress, CancellationToken token) {
             try {
                 DeterminedHistogramADU = 0;
@@ -250,7 +255,7 @@ namespace NINA.Sequencer.SequenceItem.FlatDevice {
                 exposureDetermination.CameraIsLinear = cameraIsLinear;
                 await TakeSkyFlats(exposureDetermination, progress, token);
             } finally {
-                await CoreUtil.Wait(TimeSpan.FromMilliseconds(500));
+                await CoreUtil.Wait(StatusClearDelay);
                 progress?.Report(new ApplicationStatus() { Source = Loc.Instance["Lbl_SequenceItem_FlatDevice_SkyFlat_Name"] });
             }
         }

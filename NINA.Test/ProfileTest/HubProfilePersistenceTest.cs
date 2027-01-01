@@ -21,6 +21,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Windows;
 
@@ -42,6 +43,9 @@ namespace NINA.Test.ProfileTest {
             }
 
             var service = new ProfileService();
+            // The test waits for several saves, which the app delays by a second each
+            var saveTimer = (System.Timers.Timer)typeof(ProfileService).GetField("saveTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(service)!;
+            saveTimer.Interval = 100;
             try {
                 service.TryLoad(null).Should().BeTrue();
                 string location = service.ActiveProfile.Location;

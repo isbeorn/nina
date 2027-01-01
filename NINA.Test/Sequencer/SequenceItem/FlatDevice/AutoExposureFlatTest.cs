@@ -65,7 +65,9 @@ namespace NINA.Test.Sequencer.SequenceItem.FlatDevice {
             cameraMediator.Setup(x => x.GetInfo()).Returns(new CameraInfo() { Connected = true });
             flatDeviceMediator.Setup(x => x.GetInfo()).Returns(new FlatDeviceInfo());
 
-            sut = new AutoExposureFlat(profileService.Object, cameraMediator.Object, imagingMediator.Object, imageSaveMediator.Object, imageHistoryVM.Object, filterWheelMediator.Object, flatDeviceMediator.Object);
+            sut = new AutoExposureFlat(profileService.Object, cameraMediator.Object, imagingMediator.Object, imageSaveMediator.Object, imageHistoryVM.Object, filterWheelMediator.Object, flatDeviceMediator.Object) {
+                StatusClearDelay = TimeSpan.Zero
+            };
         }
 
         [Test]

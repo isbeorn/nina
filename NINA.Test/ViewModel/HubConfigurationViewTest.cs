@@ -26,6 +26,7 @@ using NINA.Equipment.Interfaces.Mediator;
 using NINA.Equipment.Interfaces.ViewModel;
 using NINA.Profile;
 using NINA.Profile.Interfaces;
+using NINA.Test.View;
 using NINA.View.Equipment;
 using NINA.WPF.Base.Utility;
 using NINA.WPF.Base.Interfaces.Mediator;
@@ -55,8 +56,7 @@ namespace NINA.Test.ViewModel {
         private Window? previousWindow;
         private object? previousNotificationManager;
         private object? previousNotificationDispatcher;
-        private IProfile? previousProfile;
-        private NINA.Profile.ProfileService sharedProfiles = null!;
+        private IsolatedSharedResources sharedResources = null!;
         private NINA.Profile.Profile profile = null!;
 
         [SetUp]
@@ -69,11 +69,11 @@ namespace NINA.Test.ViewModel {
             app.Resources = new ResourceDictionary();
             profile = new NINA.Profile.Profile();
             profile.ImageFileSettings.FilePath = TestContext.CurrentContext.TestDirectory;
+            sharedResources = new IsolatedSharedResources();
             var shared = new SharedResourceDictionary {
                 Source = new Uri("/NINA.WPF.Base;component/Resources/StaticResources/ProfileService.xaml", UriKind.Relative)
             };
-            sharedProfiles = (NINA.Profile.ProfileService)shared["ProfileService"];
-            previousProfile = sharedProfiles.ActiveProfile;
+            var sharedProfiles = (NINA.Profile.ProfileService)shared["ProfileService"];
             typeof(NINA.Profile.ProfileService).GetProperty(nameof(IProfileService.ActiveProfile))!.SetValue(sharedProfiles, profile);
             app.Resources.MergedDictionaries.Add(shared);
             foreach (var resource in new[] { "StaticResources/SVGDictionary", "StaticResources/Brushes", "StaticResources/Converters",
@@ -102,7 +102,7 @@ namespace NINA.Test.ViewModel {
             typeof(Notification).GetField("manager", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, previousNotificationManager);
             typeof(Notification).GetField("dispatcher", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, previousNotificationDispatcher);
             Application.Current.MainWindow = previousWindow;
-            typeof(NINA.Profile.ProfileService).GetProperty(nameof(IProfileService.ActiveProfile))!.SetValue(sharedProfiles, previousProfile);
+            sharedResources.Dispose();
             Application.Current.Resources = previousResources;
             profile.Dispose();
         }
