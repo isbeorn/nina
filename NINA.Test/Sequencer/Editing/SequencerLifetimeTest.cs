@@ -77,35 +77,39 @@ namespace NINA.Test.Sequencer.Editing {
             return new[] { ("removed ancestor", new WeakReference(ancestor)), ("active trigger", new WeakReference(trigger)) };
         }
 
-        public static IEnumerable<TestCaseData> CoreEntities => CoreEditorHistoryTest.CoreEntities
-            .Where(type => type != typeof(SequenceRootContainer)) // Roots are replaced, not deleted as child entities.
-            .SelectMany(type => new[] { false, true }.Select(view => new TestCaseData(type, view)
-                .SetName($"RemovedEntity_IsCollected_{type.Name}_{(view ? "View" : "Model")}")));
+        // Roots are replaced, not deleted as child entities.
+        private static IEnumerable<Type> CoreEntities => CoreEditorHistoryTest.CoreEntities.Where(type => type != typeof(SequenceRootContainer));
 
-        [TestCaseSource(nameof(CoreEntities))]
-        public void RemovedEntity_IsCollected(Type type, bool showView) {
+        // One collection checks all entities, as each collection takes longer than creating an entity. A survivor is reported with its type.
+        private static (string, WeakReference)[] ForEveryEntity(Func<Type, IEnumerable<(string Name, WeakReference Reference)>> create) {
+            return CoreEntities
+                .SelectMany(type => create(type).Select(entry => ($"{entry.Name} of {type.Name}", entry.Reference)))
+                .ToArray();
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RemovedEntities_AreCollected(bool showView) {
             using var scope = new CoreEditorTestScope(initializeEditor: showView);
-            var references = CreateAndRemove(scope, type, showView);
+            var references = ForEveryEntity(type => CreateAndRemove(scope, type, showView));
 
             AssertCollected(references, scope.ClearServiceInvocations);
 
             GC.KeepAlive(scope);
         }
 
-        public static IEnumerable<Type> CloneTypes => CoreEditorHistoryTest.CoreEntities.Where(type => type != typeof(SequenceRootContainer));
-
-        [TestCaseSource(nameof(CloneTypes))]
-        public void RetainedClone_DoesNotRetainDeletedSource(Type type) {
+        [Test]
+        public void RetainedClones_DoNotRetainDeletedSources() {
             using var scope = new CoreEditorTestScope(initializeEditor: false);
-            var original = CloneAndRemoveSource(scope, type);
-            AssertCollected(new[] { ("clone source", original) });
+            var references = ForEveryEntity(type => new[] { ("clone source", CloneAndRemoveSource(scope, type)) });
+            AssertCollected(references);
             GC.KeepAlive(scope);
         }
 
-        [TestCaseSource(nameof(CloneTypes))]
-        public void UnloadedEditor_IsCollectedWhileEntityRemainsAttached(Type type) {
+        [Test]
+        public void UnloadedEditors_AreCollectedWhileEntitiesRemainAttached() {
             using var scope = new CoreEditorTestScope();
-            var references = ShowAndUnloadEditor(scope, type);
+            var references = ForEveryEntity(type => ShowAndUnloadEditor(scope, type));
             AssertCollected(references);
             GC.KeepAlive(scope);
         }

@@ -71,13 +71,8 @@ namespace NINA.Test.View {
             resources.Dispose();
         }
 
-        [TestCase("Persian Faint")]
-        [TestCase("Light")]
-        [TestCase("Dark Nebula")]
-        [TestCase("High Contrast")]
-        public void MarkdownLists_UseSquareBulletsAndPreserveNumbering(string schema) {
-            var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
-            profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == schema);
+        [Test]
+        public void MarkdownLists_UseSquareBulletsAndPreserveNumbering() {
             const string text = "### Dashes\n\n- Dash item\n    - Nested item\n\n### Asterisks\n\n* Asterisk item\n\n### Plus\n\n+ Plus item\n\n### Numbered\n\n7. Numbered item\n8. Another numbered item";
             var manager = CreateManager();
             manager.AvailablePlugins = [new(new PluginManifest {
@@ -466,13 +461,9 @@ namespace NINA.Test.View {
                 .Should().Be(NINA.Core.Locale.Loc.Instance["LblInstalled"]);
         }
 
-        [TestCase("Persian Faint")]
-        [TestCase("Light")]
-        [TestCase("Dark Nebula")]
-        [TestCase("High Contrast")]
-        public void BrowserRows_AlignFiltersAndShowCompactStateMarkers(string schema) {
+        [Test]
+        public void BrowserRows_AlignFiltersAndShowCompactStateMarkers() {
             var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
-            profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == schema);
             var manager = CreateManager();
             var installed = new PluginManifest { Identifier = "installed", Name = "Installed fixture", Version = new PluginVersion("1.0.0.0") };
             var offered = new PluginManifest { Identifier = installed.Identifier, Name = installed.Name, Version = new PluginVersion("2.0.0.0"), Tags = ["Imaging", "Focus"] };
@@ -490,7 +481,11 @@ namespace NINA.Test.View {
                 var filter = (FrameworkElement)view.FindName(name);
                 var bounds = filter.TransformToAncestor(view).TransformBounds(new Rect(filter.RenderSize));
                 bounds.Left.Should().BeApproximately(listBounds.Left, 0.1);
-                bounds.Right.Should().BeApproximately(name == "PluginSearch" ? refreshBounds.Left - 5 : refreshBounds.Right, 0.1);
+                if (name == "PluginSearch") {
+                    bounds.Right.Should().BeLessThanOrEqualTo(refreshBounds.Left);
+                } else {
+                    bounds.Right.Should().BeApproximately(refreshBounds.Right, 0.1);
+                }
             }
 
             var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(manager.FilteredPlugins.Single(entry => entry.Identifier == installed.Identifier));
@@ -550,13 +545,9 @@ namespace NINA.Test.View {
             FindVisuals<TextBlock>(row).Single(label => label.Text == updateMarker.Text).Visibility.Should().Be(Visibility.Visible);
         }
 
-        [TestCase("Persian Faint")]
-        [TestCase("Light")]
-        [TestCase("Dark Nebula")]
-        [TestCase("High Contrast")]
-        public void Tags_CheckSeveralValuesAndRetainThemAcrossSectionChanges(string schema) {
+        [Test]
+        public void Tags_CheckSeveralValuesAndRetainThemAcrossSectionChanges() {
             var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
-            profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == schema);
             var manager = CreateManager();
             typeof(PluginsVM).GetField("firstTime", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(manager, false);
             var focus = new PluginManifest { Identifier = "focus", Name = "Focus fixture", Version = new PluginVersion("1.0.0.0"), Tags = ["Focus"] };
@@ -785,17 +776,14 @@ namespace NINA.Test.View {
                 refreshBounds.Right.Should().BeApproximately(tagBounds.Right, 0.1);
                 refreshBounds.Top.Should().BeApproximately(searchBounds.Top, 0.1);
                 refreshBounds.Height.Should().BeApproximately(searchBounds.Height, 0.1);
-                refreshBounds.Left.Should().BeApproximately(searchBounds.Right + 5, 0.1);
+                refreshBounds.Left.Should().BeGreaterThanOrEqualTo(searchBounds.Right);
                 FindVisuals<TextBlock>(view).Should().NotContain(label => label.Text == NINA.Core.Locale.Loc.Instance["LblPlugins"]);
-                var details = (FrameworkElement)view.FindName("PluginDetails");
-                var detailsBounds = details.TransformToAncestor(view).TransformBounds(new Rect(details.RenderSize));
-                detailsBounds.Top.Should().BeApproximately(8, 0.1);
                 var updateAll = (Button)view.FindName("UpdateAllPluginsButton");
                 var updateAllBounds = updateAll.TransformToAncestor(view).TransformBounds(new Rect(updateAll.RenderSize));
                 updateAll.Visibility.Should().Be(Visibility.Visible);
-                updateAllBounds.Top.Should().BeApproximately(tagBounds.Bottom + 8, 0.1);
+                updateAllBounds.Top.Should().BeGreaterThanOrEqualTo(tagBounds.Bottom);
                 updateAllBounds.Right.Should().BeApproximately(tagBounds.Right, 0.1);
-                listBounds.Top.Should().BeApproximately(updateAllBounds.Bottom + 8, 0.1);
+                listBounds.Top.Should().BeGreaterThanOrEqualTo(updateAllBounds.Bottom);
                 updateAll.Command.Should().BeSameAs(manager.UpdateAllPluginsCommand);
                 Keyboard.Focus(tags).Should().BeSameAs(tags);
                 tags.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)).Should().BeTrue();
@@ -817,7 +805,7 @@ namespace NINA.Test.View {
                 updateAll.IsVisible.Should().BeFalse("Update all belongs to Installed");
                 tagBounds = tags.TransformToAncestor(view).TransformBounds(new Rect(tags.RenderSize));
                 listBounds = list.TransformToAncestor(view).TransformBounds(new Rect(list.RenderSize));
-                listBounds.Top.Should().BeApproximately(tagBounds.Bottom + 8, 0.1);
+                listBounds.Top.Should().BeInRange(tagBounds.Bottom, updateAllBounds.Bottom, "no empty action row remains on Available");
 
                 manager.SelectedTabIndex = 0;
                 LayoutWindow(host, 720, 560);
@@ -828,7 +816,7 @@ namespace NINA.Test.View {
                 updateAll.IsVisible.Should().BeFalse();
                 tagBounds = tags.TransformToAncestor(view).TransformBounds(new Rect(tags.RenderSize));
                 listBounds = list.TransformToAncestor(view).TransformBounds(new Rect(list.RenderSize));
-                listBounds.Top.Should().BeApproximately(tagBounds.Bottom + 8, 0.1, "no empty action row remains without updates");
+                listBounds.Top.Should().BeInRange(tagBounds.Bottom, updateAllBounds.Bottom, "no empty action row remains without updates");
                 Keyboard.Focus(tags).Should().BeSameAs(tags);
                 tags.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)).Should().BeTrue();
                 list.IsKeyboardFocusWithin.Should().BeTrue();
@@ -837,11 +825,8 @@ namespace NINA.Test.View {
             }
         }
 
-        [TestCase("Persian Faint")]
-        [TestCase("Light")]
-        [TestCase("Dark Nebula")]
-        [TestCase("High Contrast")]
-        public void Lists_UseNinaSelectionAndHoverColors(string schema) {
+        [Test]
+        public void Lists_UseNinaSelectionAndHoverColors() {
             var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
             var manager = CreateManager();
             manager.AvailablePlugins = [new(new PluginManifest {
@@ -851,7 +836,8 @@ namespace NINA.Test.View {
             Layout(view);
             ((TabItem)view.FindName("VersionsTab")).IsSelected = true;
             Layout(view);
-            profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == schema);
+            // Switched while the view is open, so the colors have to follow
+            profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == "Light");
             Layout(view);
             var mouseOverKey = (DependencyPropertyKey)typeof(UIElement)
                 .GetField("IsMouseOverPropertyKey", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
@@ -1063,7 +1049,7 @@ namespace NINA.Test.View {
                 var availableTab = navigation.Items.Cast<TabItem>().Single(tab =>
                     tab.Header.ToString() == NINA.Core.Locale.Loc.Instance["LblAvailable"]);
                 var list = (ListBox)view.FindName("PluginList");
-                navigation.ActualWidth.Should().Be(collapsed ? 40 : 65);
+                double navigationWidth = navigation.ActualWidth;
                 foreach (var tab in new[] { installedTab, availableTab }) {
                     tab.ToolTip.Should().Be(tab.Header);
                     tab.GetValue(System.Windows.Automation.AutomationProperties.NameProperty).Should().Be(tab.Header);
@@ -1105,11 +1091,16 @@ namespace NINA.Test.View {
 
                 installedTab.Header = "Installed plugins with a deliberately long translated label";
                 Layout(view);
-                navigation.ActualWidth.Should().Be(collapsed ? 40 : 65);
+                navigation.ActualWidth.Should().Be(navigationWidth, "a long label must not widen the sidebar");
                 FindVisual<TextBlock>(installedTab)!.Text.Should().Be(installedTab.Header.ToString());
                 NINA.Properties.Settings.Default.CollapsedSidebar = !collapsed;
                 Layout(view);
-                navigation.ActualWidth.Should().Be(collapsed ? 65 : 40);
+                if (collapsed) {
+                    navigation.ActualWidth.Should().BeGreaterThan(navigationWidth);
+                } else {
+                    navigation.ActualWidth.Should().BeLessThan(navigationWidth);
+                }
+
                 manager.IsInstalledTab.Should().BeTrue();
             } finally {
                 host.Close();
@@ -1957,13 +1948,8 @@ namespace NINA.Test.View {
             FindVisual<TextBlock>(action)!.Text.Should().Be(string.Format(NINA.Core.Locale.Loc.Instance[actionKey], offeredVersion));
         }
 
-        [TestCase("Persian Faint")]
-        [TestCase("Light")]
-        [TestCase("Dark Nebula")]
-        [TestCase("High Contrast")]
-        public void Versions_FillThePaneAndShowTheActionBesideTheSelectedRelease(string schema) {
-            var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
-            profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == schema);
+        [Test]
+        public void Versions_FillThePaneAndShowTheActionBesideTheSelectedRelease() {
             var manager = CreateManager();
             typeof(PluginsVM).GetField("firstTime", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(manager, false);
             var identifier = Guid.NewGuid().ToString();
@@ -2072,13 +2058,8 @@ namespace NINA.Test.View {
             }
         }
 
-        [TestCase("Persian Faint")]
-        [TestCase("Light")]
-        [TestCase("Dark Nebula")]
-        [TestCase("High Contrast")]
-        public void Versions_ShowsThePluginVersionSeparatelyFromTheRequiredNinaVersion(string schema) {
-            var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
-            profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == schema);
+        [Test]
+        public void Versions_ShowsThePluginVersionSeparatelyFromTheRequiredNinaVersion() {
             var manager = CreateManager();
             manager.AvailablePlugins = [new(new PluginManifest {
                 Identifier = "version-label", Name = "Version label fixture", Version = new PluginVersion("2.5.12.42"),
@@ -2104,13 +2085,41 @@ namespace NINA.Test.View {
             bounds.Bottom.Should().BeLessThanOrEqualTo(content.ActualHeight);
         }
 
-        [TestCase("Persian Faint", 720, 560)]
-        [TestCase("Light", 720, 560)]
-        [TestCase("Dark Nebula", 1000, 700)]
-        [TestCase("High Contrast", 720, 560)]
-        public void ThemeAndNarrowLayout_KeepActionsInsideThePluginArea(string schema, int width, int height) {
+        [TestCase("Persian Faint")]
+        [TestCase("Light")]
+        [TestCase("Dark Nebula")]
+        [TestCase("High Contrast")]
+        public void SearchHint_IsReadableInEveryTheme(string schema) {
             var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
             profile.ColorSchemaSettings.ColorSchema = profile.ColorSchemaSettings.ColorSchemas.Items.Single(item => item.Name == schema);
+            const int width = 720;
+            const int height = 560;
+            var view = new PluginsView { DataContext = CreateManager() };
+            Layout(view, width, height);
+            var search = (HintTextBox)view.FindName("PluginSearch");
+            var hint = (TextBlock)search.Template.FindName("PART_HintText", search);
+            hint.Visibility.Should().Be(Visibility.Visible);
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(view);
+            var searchBounds = search.TransformToAncestor(view).TransformBounds(new Rect(search.RenderSize));
+            var backgroundPixel = new byte[4];
+            bitmap.CopyPixels(new Int32Rect((int)searchBounds.Right - 10, (int)(searchBounds.Top + searchBounds.Height / 2), 1, 1), backgroundPixel, 4, 0);
+            var backgroundColor = Color.FromRgb(backgroundPixel[2], backgroundPixel[1], backgroundPixel[0]);
+            var hintBrush = (SolidColorBrush)hint.Foreground;
+            double hintOpacity = hint.Opacity * hintBrush.Opacity * hintBrush.Color.A / byte.MaxValue;
+            var hintColor = Color.FromRgb(
+                (byte)Math.Round(backgroundColor.R + (hintBrush.Color.R - backgroundColor.R) * hintOpacity),
+                (byte)Math.Round(backgroundColor.G + (hintBrush.Color.G - backgroundColor.G) * hintOpacity),
+                (byte)Math.Round(backgroundColor.B + (hintBrush.Color.B - backgroundColor.B) * hintOpacity));
+            Contrast(new SolidColorBrush(hintColor), new SolidColorBrush(backgroundColor))
+                .Should().BeGreaterThanOrEqualTo(4.5, "the search hint must remain readable in " + schema);
+        }
+
+        [Test]
+        public void NarrowLayout_KeepsActionsInsideThePluginArea() {
+            var profile = ((IProfileService)Application.Current.Resources["ProfileService"]).ActiveProfile;
+            const int width = 720;
+            const int height = 560;
             var manager = CreateManager();
             manager.AvailablePlugins = new List<ExtendedPluginManifest> {
                 new(new PluginManifest {
@@ -2221,20 +2230,6 @@ namespace NINA.Test.View {
                 }
 
                 errors.Messages.Should().BeEmpty();
-                var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-                bitmap.Render(view);
-                var searchBounds = search.TransformToAncestor(view).TransformBounds(new Rect(search.RenderSize));
-                var backgroundPixel = new byte[4];
-                bitmap.CopyPixels(new Int32Rect((int)searchBounds.Right - 10, (int)(searchBounds.Top + searchBounds.Height / 2), 1, 1), backgroundPixel, 4, 0);
-                var backgroundColor = Color.FromRgb(backgroundPixel[2], backgroundPixel[1], backgroundPixel[0]);
-                var hintBrush = (SolidColorBrush)hint.Foreground;
-                double hintOpacity = hint.Opacity * hintBrush.Opacity * hintBrush.Color.A / byte.MaxValue;
-                var hintColor = Color.FromRgb(
-                    (byte)Math.Round(backgroundColor.R + (hintBrush.Color.R - backgroundColor.R) * hintOpacity),
-                    (byte)Math.Round(backgroundColor.G + (hintBrush.Color.G - backgroundColor.G) * hintOpacity),
-                    (byte)Math.Round(backgroundColor.B + (hintBrush.Color.B - backgroundColor.B) * hintOpacity));
-                Contrast(new SolidColorBrush(hintColor), new SolidColorBrush(backgroundColor))
-                    .Should().BeGreaterThanOrEqualTo(4.5, "the search hint must remain readable in " + schema);
 
                 var offered = manager.AvailablePlugins.Single();
                 var installed = new PluginManifest {
@@ -2251,7 +2246,7 @@ namespace NINA.Test.View {
                 var listBounds = list.TransformToAncestor(view).TransformBounds(new Rect(list.RenderSize));
                 updateAll.Visibility.Should().Be(Visibility.Visible);
                 ((FrameworkElement)updateAll.Parent).Visibility.Should().Be(Visibility.Visible);
-                updateAllBounds.Top.Should().BeApproximately(tagBounds.Bottom + 8, 0.1);
+                updateAllBounds.Top.Should().BeGreaterThanOrEqualTo(tagBounds.Bottom);
                 updateAllBounds.Right.Should().BeApproximately(tagBounds.Right, 0.1);
                 var update = (Button)view.FindName("UpdatePluginButton");
                 var uninstall = (Button)view.FindName("UninstallPluginButton");

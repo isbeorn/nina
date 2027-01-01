@@ -29,6 +29,7 @@ using NINA.Sequencer.Editing;
 using NINA.Sequencer.SequenceItem;
 using NINA.Sequencer.Trigger;
 using NINA.Sequencer.Utility.DateTimeProvider;
+using NINA.Test.View;
 using NINA.WPF.Base.Utility;
 using NINA.Core.Interfaces;
 using NUnit.Framework;
@@ -44,8 +45,7 @@ namespace NINA.Test.Sequencer.Editing {
     internal sealed class CoreEditorTestScope : IDisposable {
         private readonly ResourceDictionary previousResources;
         private readonly Window previousWindow;
-        private readonly NINA.Profile.ProfileService sharedProfiles;
-        private readonly IProfile previousProfile;
+        private readonly IsolatedSharedResources sharedResources = new();
         private readonly NINA.Profile.Profile profile = new();
         private readonly Services services;
         public Window Window { get; }
@@ -64,9 +64,8 @@ namespace NINA.Test.Sequencer.Editing {
             profile.FilterWheelSettings.FilterWheelFilters.Add(new FilterInfo("Green", 0, 1));
             services = new Services(profile);
             var shared = new SharedResourceDictionary { Source = new Uri("/NINA.WPF.Base;component/Resources/StaticResources/ProfileService.xaml", UriKind.Relative) };
-            sharedProfiles = (NINA.Profile.ProfileService)shared["ProfileService"];
+            var sharedProfiles = (NINA.Profile.ProfileService)shared["ProfileService"];
             app.Resources.MergedDictionaries.Add(shared);
-            previousProfile = sharedProfiles.ActiveProfile;
             typeof(NINA.Profile.ProfileService).GetProperty(nameof(IProfileService.ActiveProfile))!.SetValue(sharedProfiles, profile);
             if (initializeEditor) {
                 foreach (string resource in new[] { "StaticResources/SVGDictionary", "StaticResources/Brushes", "StaticResources/Converters", "Styles/TextBox", "Styles/CheckBox", "Styles/Expander", "Styles/Button", "Styles/TabControl", "Styles/ListView" }) {
@@ -134,7 +133,7 @@ namespace NINA.Test.Sequencer.Editing {
             foreach (ISequenceCondition condition in Root.GetConditionsSnapshot()) condition.Detach();
             foreach (ISequenceTrigger trigger in Root.GetTriggersSnapshot()) trigger.Detach();
             Application.Current.MainWindow = previousWindow;
-            typeof(NINA.Profile.ProfileService).GetProperty(nameof(IProfileService.ActiveProfile))!.SetValue(sharedProfiles, previousProfile);
+            sharedResources.Dispose();
             Application.Current.Resources = previousResources;
             profile.Dispose();
         }

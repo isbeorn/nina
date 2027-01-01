@@ -27,6 +27,7 @@ using NINA.Sequencer.Editing;
 using Expression = NINA.Sequencer.Logic.Expression;
 using NINA.Sequencer.SequenceItem.Imaging;
 using NINA.Sequencer.SequenceItem.FlatDevice;
+using NINA.Test.View;
 using NINA.WPF.Base.Interfaces.Mediator;
 using NINA.WPF.Base.Interfaces.ViewModel;
 using NINA.WPF.Base.Model;
@@ -52,8 +53,7 @@ namespace NINA.Test.Sequencer.Editing {
         private SequenceEditHistory history = null!;
         private SequenceEditBehavior behavior = null!;
         private FrameworkElement view = null!;
-        private NINA.Profile.ProfileService sharedProfiles = null!;
-        private IProfile previousSharedProfile = null!;
+        private IsolatedSharedResources sharedResources = null!;
 
         [SetUp]
         public void SetUp() {
@@ -67,9 +67,9 @@ namespace NINA.Test.Sequencer.Editing {
             profile.FilterWheelSettings.FilterWheelFilters.Add(new FilterInfo("Green", 0, 1));
             profiles = Mock.Of<IProfileService>(x => x.ActiveProfile == profile);
             app.Resources["ProfileService"] = profiles;
+            sharedResources = new IsolatedSharedResources();
             var shared = new NINA.WPF.Base.Utility.SharedResourceDictionary { Source = new Uri("/NINA.WPF.Base;component/Resources/StaticResources/ProfileService.xaml", UriKind.Relative) };
-            sharedProfiles = (NINA.Profile.ProfileService)shared["ProfileService"];
-            previousSharedProfile = sharedProfiles.ActiveProfile;
+            var sharedProfiles = (NINA.Profile.ProfileService)shared["ProfileService"];
             typeof(NINA.Profile.ProfileService).GetProperty(nameof(IProfileService.ActiveProfile))!.SetValue(sharedProfiles, profile);
             foreach (string resource in new[] { "SVGDictionary", "Brushes", "Converters" }) {
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"/NINA.WPF.Base;component/Resources/StaticResources/{resource}.xaml", UriKind.Relative) });
@@ -113,7 +113,7 @@ namespace NINA.Test.Sequencer.Editing {
             history?.Dispose();
             window?.Close();
             Application.Current.MainWindow = previousWindow;
-            typeof(NINA.Profile.ProfileService).GetProperty(nameof(IProfileService.ActiveProfile))!.SetValue(sharedProfiles, previousSharedProfile);
+            sharedResources?.Dispose();
             Application.Current.Resources = previousResources;
             profile?.Dispose();
         }
